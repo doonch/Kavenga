@@ -34,6 +34,7 @@ import { altAzToDirectionVec3 } from '../simulation/celestialSim.js';
 
 const NOCTURNAL_MIN_SLIDER = 18.4; // Evening Dusk (18.4h)
 const NOCTURNAL_MAX_SLIDER = 29.6; // Pre-Dawn (5.6h next morning)
+const DAYTIME_FAST_FORWARD_SEC = 1.0; // 1s smooth solar sweep from pre-dawn to dusk
 const ALIGN_THRESHOLD_DEG = 11.2;
 const QUIZ_HOLD_SEC = 0.62;
 
@@ -91,8 +92,10 @@ export class SkyVigilUI {
       this.callbacks?.getGameState?.()?.difficulty
     );
     this._userToggledAnimals = false;
-    this.spinMode = 0; // 0 = still, 1 = gentle wheel, 2 = swift wheel
+    this.spinMode = 1; // 0 = still, 1 = gentle wheel, 2 = swift wheel
     this.sliderHour = 21.4;
+    this._daytimeSweepActive = false;
+    this._daytimeSweepElapsed = 0.0;
 
     // Reusable gaze vector
     this._gazeVec = new THREE.Vector3();
@@ -430,6 +433,8 @@ export class SkyVigilUI {
     const slider = this.rootEl.querySelector('#vigilTimeSlider');
     slider.addEventListener('input', (e) => {
       this.spinMode = 0;
+      this._daytimeSweepActive = false;
+      this._daytimeSweepElapsed = 0.0;
       this.sliderHour = Number(e.target.value);
       this._applySliderHourToSim();
       this._refreshControlsDOM();
@@ -442,6 +447,10 @@ export class SkyVigilUI {
       .querySelector('#btnVigilSpinToggle')
       .addEventListener('click', () => {
         this.spinMode = (this.spinMode + 1) % 3;
+        if (this.spinMode === 0 && this._daytimeSweepActive) {
+          this._daytimeSweepActive = false;
+          this._daytimeSweepElapsed = 0.0;
+        }
         this._refreshControlsDOM();
       });
 
@@ -613,6 +622,9 @@ export class SkyVigilUI {
     }
 
     this.mode = requestedMode === 'quiz' ? 'quiz' : 'atlas';
+    this.spinMode = this.mode === 'atlas' ? 1 : 0;
+    this._daytimeSweepActive = false;
+    this._daytimeSweepElapsed = 0.0;
     this.selectedConstellationId = this._pickDefaultAtlasConstellation(gs);
 
     const sim = this.callbacks.getOceanSim?.();
@@ -825,6 +837,8 @@ export class SkyVigilUI {
 
   hide() {
     this.spinMode = 0;
+    this._daytimeSweepActive = false;
+    this._daytimeSweepElapsed = 0.0;
     this.callbacks?.onStopVoice?.();
     this.rootEl.querySelector('#vigilPortraitModal')?.classList.add('hidden');
     this.rootEl.classList.add('hidden');
@@ -890,7 +904,9 @@ export class SkyVigilUI {
       return;
     }
     this.mode = nextMode;
-    this.spinMode = 0;
+    this.spinMode = nextMode === 'atlas' ? 1 : 0;
+    this._daytimeSweepActive = false;
+    this._daytimeSweepElapsed = 0.0;
     this.callbacks?.onStopVoice?.();
     this._syncHeaderDOM();
     this._syncModeTabsDOM();
@@ -913,6 +929,8 @@ export class SkyVigilUI {
     if (!lesson) return;
     this.guidedLesson = lesson;
     this.mode = 'guided';
+    this._daytimeSweepActive = false;
+    this._daytimeSweepElapsed = 0.0;
     this.activeIslandId = lesson.islandId;
     this._setMainDrawerCollapsed(false, { immediate: true });
 
@@ -1128,6 +1146,8 @@ export class SkyVigilUI {
     const sim = this.callbacks.getOceanSim?.();
 
     if (sim) {
+      this._daytimeSweepActive = false;
+      this._daytimeSweepElapsed = 0.0;
       if (isLearned) {
         sim.solarRaDeg = guide.bestSolarRaDeg;
         this.sliderHour = hourToNocturnalSlider(guide.bestSolarHour);
@@ -1397,7 +1417,9 @@ export class SkyVigilUI {
     const slider = this.rootEl.querySelector('#vigilTimeSlider');
     slider.value = String(this.sliderHour.toFixed(2));
     this.rootEl.querySelector('#vigilWatchLabel').textContent =
-      describeNightWatch(this.sliderHour);
+      this._daytimeSweepActive
+        ? 'Daylight Passage'
+        : describeNightWatch(this.sliderHour);
 
     const spinBtn = this.rootEl.querySelector('#btnVigilSpinToggle');
     if (this.spinMode === 0) {
@@ -1472,14 +1494,34 @@ export class SkyVigilUI {
   update(dtSec, oceanSim, cameraCtrl) {
     if (!oceanSim || !cameraCtrl) return;
 
-    // 1. Advance nocturnal wheel if spinning
+    // 1. Advance nocturnal wheel if spinning (with 1s eased daytime fast-forward from pre-dawn to dusk)
     if (this.spinMode > 0) {
-      const speedHrPerSec = this.spinMode === 1 ? 0.24 : 0.88;
-      this.sliderHour += speedHrPerSec * dtSec;
-      if (this.sliderHour > NOCTURNAL_MAX_SLIDER) {
-        this.sliderHour = NOCTURNAL_MIN_SLIDER;
+      if (this._daytimeSweepActive) {
+        this._daytimeSweepElapsed += dtSec;
+        const u = Math.min(1.0, this._daytimeSweepElapsed / DAYTIME_FAST_FORWARD_SEC);
+        const ease = 0.5 - 0.5 * Math.cos(Math.PI * u);
+        const daytimeSpanHr = NOCTURNAL_MIN_SLIDER + 24.0 - NOCTURNAL_MAX_SLIDER;
+        const sweepHour = NOCTURNAL_MAX_SLIDER + daytimeSpanHr * ease;
+        this.sliderHour =
+          NOCTURNAL_MAX_SLIDER -
+          (NOCTURNAL_MAX_SLIDER - NOCTURNAL_MIN_SLIDER) * ease;
+        oceanSim.solarHour = sweepHour % 24.0;
+        if (u >= 1.0) {
+          this._daytimeSweepActive = false;
+          this._daytimeSweepElapsed = 0.0;
+          this.sliderHour = NOCTURNAL_MIN_SLIDER;
+          oceanSim.solarHour = this.sliderHour % 24.0;
+        }
+      } else {
+        const speedHrPerSec = this.spinMode === 1 ? 0.24 : 0.88;
+        this.sliderHour += speedHrPerSec * dtSec;
+        if (this.sliderHour >= NOCTURNAL_MAX_SLIDER) {
+          this.sliderHour = NOCTURNAL_MAX_SLIDER;
+          this._daytimeSweepActive = true;
+          this._daytimeSweepElapsed = 0.0;
+        }
+        oceanSim.solarHour = this.sliderHour % 24.0;
       }
-      oceanSim.solarHour = this.sliderHour % 24.0;
       this._refreshControlsDOM();
       if (this.mode === 'atlas') {
         this._refreshAtlasDOM();

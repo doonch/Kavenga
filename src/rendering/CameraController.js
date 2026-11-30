@@ -141,13 +141,14 @@ export class CameraController {
       this._lastPointer.y = e.clientY;
 
       const sensitivity = 0.28;
+      const dragSign = this.vigilMode ? 1.0 : -1.0;
       this._panTarget = null;
-      this.lookYawDeg -= dx * sensitivity;
+      this.lookYawDeg += dragSign * dx * sensitivity;
       if (this.lookYawDeg > 180.0) this.lookYawDeg -= 360.0;
       if (this.lookYawDeg < -180.0) this.lookYawDeg += 360.0;
 
       // Total pitch allowed from -24 deg (down onto crossbeams) up to +90 deg (masthead zenith)
-      const nextPitchOffset = this.lookPitchOffsetDeg - dy * sensitivity;
+      const nextPitchOffset = this.lookPitchOffsetDeg + dragSign * dy * sensitivity;
       this.lookPitchOffsetDeg = clamp(
         nextPitchOffset,
         -37.5,

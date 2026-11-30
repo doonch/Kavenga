@@ -181,12 +181,9 @@ export class IslandHubUI {
 
                 <div class="vigil-progress-box">
                   <div class="vigil-progress-head">
-                    <strong>Ancestral Sky Teachings Learned</strong>
+                    <strong>Constellations</strong>
                     <span id="vigilLearnedCountPill">0 / 11</span>
                   </div>
-                  <p class="vigil-progress-hint">
-                    Constellations taught by island elders reveal their star names, chalk outlines, and sky-animal forms when sailing at night.
-                  </p>
                   <div class="vigil-learned-chips" id="vigilLearnedChips"></div>
                 </div>
               </div>
