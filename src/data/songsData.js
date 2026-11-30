@@ -398,7 +398,7 @@ export const SONGS = Object.freeze({
     recommendedDeparture: DepartureWindow.DUSK,
     expectedDurationMin: 8.5,
     gameHoursPerRealMin: 1.6,
-    solarRaDeg: 336.0,
+    solarRaDeg: 296.0,
     bpm: 58.0,
     windFromAz: 85.0,
     primarySwellFromAz: 135.0,
@@ -408,13 +408,13 @@ export const SONGS = Object.freeze({
         endRealSec: 230.0,
         weather: 'clear',
         lyrics:
-          "Aim your twin prows where the Horse's Tail descends toward the dark waves / Before it drowns, let the descending Boar's Bristle take its place.",
+          "Aim your twin prows where the Horse's Mane descends toward the dark waves / Before it drowns, let the descending Horse's Tail take its place.",
         easyCueText:
-          "Steer toward Setting Horse's Tail; before it sinks below the horizon, switch to Setting Boar's Bristle descending above it.",
-        cueLabel: "the Setting Horse's Tail and Boar's Bristle",
+          "Steer toward Setting Horse's Mane; before it sinks below the horizon, switch to Setting Horse's Tail descending above it.",
+        cueLabel: "the Setting Horse's Mane and Horse's Tail",
         guidance: {
           mode: 'star_relay_setting',
-          stars: ['horses_tail', 'boars_bristle'],
+          stars: ['horses_mane', 'horses_tail'],
           compensateLeeway: true,
           fallbackHeadingDeg: 330.0,
         },
@@ -424,12 +424,12 @@ export const SONGS = Object.freeze({
         endRealSec: 540.0,
         weather: 'clear',
         lyrics:
-          "Follow the Crab's Right Claw down toward the sea mist / At first light, seek the wide jade belly glowing above Rangiroa's ring.",
-        easyCueText: "Switch to Setting Crab's Right Claw, then steer under the pale turquoise-bellied cloud at dawn.",
-        cueLabel: "the Setting Crab's Right Claw and Rangiroa's jade cloud belly",
+          "Follow the Boar's Bristle down toward the sea mist / At first light, seek the wide jade belly glowing above Rangiroa's ring.",
+        easyCueText: "Switch to Setting Boar's Bristle, then steer under the pale turquoise-bellied cloud at dawn.",
+        cueLabel: "the Setting Boar's Bristle and Rangiroa's jade cloud belly",
         guidance: {
           mode: 'star_relay_setting',
-          stars: ['crabs_right_claw'],
+          stars: ['boars_bristle'],
           useRing2BeaconOnApproach: true,
           compensateLeeway: true,
           fallbackHeadingDeg: 330.0,
@@ -526,7 +526,7 @@ export const SONGS = Object.freeze({
         cueLabel: "the turn onto the Rising Path of the Bull (Rising Shark's Jaw) when Gecko's Heart passed overhead",
         guidance: {
           mode: 'star_relay_rising',
-          stars: ['sharks_jaw', 'crabs_eye'],
+          stars: ['sharks_jaw'],
           useRing2BeaconOnApproach: true,
           compensateLeeway: true,
           fallbackHeadingDeg: 90.0,

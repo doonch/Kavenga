@@ -264,12 +264,12 @@ export const CONSTELLATION_LESSONS = Object.freeze({
     elderName: "First Master Tera'i",
     elderRole: 'First Master of the Star Ring',
     portrait: './assets/mentors/first_master_terai.webp',
-    // LST = 85 deg -> Crab's Right Claw (+9.0 deg), Carapace (+32.2 deg), Left Claw (+38.1 deg), and Eye (+50.4 deg) all shine clearly!
+    // LST = 85 deg -> All 5 stars of the compact Crab W shine together (alt +26..+41 deg) cleanly above Maupiti!
     solarRaDeg: 295.0,
     solarHour: 22.0,
     startHouseId: 'house_band2_rising',
-    focusStarIds: ['crabs_left_claw', 'crabs_shell', 'crabs_right_claw', 'crabs_eye'],
-    panTarget: { altDeg: 28.0, azDeg: 36.0 },
+    focusStarIds: ['crabs_left_claw', 'crabs_left_eye', 'crabs_shell', 'crabs_eye', 'crabs_right_claw'],
+    panTarget: { altDeg: 34.0, azDeg: 37.5 },
     hasSilhouette: true,
     beats: [
       {
@@ -281,9 +281,9 @@ export const CONSTELLATION_LESSONS = Object.freeze({
       },
       {
         kind: 'lines',
-        heading: 'Four Silver-Blue Stars Behind the Boar',
+        heading: 'Five Silver-Blue Stars Behind the Boar',
         speech:
-          'See those four cool silver-blue stars branching outward from a central hub? Together they form the Crab.',
+          'See those five cool silver-blue stars zigzagging across the dark in a crisp W? Together they form the Crab.',
         buttonLabel: 'See the Crab →',
       },
       {
@@ -295,9 +295,9 @@ export const CONSTELLATION_LESSONS = Object.freeze({
       },
       {
         kind: 'labels',
-        heading: 'Claws, Carapace, and Eye',
+        heading: 'Claws, Eyes, and Carapace',
         speech:
-          "Pale Crab's Left Claw rises in the exact track of Boar's Tusk, joined through Crab's Carapace to sweeping Crab's Right Claw and bright Crab's Eye.",
+          "Pale Crab's Left Claw rises in the exact track of Boar's Tusk, stepping through Crab's Left Eye to central Crab's Carapace, then across Crab's Right Eye to Crab's Right Claw.",
         buttonLabel: 'Watch the Relay →',
       },
       {

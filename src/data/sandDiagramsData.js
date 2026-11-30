@@ -185,7 +185,7 @@ export const SAND_LESSONS = Object.freeze({
     mentor: 'Vaea',
     islandId: 'ua_pou',
     narration:
-      "Horse's Mane, Horse's Tail, Boar's Bristle, and Crab's Right Claw descend down the same Setting Horse track. Relay down each lantern before it drowns until Rangiroa's jade atoll cloud glows ahead.",
+      "Horse's Mane, Horse's Tail, and Boar's Bristle descend down the same Setting Horse track. Relay down each lantern before it drowns until Rangiroa's jade atoll cloud glows ahead.",
     primitives: [
       { type: 'groove_line', from: [-1.45, -0.5], to: [1.45, -0.5], label: 'Sea Horizon', labelAt: [0.95, -0.68] },
       { type: 'cloud_puff', at: [-1.1, -0.2], scale: 0.95, variant: 'jade', label: 'Jade Lagoon Glow', labelAt: [-1.02, -0.74], labelTone: 'jade' },
@@ -197,9 +197,9 @@ export const SAND_LESSONS = Object.freeze({
         label: 'Setting Path of the Horse (Track 1)',
         labelAt: [0.42, 0.76],
         stars: [
-          { t: 0.22, name: "3. Crab's Right Claw", dx: -0.04, dy: 0.16, tone: 'gold' },
-          { t: 0.54, name: "2. Boar's Bristle", dx: 0.16, dy: 0.0, align: 'left' },
-          { t: 0.84, name: "1. Horse's Tail", dx: -0.06, dy: 0.16 },
+          { t: 0.22, name: "3. Boar's Bristle", dx: -0.04, dy: 0.16, tone: 'gold' },
+          { t: 0.54, name: "2. Horse's Tail", dx: 0.16, dy: 0.0, align: 'left' },
+          { t: 0.84, name: "1. Horse's Mane", dx: -0.06, dy: 0.16 },
         ],
       },
       { type: 'canoe_mark', at: [0.32, -0.22], angleRad: -1.05, scale: 0.82, wake: true },

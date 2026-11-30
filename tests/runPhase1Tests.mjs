@@ -129,7 +129,7 @@ logLine('=== Kavenga Phase 1 Native ES Module Test Suite ===');
 // ---------------------------------------------------------------------------
 logLine('\n[1/7] Verifying Declarative Data Catalogs & Difficulty Matrix...');
 assert(HORIZON_HOUSES.length === 12, 'Expected 12 Horizon Houses');
-assert(Object.keys(NAVIGATION_STARS).length === 34, 'Expected 34 Navigation Stars');
+assert(Object.keys(NAVIGATION_STARS).length === 35, 'Expected 35 Navigation Stars');
 assert(CONSTELLATIONS.length === 10, 'Expected 10 Animal Constellations');
 
 // Ensure every constellation line segment is geometrically compact (< 34 deg arc)

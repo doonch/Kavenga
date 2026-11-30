@@ -54,12 +54,12 @@ export const CONSTELLATION_GUIDE = Object.freeze({
     houseId: 'house_band2_rising',
     bestSolarRaDeg: 295.0,
     bestSolarHour: 22.0,
-    southStatus: 'Two-clawed reef crab spanning the Horse, Boar & Bull tracks',
-    northStatus: 'Two-clawed lantern gleaming high across the night dome',
+    southStatus: 'Compact five-star W riding the Boar track behind the Boar',
+    northStatus: 'Compact five-star W gleaming high across the night dome',
     southNote:
-      "From bright Crab's Eye on the central Sun Path, Crab's Carapace branches into Crab's Left Claw on the Boar track and sweeping Crab's Right Claw on the Horse track.",
+      "Five cool silver-blue stars form a crisp W along the Boar's track—Crab's Left Claw and Crab's Right Claw bookend Crab's Left Eye, central Crab's Carapace, and Crab's Right Eye.",
     northNote:
-      "All four stars of the Crab shine high together above these waters, bridging the central Sun Path toward the Horse's track.",
+      "All five stars of the Crab's W shine compact and bright together high above these waters, trailing cleanly behind the Boar.",
   },
   the_bull: {
     id: 'the_bull',
