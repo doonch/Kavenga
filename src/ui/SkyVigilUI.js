@@ -1468,11 +1468,11 @@ export class SkyVigilUI {
 
     let dir = null;
     if (target.type === 'star') {
-      const st = oceanSim.starsState[target.id || target.targetId];
+      const st = oceanSim.starsState[target.targetId || target.id];
       if (!st || st.altDeg < -2.0) return 180.0;
       dir = altAzToDirectionVec3(st.altDeg, st.azDeg, oceanSim.headingDeg);
     } else if (target.type === 'house') {
-      const hid = target.id || target.targetId;
+      const hid = target.targetId || target.id;
       const house = HORIZON_HOUSES.find((h) => h.id === hid);
       if (!house) return 180.0;
       dir = altAzToDirectionVec3(3.0, house.engineAzDeg, oceanSim.headingDeg);
