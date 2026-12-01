@@ -141,7 +141,7 @@ export class CameraController {
       this._lastPointer.y = e.clientY;
 
       const sensitivity = this.vigilMode ? 0.14 : 0.28;
-      const dragSign = this.vigilMode ? 1.0 : -1.0;
+      const dragSign = this.vigilMode && e.pointerType === 'touch' ? 1.0 : -1.0;
       this._panTarget = null;
       this.lookYawDeg += dragSign * dx * sensitivity;
       if (this.lookYawDeg > 180.0) this.lookYawDeg -= 360.0;
