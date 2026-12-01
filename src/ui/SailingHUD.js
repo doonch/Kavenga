@@ -58,7 +58,7 @@ export class SailingHUD {
             </span>
             <span class="btn-text" id="btnCameraViewLabel">Canoe View</span>
           </button>
-          <button class="hud-icon-btn" id="btnFreeLook" title="Look Astern / recenter (X)">
+          <button class="hud-icon-btn" id="btnFreeLook" title="Look Astern / Recenter (X)">
             <span class="btn-glyph">↩</span>
             <span class="btn-text" id="btnFreeLookLabel">Look Astern</span>
           </button>
@@ -74,12 +74,12 @@ export class SailingHUD {
             class="hud-icon-btn"
             id="btnHudSoundToggle"
             type="button"
-            title="Sound On — Click to Mute"
+            title="Sound On (Mute)"
             aria-label="Toggle Sound"
           >
             <span class="btn-glyph" id="hudSoundGlyph" aria-hidden="true">🔊</span>
           </button>
-          <button class="hud-icon-btn" id="btnPauseMenu" title="Voyage & Mode Options">
+          <button class="hud-icon-btn" id="btnPauseMenu" title="Options">
             <span class="btn-glyph">☰</span>
             <span class="btn-text">Options</span>
           </button>
@@ -99,8 +99,8 @@ export class SailingHUD {
           class="trim-btn"
           id="btnTrimPort"
           type="button"
-          title="Hold A or Left Arrow to trim steering sweep port"
-          aria-label="Trim Left Prow"
+          title="Steer Left (A / ←)"
+          aria-label="Steer Left"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5"/>
@@ -111,8 +111,8 @@ export class SailingHUD {
           class="trim-btn wind-boost-btn"
           id="btnFastForward"
           type="button"
-          title="Toggle 2.75x Wind Surge (F)"
-          aria-label="Fast Wind"
+          title="Toggle Wind Surge (2.75×) (F)"
+          aria-label="Wind Surge"
           aria-pressed="false"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -127,8 +127,8 @@ export class SailingHUD {
           class="trim-btn"
           id="btnTrimStarboard"
           type="button"
-          title="Hold D or Right Arrow to trim steering sweep starboard"
-          aria-label="Trim Right Prow"
+          title="Steer Right (D / →)"
+          aria-label="Steer Right"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14"/>
@@ -145,10 +145,10 @@ export class SailingHUD {
         <div class="sand-recall-card">
           <div class="recall-header">
             <div>
-              <div class="recall-eyebrow">Memory of the Teaching Sand (Static Vignette)</div>
+              <div class="recall-eyebrow">Teaching Sand Memory</div>
               <h3 id="recallTitle"></h3>
             </div>
-            <button class="secondary-btn" id="btnCloseRecall">Close Memory</button>
+            <button class="secondary-btn" id="btnCloseRecall">Close</button>
           </div>
           <canvas id="recallSandCanvas" width="540" height="390"></canvas>
           <p class="recall-narration" id="recallNarration"></p>
@@ -158,10 +158,10 @@ export class SailingHUD {
       <!-- Options / Difficulty / Restore Before Voyage Modal -->
       <div class="modal-backdrop hidden" id="pauseModal">
         <div class="dialog-card hud-pause-dialog-card">
-          <h3>Wayfinder Options</h3>
-          <p class="dialog-sub">Switch guidance mode at any time or return to shore before departure.</p>
+          <h3>Options</h3>
+          <p class="dialog-sub">Change difficulty or return to shore.</p>
           <div class="settings-section hud-pause-diff-section">
-            <div class="settings-section-label">Difficulty &amp; Wayfinder</div>
+            <div class="settings-section-label">Difficulty</div>
             <div class="settings-diff-grid" id="hudModeGrid">
               ${diffCardsHtml}
             </div>
@@ -169,7 +169,7 @@ export class SailingHUD {
           </div>
           <div class="dialog-actions">
             <button class="secondary-btn" id="btnToggleAudio">Toggle Sound</button>
-            <button class="secondary-btn" id="btnReturnToShoreSnap">Return to Shore (Before Voyage)</button>
+            <button class="secondary-btn" id="btnReturnToShoreSnap">Return to Shore</button>
             <button class="primary-btn" id="btnResumeSailing">Resume Voyage</button>
           </div>
         </div>
@@ -186,7 +186,7 @@ export class SailingHUD {
           </div>
           <div class="dialog-actions lost-mist-actions">
             <button class="secondary-btn" id="btnLostHowDidIDo" type="button">How did I do?</button>
-            <button class="primary-btn" id="btnRestoreFromMist">Return to Shore (Before Departure)</button>
+            <button class="primary-btn" id="btnRestoreFromMist">Return to Shore</button>
           </div>
         </div>
       </div>

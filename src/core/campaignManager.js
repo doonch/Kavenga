@@ -343,7 +343,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       rewardsList.push('Braided Sennit Lashings restored to 100%');
       rewardsList.push('Recruited Crewmate: Tama (Lagoon Fisher)');
       rewardsList.push('Loaded Cargo: Medicinal Kava Bundle (for Huahine)');
-      rewardsList.push('Learned Sand Reference: Homing Terns & Crossbeam Shadows');
+      rewardsList.push('Learned Sand Lesson: Homing Terns & Crossbeam Shadows');
       rewardsList.push('Learned Song 2: Beaks of the Morning Fisher');
       gameState.saveToLocalStorage();
     }
@@ -365,7 +365,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
           title: "Ari'i's Twin-Bay Sail Loft",
           speech:
             "Elder Ari'i gazes at the twilight sky. 'Bring me the Medicinal Kava Bundle from Hina on Taha'a, and we shall weave you a new pandanus sail and sing the night-star paths.'",
-          rewardsList: ['Requires: Medicinal Kava Bundle from Tahaʻa.'],
+          rewardsList: ["Requires: Medicinal Kava Bundle from Taha'a."],
         };
       }
       gameState.removeCargoItem('kava_bundle');
@@ -376,8 +376,8 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSong('song_04');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Woven Pandanus Sail restored to 100%');
-      rewardsList.push('Learned Sand Reference: Lagoon Lapa & The Bull and The Rat');
-      rewardsList.push('Learned Song 3 (Manuae Atoll) & Song 4 (Moʻorea)');
+      rewardsList.push('Learned Sand Lesson: Lagoon Lapa & The Bull and The Rat');
+      rewardsList.push("Learned Song 3 (Manuae Atoll) & Song 4 (Mo'orea)");
       gameState.saveToLocalStorage();
     }
     return {
@@ -405,7 +405,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.saveToLocalStorage();
     }
     return {
-      title: 'Wild Seabird Rookery & Turquoise Shallows',
+      title: 'Wild Seabird Rookery & Pearl Shallows',
       speech:
         "Red-tailed tropicbirds wheel above undisturbed coral motus while giant pearl shells glint in jade water. With red feathers and pearl lures lashed aboard, launch at Midday on Song 4 toward Mo'orea!",
       rewardsList,
@@ -433,8 +433,8 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSong('song_05');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Twin Hulls restored to 100% & Upgraded to 6 Cargo Slots!');
-      rewardsList.push('Received Polished Basalt Adze (for First Master Teraʻi)');
-      rewardsList.push('Learned Sand Reference: Passing the Watch Along One Star Path');
+      rewardsList.push("Received Polished Basalt Adze (for First Master Tera'i)");
+      rewardsList.push('Learned Sand Lesson: Passing the Watch Along One Star Path');
       rewardsList.push("Learned Song 5: Return to Taputapuatea (Ra'iatea)");
       gameState.saveToLocalStorage();
     }
@@ -456,7 +456,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
           title: "First Master Tera'i's Cliff Sanctuary",
           speech:
             "First Master Tera'i studies your wake through the foaming pass. 'Present the Polished Basalt Adze of Mo'orea's carvers, and I shall draw the Complete Twelve-Shell Star Ring in the wet sand.'",
-          rewardsList: ['Requires: Polished Basalt Adze from Moʻorea.'],
+          rewardsList: ["Requires: Polished Basalt Adze from Mo'orea."],
         };
       }
       gameState.removeCargoItem('polished_basalt_adze');
@@ -508,7 +508,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Recruited Crewmate: Moana (Master Sail-Tender — halves leeway)');
       rewardsList.push('Loaded Cargo: Carved Bone Harpoon Heads (for Rangiroa)');
-      rewardsList.push('Learned Sand Reference: Path of the Horse');
+      rewardsList.push('Learned Sand Lesson: Path of the Horse');
       rewardsList.push('Learned Song 9: Three Lanterns Down to Rangiroa');
       gameState.saveToLocalStorage();
     }
@@ -539,7 +539,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSong('song_10');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Loaded Cargo: Mother-of-Pearl Star Discs (for Hiva Oa)');
-      rewardsList.push('Learned Sand Reference: Steering by the Wake Star');
+      rewardsList.push('Learned Sand Lesson: Steering by the Wake Star');
       rewardsList.push('Learned Song 10: The Cloud-Veiled Reach to Hiva Oa');
       gameState.saveToLocalStorage();
     }
@@ -572,7 +572,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Recruited Crewmate: Kahu (Master Hull-Wright — halves wear)');
       rewardsList.push('Loaded Cargo: Volcanic Obsidian Blanks (for Fatu Hiva)');
-      rewardsList.push('Learned Sand Reference: The Mast-Top Zenith Star');
+      rewardsList.push('Learned Sand Lesson: The Mast-Top Zenith Star');
       rewardsList.push('Learned Song 11: Beneath the Overhead Gecko');
       gameState.saveToLocalStorage();
     }
@@ -606,7 +606,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSong('song_12');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Upgraded to Double-Sail Vaka Moana (8 Cargo Slots, 100% Condition)!');
-      rewardsList.push('Learned Sand Reference: Path of the Whale');
+      rewardsList.push('Learned Sand Lesson: Path of the Whale');
       rewardsList.push('Learned Song 12: Wake of the Great Whale (Mangareva)');
       gameState.saveToLocalStorage();
     }
@@ -626,7 +626,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSandLesson('sand_mangareva_mist_warning');
       gameState.learnSong('song_13');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
-      rewardsList.push('Learned Sand Reference: Crossing Into the Steadfast Sky & Mist');
+      rewardsList.push('Learned Sand Lesson: Crossing Into the Steadfast Sky & Mist');
       rewardsList.push("Learned Song 13: Edge of the Grey Curtain (Kaua'i — Act III)");
       gameState.saveToLocalStorage();
     }
@@ -685,7 +685,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSong('song_16');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Carved the Sacred Pahu Swell-Drum & Restored Vaka to 100%!');
-      rewardsList.push('Learned Sand Reference: Island Wave Shadows & Diamond Ripples');
+      rewardsList.push('Learned Sand Lesson: Island Wave Shadows & Diamond Ripples');
       rewardsList.push("Learned Song 15 (Kiritimati) & Song 16 (The Great Chant of Hawai'i)!");
       gameState.saveToLocalStorage();
       return {
@@ -709,7 +709,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
     }
 
     if (learnedVoicesNow) {
-      rewardsList.push('Learned Sand Reference: The Four Voices of the Deep Swell');
+      rewardsList.push('Learned Sand Lesson: The Four Voices of the Deep Swell');
       gameState.saveToLocalStorage();
     }
     rewardsList.push("Active Trial: Sail Song 14 to O'ahu at Dawn and bring back Miro Drum-Timber.");
@@ -731,7 +731,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSong('song_14r');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push("Harvested Sacred Miro Drum-Timber (for Pohaku on Kaua'i)");
-      rewardsList.push('Learned Sand Reference: Holding the Return Ridge');
+      rewardsList.push('Learned Sand Lesson: Holding the Return Ridge');
       rewardsList.push("Learned Song 14R: Echo of the Fortress Crag (Return to Kaua'i)");
       gameState.saveToLocalStorage();
     }
@@ -757,7 +757,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
       rewardsList.push('Loaded Sacred Giant Tridacna Shell');
       rewardsList.push('Full Grand-Voyage Provisioning & 100% Careening');
-      rewardsList.push("Learned Sand Reference: The Four Legs to Ancestral Hawai'i");
+      rewardsList.push("Learned Sand Lesson: The Four Legs to Ancestral Hawai'i");
       rewardsList.push("Ready for Song 16: The Great Chant of Hawai'i (Dawn Departure)");
       gameState.saveToLocalStorage();
     }
@@ -806,11 +806,11 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSong('secret_rapa_nui_to_mangareva');
       gameState.learnSong('secret_mangareva_to_rapa_nui');
       rewardsList.push("Gathered Carved Rei Miro & Obsidian Mata'a Relic (show to Elder Rongo on Mangareva or the Council on Hawai'i)");
-      rewardsList.push('Learned Secret Pilgrimage Chants (Mangareva <-> Rapa Nui)');
+      rewardsList.push('Learned Secret Pilgrimage Chants (Mangareva ↔ Rapa Nui)');
       gameState.saveToLocalStorage();
     } else {
       rewardsList.push("Carved Rei Miro & Obsidian Mata'a recorded in your voyage log");
-      rewardsList.push('Secret Pilgrimage Chants unlocked (Mangareva <-> Rapa Nui)');
+      rewardsList.push('Secret Pilgrimage Chants unlocked (Mangareva ↔ Rapa Nui)');
     }
     return {
       title: 'Te Pito o Te Henua — Silent Ahu of the Ancestors',
@@ -1063,19 +1063,19 @@ export function resolveCriticalNextStepDescriptor(
     if (relic.hasRelic && (relic.needsRongo || relic.needsCouncil)) {
       if (isl.id === 'rapa_nui' && chosenSong?.toIsland === 'mangareva') {
         label = relic.needsRongo
-          ? "⛵ Sail to Mangareva · Present Mata'a to Elder Rongo or Council"
-          : "⛵ Sail to Mangareva · Carry Mata'a to Hawai'i Council";
+          ? "⛵ Sail to Mangareva · Present Rei Miro to Elder Rongo"
+          : "⛵ Sail to Mangareva · Carry Rei Miro to Hawai'i Council";
       } else if (chosenSong?.toIsland === 'mangareva' && relic.needsRongo) {
-        label = "⛵ Set Sail → Mangareva · Present Mata'a to Elder Rongo";
+        label = "⛵ Set Sail → Mangareva · Present Rei Miro to Elder Rongo";
       } else if (chosenSong?.toIsland === 'hawaii' && relic.needsCouncil) {
-        label = "⛵ Set Sail → Hawai'i · Present Mata'a to the Council";
+        label = "⛵ Set Sail → Hawai'i · Present Rei Miro to the Council";
       } else if (
         relic.needsCouncil &&
         (isl.id === 'mangareva' || isl.basinId === 'act3_mist_isles') &&
         chosenSong &&
         !chosenSong.isSecret
       ) {
-        label = `⛵ Set Sail → ${dstName} · Carry Mata'a to Hawai'i Council`;
+        label = `⛵ Set Sail → ${dstName} · Carry Rei Miro to Hawai'i Council`;
       }
     }
 

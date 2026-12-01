@@ -136,7 +136,7 @@ export class IslandSettingsUI {
             </div>
             <div class="settings-credits-link-row">
               <p class="settings-credits-prompt">
-                Have an idea, found an issue? Visit our GitHub repository:
+                Have an idea or found an issue? Visit our GitHub repository:
               </p>
               <a
                 class="settings-credits-link"

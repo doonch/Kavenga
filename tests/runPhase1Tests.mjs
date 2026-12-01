@@ -1120,7 +1120,7 @@ logLine('\n[8/8] Verifying Objectives Lifecycle, Multi-Fish Harvest, 24h Ocean S
   assert(
     rapaPostRelicCta.kind === 'sail' &&
       rapaPostRelicCta.song?.id === 'secret_rapa_nui_to_mangareva' &&
-      rapaPostRelicCta.label.includes("Mata'a") &&
+      rapaPostRelicCta.label.includes('Rei Miro') &&
       rapaPostRelicCta.label.includes('Elder Rongo'),
     `Post-relic Critical CTA on Rapa Nui guides sailing to Mangareva for Elder Rongo / Council (got "${rapaPostRelicCta.label}")`
   );
@@ -1179,9 +1179,9 @@ logLine('\n[8/8] Verifying Objectives Lifecycle, Multi-Fish Harvest, 24h Ocean S
   assert(
     mangPostPresentCta.kind === 'sail' &&
       mangPostPresentCta.song?.id === 'song_13' &&
-      mangPostPresentCta.label.includes("Mata'a") &&
+      mangPostPresentCta.label.includes('Rei Miro') &&
       mangPostPresentCta.label.includes('Council'),
-    `After Elder Rongo's blessing, Mangareva CTA guides carrying the Mata'a onward to the Hawai'i Council (got "${mangPostPresentCta.label}")`
+    `After Elder Rongo's blessing, Mangareva CTA guides carrying the Rei Miro onward to the Hawai'i Council (got "${mangPostPresentCta.label}")`
   );
   fullCrewRapaGs.currentIslandId = 'hawaii';
   fullCrewRapaGs.completedQuests.hawaii_finale = true;

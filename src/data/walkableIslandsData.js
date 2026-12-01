@@ -131,7 +131,7 @@ function makeStandardWalkableSpec({
         glyph: '🐚',
         label: circleLabel,
         title: circleTitle,
-        subtitle: 'Trace stick-in-the-sand lessons or enter the Night-Sky Star-Stone Vigil',
+        subtitle: 'Trace stick-in-the-sand lessons or enter Sky Vigil',
         promptHint: 'Study Teaching Sand & Sky Circle',
         circleDesc:
           'From this breezy stone ring overlooking the lagoon and open horizon, wayfinders trace wave, cloud, and star-path lessons in swept coral sand.',
@@ -245,7 +245,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         glyph: '🐚',
         label: 'Observation Knoll & Sand',
         title: 'Coastal Observation Circle & Teaching Sand',
-        subtitle: 'Trace stick-in-the-sand wave & cloud lessons or enter the Night-Sky Vigil',
+        subtitle: 'Trace stick-in-the-sand wave & cloud lessons or enter Sky Vigil',
         promptHint: 'Study Teaching Sand & Sky Circle',
         circleDesc:
           'From this breezy basalt stone ring overlooking the reef pass, wayfinders trace wave, cloud, and wake lessons in swept coral sand — or watch the constellations wheel overhead in stillness.',
@@ -267,7 +267,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         glyph: '🌺',
         label: 'Elder Metua · Sacred Marae',
         title: 'Elder Metua at Marae Taputapuatea',
-        subtitle: 'Seek the Marae Elder’s star-path counsel and consecrate your voyaging canoe',
+        subtitle: "Seek the Marae Elder's star-path counsel and consecrate your voyaging canoe",
         promptHint: 'Speak with Elder Metua',
         x: -5.3,
         z: 58.8,
@@ -361,7 +361,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         glyph: '🐚',
         label: 'Sighting-Post Sand Shore',
         title: 'Coral Sighting-Post & Teaching Sand',
-        subtitle: 'Study morning bird & post-shadow sand diagrams or enter the Night-Sky Vigil',
+        subtitle: 'Study morning bird & post-shadow sand diagrams or enter Sky Vigil',
         promptHint: 'Study Post-Shadow Sand & Sky',
         circleDesc:
           'Ringed with giant clam shells on the breezy summit knoll above the five-lobed lagoon, this upright wooden post casts crisp sun-shadows across swept cream sand — teaching how deck lashings hold a morning course.',
@@ -513,7 +513,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         promptHint: 'Refill Rations & Speak to Builders',
         craftsmanName: "Master Kahuna Kālai Wa'a Keoni",
         craftsmanQuote:
-          'Under this high pili-grass gable rest seasoned koa spars, pounded kalo from the irrigated lo‘i, and cold water carried down from the snow-crowned summit above Kealakekua Bay.',
+          "Under this high pili-grass gable rest seasoned koa spars, pounded kalo from the irrigated lo'i, and cold water carried down from the snow-crowned summit above Kealakekua Bay.",
         x: -27.0,
         z: 53.5,
         triggerRadiusM: 5.8,
@@ -532,8 +532,8 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         glyph: '🐚',
         label: "Ka Lae Pāhoehoe Lava Point",
         title: "Ka Lae Pāhoehoe — Basalt Lava-Point Star Terrace",
-        subtitle: 'Review all star-path sand diagrams or sight the Steadfast Peg in Night-Sky Vigil',
-        promptHint: 'Study Star-Gourd Ring & Sky',
+        subtitle: 'Review all star-path sand diagrams or sight the Steadfast Peg in Sky Vigil',
+        promptHint: 'Study Star-Stone Ring & Sky',
         circleDesc:
           'Out upon this bare black pāhoehoe lava peninsula above the basalt sea-arch, with open ocean ahead and glowing volcanic calderas astern, wayfinders sight the unmoving Steadfast Peg and trace every wave and star diagram.',
         x: 32.0,
@@ -554,11 +554,11 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         glyph: '🌺',
         label: 'Great Ancestral Heiau',
         title: 'The Great Ancestral Heiau Ahu',
-        subtitle: 'Meet Kūpuna Kilohoku and the Council of Ancestral Wayfinders for Master Anthology',
+        subtitle: 'Meet the Council of Ancestral Wayfinders to unlock the Master Navigator Anthology',
         promptHint: 'Greet Ancestral Wayfinders',
-        introTitle: 'Kūpuna Kilohoku & Council of Ancestral Wayfinders',
+        introTitle: 'Council of Ancestral Wayfinders',
         introSpeech:
-          'Conch shells echo between the feathered kāhili standards and tall white kapa oracle tower as Kūpuna Kilohoku and the Ancestral Wayfinders honor your crossing across both skies.',
+          'Conch shells echo between the feathered kāhili standards and tall white kapa oracle tower as the Ancestral Wayfinders honor your crossing across both skies.',
         x: -43.0,
         z: 31.5,
         triggerRadiusM: 6.4,
@@ -738,7 +738,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
     craftsmanQuote:
       'Long pandanus strips dry beside the turquoise strait here on Huahine, ready to weave into taut, golden sails.',
     elderLabel: "Elder Ari'i · Marae",
-    elderTitle: "Ari'i's Twin-Bay Sail Loft & Marae",
+    elderTitle: "Elder Ari'i's Marae & Sanctuary",
     elderPrompt: "Speak with Elder Ari'i",
   }),
 
@@ -781,7 +781,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
     circle: { x: 18.5, z: -50.7 },
     elder: { x: 18.0, z: 46.0 },
     landingLabel: "Vaihere's Canoe-Yard Beach",
-    hutLabel: 'Tamanu Carvers’ Shed',
+    hutLabel: "Tamanu Carvers' Shed",
     hutTitle: 'Spire-Foot Timber & Provisioning Shed',
     craftsmanName: 'Hull-Carver Hiro',
     craftsmanQuote:
@@ -850,7 +850,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
     hutTitle: 'Taiohae Valley Canoe & Ration Fare',
     craftsmanName: 'Valley Wright Kea',
     craftsmanQuote:
-      'Sweet mountain streams tumble down Nuku Hiva’s valley walls—fill every gourd and rest your hulls in calm Taiohae Bay.',
+      "Sweet mountain streams tumble down Nuku Hiva's valley walls—fill every gourd and rest your hulls in calm Taiohae Bay.",
     elderLabel: 'Master Teiki · Great Marae',
     elderTitle: "Master Teiki's Great Marae",
     elderPrompt: 'Speak with Master Teiki',
@@ -869,13 +869,13 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
     circle: { x: -30.0, z: 64.0 },
     elder: { x: -14.0, z: 46.0 },
     landingLabel: 'Basalt Pebble Cove',
-    hutLabel: 'Sail-Tenders’ Loft',
+    hutLabel: "Sail-Tenders' Loft",
     hutTitle: 'Spire-Shadow Sail & Ration Loft',
     craftsmanName: 'Cordage Maker Nui',
     craftsmanQuote:
-      'Strong trade gusts sweep past Ua Pou’s basalt needles; check every sheet and lashing before sailing toward Rangiroa.',
+      "Strong trade gusts sweep past Ua Pou's basalt needles; check every sheet and lashing before sailing toward Rangiroa.",
     elderLabel: "Vaea's Carvers' Terrace",
-    elderTitle: "Vaea's Bone-Carvers' Terrace & Moana",
+    elderTitle: "Vaea's Bone-Carvers' Terrace",
     elderPrompt: 'Speak with Vaea & Moana',
   }),
 
@@ -892,7 +892,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
     circle: { x: 2.0, z: 44.0 },
     elder: { x: -24.0, z: 56.0 },
     landingLabel: 'Great Lagoon Pass Landing',
-    hutLabel: 'Lagoon Divers’ Drying Fare',
+    hutLabel: "Lagoon Divers' Drying Fare",
     hutTitle: 'Tiputa Pass Provisioning & Drying Fare',
     craftsmanName: 'Diver-Wright Tui',
     craftsmanQuote:
@@ -915,13 +915,13 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
     circle: { x: -28.0, z: 22.0 },
     elder: { x: -14.0, z: 42.0 },
     landingLabel: 'Black Volcanic Sand Landing',
-    hutLabel: 'Quarry Carvers’ Shed',
+    hutLabel: "Quarry Carvers' Shed",
     hutTitle: 'Black-Sand Canoe & Quarry Fare',
     craftsmanName: 'Stone-Wright Tu',
     craftsmanQuote:
-      'From basalt cliffs to volcanic obsidian seams, Hiva Oa’s carvers keep sharp tools and sound timbers ready for deep-sea hulls.',
+      "From basalt cliffs to volcanic obsidian seams, Hiva Oa's carvers keep sharp tools and sound timbers ready for deep-sea hulls.",
     elderLabel: "Tahia's Volcanic Quarry",
-    elderTitle: "Tahia's Volcanic Quarry & Kahu",
+    elderTitle: "Tahia's Volcanic Quarry",
     elderPrompt: 'Speak with Tahia & Kahu',
   }),
 

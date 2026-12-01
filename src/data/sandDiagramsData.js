@@ -44,7 +44,7 @@ export const SAND_LESSONS = Object.freeze({
       { type: 'bird_flight', from: [-0.24, -0.38], to: [-0.62, 0.34], birdT: 0.46, label: 'Dusk: Follow Tail', labelAt: [-0.46, -0.08], labelSize: 10.2 },
       { type: 'canoe_mark', at: [-0.22, -0.68], angleRad: -0.52, scale: 0.72 },
       { type: 'panel_title', at: [0.82, 0.82], label: 'Deck Post Shadow', tone: 'gold' },
-      { type: 'shadow_lashing_demo', at: [0.82, -0.05], scale: 1.05, sunFrom: 'right', targetIdx: 1, label: 'Post Shadow -> Crossbeam Knot', labelAt: [0.82, -0.65] },
+      { type: 'shadow_lashing_demo', at: [0.82, -0.05], scale: 1.05, sunFrom: 'right', targetIdx: 1, label: 'Post Shadow → Crossbeam Knot', labelAt: [0.82, -0.65] },
     ],
   },
 
@@ -99,7 +99,7 @@ export const SAND_LESSONS = Object.freeze({
         labelAt: [-0.28, 0.45],
         stars: [
           { t: 0.18, name: "2. Rising Rat's Nose", dx: 0.16, dy: 0.02, align: 'left' },
-          { t: 0.86, name: "1. Bull's Horn (>3 Hands)", dx: 0.02, dy: 0.17, tone: 'gold' },
+          { t: 0.86, name: "1. Bull's Horn (Above 3 Hands)", dx: 0.02, dy: 0.17, tone: 'gold' },
         ],
       },
       { type: 'gaze_ray', from: [0.27, 0.4], to: [0.68, -0.22], color: '#ffd97d', label: 'Drop Gaze Straight Down', labelAt: [0.12, 0.04], labelAlign: 'right', labelTone: 'gold' },
@@ -118,8 +118,8 @@ export const SAND_LESSONS = Object.freeze({
     primitives: [
       { type: 'shell', at: [0.12, 0.74], label: 'Target Star', labelAt: [0.12, 0.56], labelTone: 'gold' },
       { type: 'wind_gusts', from: [-1.35, 0.22], to: [-0.52, 0.22], count: 3, spacing: 0.16, label: 'Crosswind Push', labelAt: [-0.94, 0.54] },
-      { type: 'groove_dashed', from: [0.12, 0.02], to: [0.82, 0.62], label: 'Uncompensated Drift', labelAt: [0.95, 0.34], labelAlign: 'center' },
-      { type: 'groove_line', from: [0.12, -0.78], to: [0.12, 0.62], highlight: true, label: 'Straight Compensated Wake', labelAt: [-0.62, -0.58], labelTone: 'gold' },
+      { type: 'groove_dashed', from: [0.12, 0.02], to: [0.82, 0.62], label: 'Sideways Drift', labelAt: [0.95, 0.34], labelAlign: 'center' },
+      { type: 'groove_line', from: [0.12, -0.78], to: [0.12, 0.62], highlight: true, label: 'Straight True Wake', labelAt: [-0.62, -0.58], labelTone: 'gold' },
       { type: 'canoe_mark', at: [0.12, -0.08], angleRad: -0.28, scale: 1.0, wake: true },
       { type: 'gaze_ray', from: [0.06, -0.26], to: [0.12, -0.72], color: '#ffd97d', label: 'Lean Half-Prow Into Wind', labelAt: [0.66, -0.18], labelAlign: 'left', labelTone: 'gold' },
     ],
@@ -194,7 +194,7 @@ export const SAND_LESSONS = Object.freeze({
         from: [1.15, 0.66],
         to: [-0.62, -0.44],
         curveDy: 0.14,
-        label: 'Setting Path of the Horse (Track 1)',
+        label: 'Setting Path of the Horse',
         labelAt: [0.42, 0.76],
         stars: [
           { t: 0.22, name: "3. Boar's Bristle", dx: -0.04, dy: 0.16, tone: 'gold' },
@@ -277,7 +277,7 @@ export const SAND_LESSONS = Object.freeze({
         from: [1.18, -0.44],
         to: [-0.25, 0.64],
         curveDy: -0.14,
-        label: 'Rising Path of the Whale (Track 5)',
+        label: 'Rising Path of the Whale',
         labelAt: [0.68, 0.72],
         stars: [
           { t: 0.16, name: "1. Whale's Spout", dx: 0.1, dy: 0.17, tone: 'gold' },
@@ -394,7 +394,7 @@ export const SAND_LESSONS = Object.freeze({
       { type: 'canoe_mark', at: [-0.78, -0.55], angleRad: 1.57, scale: 0.66 },
       { type: 'shell', at: [-0.26, -0.55], radius: 7.6, label: "Shark's Fin", labelAt: [-0.28, -0.78], labelSize: 10 },
       // Bottom-Right: Leg 4
-      { type: 'panel_title', at: [0.78, -0.14], label: "4. Dawn Waves -> Hawai'i", tone: 'gold' },
+      { type: 'panel_title', at: [0.78, -0.14], label: "4. Dawn Waves → Hawai'i", tone: 'gold' },
       { type: 'pyramid_peaks', at: [0.46, -0.55], label: 'Pyramids', labelAt: [0.46, -0.78], labelSize: 10 },
       { type: 'island_cone', at: [1.14, -0.5], scale: 0.9, crag: true, label: "Hawai'i", labelAt: [1.14, -0.78], labelSize: 10, labelTone: 'gold' },
     ],

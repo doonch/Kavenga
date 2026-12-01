@@ -72,7 +72,7 @@ export class CanoeModalUI {
                 <div class="crew-cards-grid" id="canoeCrewList"></div>
               </div>
               <div class="canoe-cargo-col hidden" id="canoeCargoSection">
-                <strong class="canoe-section-title">Storage</strong>
+                <strong class="canoe-section-title">Cargo</strong>
                 <div class="cargo-cards-grid" id="canoeCargoItems"></div>
               </div>
             </section>

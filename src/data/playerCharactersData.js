@@ -54,7 +54,7 @@ export const PLAYER_CHARACTER_PROFILES = Object.freeze({
     shortPersona: '30 yr Navigator',
     ageLabel: '30 Years Old',
     attireSummary:
-      'Flowing dark hair under a crimson kura feather circlet, ti-leaf voyaging collar, whalebone gorget, woven taʻovala mat, and full navigator tatau.',
+      "Flowing dark hair under a crimson kura feather circlet, ti-leaf voyaging collar, whalebone gorget, woven ta'ovala mat, and full navigator tatau.",
     totalHeightM: 1.77,
     shoulderWidthM: 0.445,
     chestWidthM: 0.38,

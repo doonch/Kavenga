@@ -360,8 +360,8 @@ export function getActiveObjectivesForDisplay(gameState) {
         statusBadge: isHere
           ? 'Ready Here'
           : needsRongo
-            ? "Mata'a Ready → Mangareva / Hawai'i"
-            : "Mata'a Ready → Hawai'i",
+            ? "Rei Miro Ready → Mangareva / Hawai'i"
+            : "Rei Miro Ready → Hawai'i",
       });
     }
   }

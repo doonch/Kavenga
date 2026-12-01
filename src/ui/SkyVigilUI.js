@@ -261,7 +261,7 @@ export class SkyVigilUI {
                 <strong class="vigil-watch-label" id="vigilWatchLabel">First Star Watch</strong>
               </div>
               <button class="secondary-btn small-btn" id="btnVigilSpinToggle" type="button">
-                ▶ Turn Night
+                ▶ Spin Sky
               </button>
             </div>
 
@@ -1408,7 +1408,7 @@ export class SkyVigilUI {
       feedbackEl.classList.add('sighted-ok');
     } else {
       feedbackEl.textContent =
-        'Turn the night dome to center the target inside your sight ring and hold steady for a heartbeat.';
+        'Center the target inside your sight ring and hold steady for a heartbeat.';
       feedbackEl.classList.remove('sighted-ok');
     }
   }
@@ -1423,7 +1423,7 @@ export class SkyVigilUI {
 
     const spinBtn = this.rootEl.querySelector('#btnVigilSpinToggle');
     if (this.spinMode === 0) {
-      spinBtn.textContent = '▶ Turn Night';
+      spinBtn.textContent = '▶ Spin Sky';
       spinBtn.classList.remove('active-spin');
     } else if (this.spinMode === 1) {
       spinBtn.textContent = '❚❚ Gentle Wheel';

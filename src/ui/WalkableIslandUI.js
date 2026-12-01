@@ -90,11 +90,11 @@ export class WalkableIslandUI {
                   <span id="walkIslandSubtitle">Sacred High Island</span>
                 </span>
               </span>
-              <span class="walkable-island-btn-cta">← Shore Stage</span>
+              <span class="walkable-island-btn-cta">← Shore View</span>
             </button>
             <div class="walkable-controls-hint">
               <span class="walkable-hint-desktop">Arrows or WASD to walk · Shift to sprint · Drag or Q/E to orbit · Esc to exit</span>
-              <span class="walkable-hint-touch">Thumbstick to walk · Drag to orbit · Tap ← Shore Stage to exit</span>
+              <span class="walkable-hint-touch">Thumbstick to walk · Drag to orbit · Tap ← Shore View to exit</span>
             </div>
 
             <!-- Ashore Active Objectives Tracker (strictly island-only; never shown while sailing) -->
@@ -781,7 +781,7 @@ export class WalkableIslandUI {
           </div>
           <div class="walkable-manifest-cols">
             <div>
-              <div class="walkable-mini-heading">Trade Gifts Lashed</div>
+              <div class="walkable-mini-heading">Cargo</div>
               ${cargoHtml}
             </div>
             <div>

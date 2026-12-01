@@ -149,7 +149,7 @@ const LAGOON_QUIZ_POOL = Object.freeze([
     solarRaDeg: 178.0,
     solarHour: 21.0,
     prompt: 'Face the carved horizon stone marking the Rising Path of the Bull, where the morning sun breaks the sea.',
-    successNote: 'Steady bearing! Both the morning sun and the Bull rise over that central stone.',
+    successNote: 'True alignment! Both the morning sun and the Bull rise over that central stone.',
   },
   {
     id: 'q_south_house_turtle',
@@ -224,7 +224,7 @@ const MIST_QUIZ_POOL = Object.freeze([
     solarRaDeg: 228.0,
     solarHour: 22.0,
     prompt: 'Face the notched horizon monolith marking the House of the Grazing Horse.',
-    successNote: 'True alignment! Above this stone shines the polar anchor of the Mist Seas.',
+    successNote: 'True alignment! Above this stone shines the unmoving anchor of the Mist Seas.',
   },
   {
     id: 'q_north_house_bull_set',

@@ -234,7 +234,7 @@ export const OBJECTIVES = Object.freeze({
     islandId: 'mangareva',
     glyph: '🌺',
     title: 'Meet Elder Rongo at the Gateway Marae of Mangareva',
-    detail: 'Receive Elder Rongo’s mist-border counsel before crossing into the fog-shrouded seas.',
+    detail: "Receive Elder Rongo's mist-border counsel before crossing into the fog-shrouded seas.",
   }),
 
   // =========================================================================

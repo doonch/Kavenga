@@ -76,7 +76,7 @@ export const SONGS = Object.freeze({
         lyrics:
           "When the sun climbs above your sail, keep the post's dark shadow upon the second left lashing / Pass through the silver leaping fish until twin peaks break the sea.",
         easyCueText:
-          'Hold heading by keeping the deck post shadow on the second port crossbeam notch past the leaping fish.',
+          'Keep the deck post shadow on the second left crossbeam lashing as you pass the leaping fish.',
         cueLabel: 'the post shadow upon the second left lashing',
         guidance: { mode: 'sun_shadow', targetLashingZone: 'left_mid', targetHeadingDeg: 13.8 },
       },
@@ -157,7 +157,7 @@ export const SONGS = Object.freeze({
         lyrics:
           "When the sun sinks golden off your right beam, follow the white terns' tail feathers homeward / Aim where the jagged spire-cloud stands unmoving against the twilight sea.",
         easyCueText:
-          "Near sunset, follow the white terns' tail feathers homeward (fly the same way they fly) toward the motionless tall spire cloud.",
+          "Near sunset, follow the white terns' tail feathers homeward toward the motionless tall spire cloud.",
         cueLabel: "the homeward white terns and Mo'orea's motionless spire-cloud",
         guidance: { mode: 'island_beacon', fallbackHeadingDeg: 184.9 },
       },
@@ -261,7 +261,7 @@ export const SONGS = Object.freeze({
         weather: 'clear',
         lyrics:
           "At first light, read the brown boobies flying outward to fish—steer opposite their flight, as with terns, toward shore / Thread the foaming reef-pass where Maupiti's fortress rock stands.",
-        easyCueText: 'At dawn, fly opposite the outward-bound brown boobies (turn their flight backward toward their island) to reach Maupiti.',
+        easyCueText: 'At dawn, steer opposite outward-flying brown boobies toward Maupiti.',
         cueLabel: 'the outward-flying dawn brown boobies of Maupiti',
         guidance: { mode: 'island_beacon', compensateLeeway: true, fallbackHeadingDeg: 240.0 },
       },
@@ -425,7 +425,7 @@ export const SONGS = Object.freeze({
         weather: 'clear',
         lyrics:
           "Follow the Boar's Bristle down toward the sea mist / At first light, seek the wide jade belly glowing above Rangiroa's ring.",
-        easyCueText: "Switch to Setting Boar's Bristle, then steer under the pale turquoise-bellied cloud at dawn.",
+        easyCueText: "Switch to Setting Boar's Bristle, then steer under the pale jade-bellied cloud at dawn.",
         cueLabel: "the Setting Boar's Bristle and Rangiroa's jade cloud belly",
         guidance: {
           mode: 'star_relay_setting',
@@ -654,7 +654,7 @@ export const SONGS = Object.freeze({
         lyrics:
           'Put the rising sun behind your right shoulder until white sea-mist closes the world / Listen to the deep drum—let the great swell lift your port cheek every four beats.',
         easyCueText:
-          'In the fog, adjust heading until the left (port) prow lifts first in a diagonal corkscrew exactly on Beat 1 of every 4-beat drum cycle.',
+          'In fog, steer until your port prow lifts first in a diagonal corkscrew on Beat 1 of every 4-beat drum cycle.',
         cueLabel: 'the four-beat ocean swell upon your port cheek',
         guidance: { mode: 'swell_cheek', cheekSide: 'port', compensateLeeway: true, targetHeadingDeg: 315.0 },
       },
@@ -755,7 +755,7 @@ export const SONGS = Object.freeze({
         weather: 'patchy_overcast',
         lyrics:
           'Watch the sea cross into diamond ripples beneath your twin hulls / Follow the crisscrossed water where pale jade paints the morning cloud.',
-        easyCueText: 'Follow the diamond cross-hatched swell refraction toward the turquoise-bellied cloud.',
+        easyCueText: 'Follow the diamond cross-hatched swell refraction toward the jade-bellied cloud.',
         cueLabel: "the diamond swell refraction beneath Kiritimati's jade cloud",
         guidance: { mode: 'island_beacon', compensateLeeway: true, fallbackHeadingDeg: 90.0 },
       },
@@ -801,7 +801,7 @@ export const SONGS = Object.freeze({
         weather: 'sea_fog',
         lyrics:
           'When white mist swallows sun and sky, ignore the quick chop slapping your beam / Feel only the slow ocean ridge lifting your port cheek every four strikes of the deep drum.',
-        easyCueText: 'In fog, tune heading until the deep Primary Swell lifts your port prow every 4 beats.',
+        easyCueText: 'In fog, steer until the deep swell lifts your port prow on every fourth drum beat.',
         cueLabel: 'the deep four-beat ridge upon your port cheek',
         guidance: { mode: 'swell_cheek', cheekSide: 'port', compensateLeeway: true, targetHeadingDeg: 90.0 },
       },
@@ -893,7 +893,7 @@ export const SECRET_SONGS = Object.freeze({
         lyrics:
           'At morning light, watch for leaping bonito schools and hold the four-beat ridge against your port cheek / Steer where cliff-bounced surf and a tall stone-island cloud crown Te Pito o Te Henua.',
         easyCueText:
-          'Hold four-beat port-cheek lift past the morning bonito school and follow Rapa Nui’s stationary peak cloud and Manutara terns.',
+          "Hold four-beat port-cheek lift past the morning bonito school and follow Rapa Nui's stationary peak cloud and Manutara terns.",
         cueLabel: 'the port-cheek swell and stone-island cloud of Rapa Nui',
         guidance: {
           mode: 'island_beacon',
@@ -943,7 +943,7 @@ export const SECRET_SONGS = Object.freeze({
         lyrics:
           'Through the deep dark, let the four-beat ocean ridge lift your starboard cheek steadily / Watch for morning sun-glint upon the open sea.',
         easyCueText:
-          'Tune heading for starboard-cheek corkscrew lift every four drum beats until dawn.',
+          'Hold starboard-cheek corkscrew lift on every fourth drum beat until dawn.',
         cueLabel: 'the starboard-cheek four-beat ridge back toward Mangareva',
         guidance: {
           mode: 'swell_cheek',

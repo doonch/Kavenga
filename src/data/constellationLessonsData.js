@@ -621,7 +621,7 @@ export const CONSTELLATION_LESSONS = Object.freeze({
         heading: 'A Steed Circling His Sky-Post',
         speech:
           'In our waters, the great Horse never sinks beneath the waves—he wheels endlessly around that single peg like a steed tethered by his Crown!',
-        buttonLabel: 'Name the Polar Star →',
+        buttonLabel: 'Name the Steadfast Peg →',
       },
       {
         kind: 'labels',

@@ -22,15 +22,15 @@ const ALL_ISLAND_IDS = Object.freeze(Object.keys(ISLANDS));   // All 16 campaign
 export function formatAchievementDifficultyLabel(difficulty) {
   switch (difficulty) {
     case Difficulty.EASY:
-      return 'Apprentice (Easy)';
+      return 'Easy';
     case Difficulty.MEDIUM:
-      return 'Wayfinder (Medium)';
+      return 'Medium';
     case Difficulty.HARD:
-      return 'Navigator (Hard)';
+      return 'Hard';
     case Difficulty.MASTER_NAVIGATOR:
-      return 'Master Navigator';
+      return 'Master';
     default:
-      return 'Wayfinder (Medium)';
+      return 'Medium';
   }
 }
 

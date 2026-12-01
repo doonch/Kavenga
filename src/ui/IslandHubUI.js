@@ -169,14 +169,14 @@ export class IslandHubUI {
                     <img class="vigil-launch-portrait" id="shoreVigilThumb" alt="" />
                   </button>
                   <div class="vigil-launch-copy">
-                    <span class="sand-mentor-tag" id="shoreVigilEyebrow">✦ Grounded Night-Sky Observatory</span>
-                    <h3 id="shoreVigilTitle">The Star-Stone Vigil</h3>
+                    <span class="sand-mentor-tag" id="shoreVigilEyebrow">✦ Star-Stone Ring</span>
+                    <h3 id="shoreVigilTitle">Sky Vigil</h3>
                     <p id="shoreVigilDesc"></p>
                   </div>
                 </div>
 
                 <button class="secondary-btn full-width-btn vigil-primary-launch-btn" id="btnLaunchLocalVigil" type="button">
-                  ✨ Enter Star-Stone Vigil
+                  ✨ Enter Sky Vigil
                 </button>
 
                 <div class="vigil-progress-box">
@@ -689,8 +689,8 @@ export class IslandHubUI {
         item.hasRequiredCargo ? 'cargo-ready' : ''
       } ${swipeIn ? 'swipe-in-top' : ''}`;
       btn.title = item.isHere
-        ? 'Jump to Elder & Sanctuary station on this shore'
-        : 'Open Vaka & Star-Path Departure modal';
+        ? 'Go to Elder station'
+        : 'Open Vaka & Routes';
       btn.innerHTML = `
         <span class="shore-obj-bullet" aria-hidden="true">${item.glyph || '✦'}</span>
         <div class="shore-obj-copy">

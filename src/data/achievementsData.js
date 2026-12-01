@@ -42,7 +42,7 @@ export const ACHIEVEMENTS = Object.freeze({
     id: 'all_songs_master_difficulty',
     glyph: '🌌',
     title: 'Keeper of the Silent Star Path',
-    description: 'Completed all seventeen navigation chants in Master Navigator difficulty.',
+    description: 'Completed all seventeen navigation chants in Master difficulty.',
   }),
 
   all_constellations_learned: Object.freeze({
@@ -55,7 +55,7 @@ export const ACHIEVEMENTS = Object.freeze({
   full_crew_and_vaka_moana: Object.freeze({
     id: 'full_crew_and_vaka_moana',
     glyph: '🛶',
-    title: 'Pride of the Double-Sail Pahi',
+    title: 'Pride of the Vaka Moana',
     description: 'Commanded a twin-sail Vaka Moana at full readiness with Tama, Moana, and Kahu aboard.',
   }),
 

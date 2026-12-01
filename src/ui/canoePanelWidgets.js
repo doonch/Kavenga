@@ -536,8 +536,8 @@ export function getCargoLightboxData(cargoId) {
   const srcIsl = item.sourceIslandId ? ISLANDS[item.sourceIslandId] : null;
   return {
     eyebrow: srcIsl
-      ? `Quest Item Aboard · Found on ${srcIsl.name}`
-      : 'Quest Item Aboard',
+      ? `Cargo · Found on ${srcIsl.name}`
+      : 'Cargo',
     name: item.name,
     role: item.description,
     src: `./assets/cargo/${cargoId}.jpg`,

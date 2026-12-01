@@ -1217,11 +1217,11 @@ class KavengaApp {
       this.btnShoreWalkToggle.removeAttribute('title');
       this.btnShoreWalkToggle.setAttribute(
         'data-tooltip',
-        isWalking ? 'Island View' : 'Explore Island on Foot'
+        isWalking ? 'Shore View' : 'Walk Shore'
       );
       this.btnShoreWalkToggle.setAttribute(
         'aria-label',
-        isWalking ? 'Return to Shore Stage' : 'Walk Shore'
+        isWalking ? 'Shore View' : 'Walk Shore'
       );
       this.btnShoreWalkToggle.setAttribute(
         'aria-pressed',
