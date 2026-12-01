@@ -67,13 +67,13 @@ const TOUR_STEPS = Object.freeze([
   {
     selector: null,
     title: 'Welcome to Kavenga!',
-    body: "Your adventure starts in the island of Ra'iatea. Let's look around and see what you can do.",
+    body: "Your journey begins on Ra'iatea. Let's look around and see what you can do.",
     preferSide: 'center',
   },
   {
     selector: '.hub-poi-tabs',
-    title: 'Island Places',
-    body: 'Check out places you could visit on this island.',
+    title: 'Shore Stations',
+    body: 'Switch between Elder, Sky Vigil, and Sand here.',
     preferSide: 'left',
   },
   {
@@ -112,7 +112,7 @@ export const SAILING_TOUR_STEPS = Object.freeze([
   {
     selector: '.hud-trim-bar',
     title: 'Steering & Wind Surge',
-    body: 'Hold the arrows to steer your prows, and tap the center Wind icon for a brisk surge. Keep watch ahead for a tall, motionless cloud!',
+    body: 'Hold the side arrows (or A/D) to steer your prows, and tap Wind Surge (F) for a brisk boost. Keep watch ahead for a tall, motionless cloud!',
     preferSide: 'top',
   },
 ]);
@@ -128,7 +128,7 @@ export const TAHAA_CLOUD_TOUR_STEPS = Object.freeze([
   {
     selector: '#btnTrimPort',
     title: 'Steer Toward the Cloud',
-    body: 'Hold the highlighted steering button until your canoe faces the motionless cloud.',
+    body: 'Hold the highlighted steering arrow (or A/D) until your canoe faces the motionless cloud.',
     preferSide: 'top',
     interactive: true,
     noBackdrop: true,

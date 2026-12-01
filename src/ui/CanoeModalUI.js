@@ -387,9 +387,9 @@ export class CanoeModalUI {
       isAnthology,
       emptyHtml: `
         <div class="empty-route-callout">
-          <p>Speak with this island's wayfinder in the <strong>Elder</strong> station first to learn the next route chant.</p>
+          <p>Visit this island's shore station first to unlock the next route chant.</p>
           <button class="secondary-btn small-btn" id="btnCanoeJumpToElder" type="button">
-            🌺 Go to Elder Station →
+            🌺 Go to Shore Station →
           </button>
         </div>
       `,

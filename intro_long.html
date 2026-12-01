@@ -303,7 +303,7 @@
       const syncBtn = () => {
         const isAudible = !audio.paused && !audio.muted && !userMuted;
         btn.textContent = isAudible ? '🔊' : '🔇';
-        btn.title = isAudible ? 'Theme Audio On — Click to Mute' : 'Theme Audio Off — Click to Play';
+        btn.title = isAudible ? 'Sound On (Mute)' : 'Sound Off (Play)';
         btn.setAttribute('aria-pressed', String(isAudible));
       };
 

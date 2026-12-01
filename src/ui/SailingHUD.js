@@ -239,7 +239,7 @@ export class SailingHUD {
     });
     this.rootEl.querySelector('#btnToggleAudio').addEventListener('click', () => {
       const muted = this.callbacks.onToggleMute?.();
-      this.showToast(muted ? 'Ocean & Chant Audio Muted' : 'Ocean & Chant Audio Restored');
+      this.showToast(muted ? 'Sound Muted' : 'Sound On');
     });
     this.rootEl
       .querySelector('#btnReturnToShoreSnap')
@@ -457,7 +457,7 @@ export class SailingHUD {
     const state = this.callbacks.getGameState?.();
     const sim = this.callbacks.getOceanSim?.();
     if (open && state && !allowsRecallAtSea(state.difficulty)) {
-      this.showToast('Sand Recall is disabled at sea in Master Navigator mode.');
+      this.showToast('Sand Recall is disabled in Master mode.');
       return;
     }
     this.recallOpen = Boolean(open);
@@ -650,13 +650,13 @@ export class SailingHUD {
         ? 'Grand Voyage Complete · Tupaia-Nui!'
         : isIntended
           ? 'True Landfall!'
-          : 'Uncharted Shore Sighted!';
+          : 'Shore Sighted!';
       this.rootEl.querySelector('#landfallTitle').textContent =
         `${isl.name} — ${isl.subtitle}`;
       this.rootEl.querySelector('#landfallBody').textContent = isGrandFinale
         ? "Through morning sun-shadow, blind sea-mist swells, three night star-houses, and cliff-bounced surf, your twin prows have reached ancestral Hawai'i without map or needle!"
         : isIntended
-          ? `Your twin hulls glide cleanly through the reef pass of ${isl.name} with ${oceanSim.rationsRemaining.toFixed(1)} ration baskets remaining.`
+          ? `Your twin hulls glide cleanly through the reef pass of ${isl.name} with ${oceanSim.rationsRemaining.toFixed(1)} rations remaining.`
           : `Following the sea's living signs brought your canoe safely onto ${isl.name}'s shore.`;
     } else {
       landOverlay.classList.add('hidden');

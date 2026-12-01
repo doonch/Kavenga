@@ -319,9 +319,9 @@ export const SONGS = Object.freeze({
         endRealSec: 485.0,
         weather: 'clear',
         lyrics:
-          "When the Left Claw climbs above three hands, drop your gaze once more to Rising Crab's Carapace / When the Crab wheels high overhead before dawn, lock your steering sweep steady across the dark water until sunrise.",
+          "When the Left Claw climbs above three hands, drop your gaze once more to Rising Crab's Carapace / When the Crab wheels high before dawn, lock your steering sweep steady across the dark water until sunrise.",
         easyCueText:
-          "Drop to Rising Crab's Carapace; once it climbs past three hands high, hold your Trim-Lock heading steady across the pre-dawn dark (half a prow into the crosswind).",
+          "Drop to Rising Crab's Carapace; once it climbs past three hands high, hold your steering sweep steady across the pre-dawn dark (half a prow into the crosswind).",
         cueLabel: "the Rising Crab's Carapace and locked night sweep",
         guidance: {
           mode: 'heading',
@@ -335,7 +335,7 @@ export const SONGS = Object.freeze({
         weather: 'clear',
         lyrics:
           "When dawn washes out the Crab, lock your post shadow upon the first left lashing / Hold steady until Nuku Hiva's great cloud-crown pierces the empty sea.",
-        easyCueText: 'After sunrise, hold the post shadow on the first port lashing toward the tall stationary peak cloud.',
+        easyCueText: 'After sunrise, hold the post shadow on the first left lashing toward the tall stationary peak cloud.',
         cueLabel: 'the morning post shadow upon the first left lashing',
         guidance: { mode: 'island_beacon', compensateLeeway: true, fallbackHeadingDeg: 60.0 },
       },
@@ -512,7 +512,7 @@ export const SONGS = Object.freeze({
         lyrics:
           "Point your twin prows where the Frigatebird's Beak dives down toward the Sea Turtle's Pivot / Sail steady while the Gecko climbs the dome.",
         easyCueText: "Steer toward the point on the horizon beneath The Sea Turtle and Frigatebird's Beak.",
-        cueLabel: "the Sea Turtle's Pivot before the Gecko reached the mast-top",
+        cueLabel: "the Sea Turtle's Pivot",
         guidance: { mode: 'star_relay_rising', stars: ['shell_crown'], compensateLeeway: true, fallbackHeadingDeg: 180.0 },
       },
       {
@@ -523,7 +523,7 @@ export const SONGS = Object.freeze({
           "Tilt your eyes to the mast-top: when the Gecko's Heart passes straight overhead / Turn your prows onto the Rising Path of the Bull where the Rising Shark's Jaw lifts above the surf until Fatu Hiva's green cliffs greet the sun.",
         easyCueText:
           "Look straight up in Free-Look; once Gecko's Heart passes directly overhead above your mast, turn onto the Rising Path of the Bull and center the Rising Shark's Jaw between your prows.",
-        cueLabel: "the turn onto the Rising Path of the Bull (Rising Shark's Jaw) when Gecko's Heart passed overhead",
+        cueLabel: "the Rising Shark's Jaw along the Path of the Bull",
         guidance: {
           mode: 'star_relay_rising',
           stars: ['sharks_jaw'],
@@ -625,7 +625,7 @@ export const SONGS = Object.freeze({
           "When grey mist blinds the stars and steals the morning sun, hold your steering sweep locked without wavering / Watch high above the low fog-bank where Kaua'i's black crag pierces the sky.",
         easyCueText:
           "When fog hides the horizon and stars, hold your Trim-Lock paddle steady; look slightly above the low fog bank at dawn to spot Kaua'i's high peak.",
-        cueLabel: "a steady locked sweep toward Kaua'i's crag above the mist",
+        cueLabel: "Kaua'i's crag above the mist",
         guidance: { mode: 'heading', compensateLeeway: true, targetHeadingDeg: 330.0 },
       },
     ],
@@ -733,9 +733,9 @@ export const SONGS = Object.freeze({
         endRealSec: 120.0,
         weather: 'clear',
         lyrics:
-          "Put Kaua'i's Fortress Crag and the sinking sun behind your stern-post / Sail straight away from sunset until the Gecko's Tongue breaks the dark foam.",
-        easyCueText: "Put both Kaua'i and the setting sun directly behind your stern until Gecko's Tongue rises ahead.",
-        cueLabel: "the sinking sun astern while awaiting the Gecko's Tongue",
+          "Put Kaua'i's Fortress Crag and the sinking sun behind your stern-post / Sail straight away from sunset until the Bull's Horn breaks the dark foam.",
+        easyCueText: "Put both Kaua'i and the setting sun directly behind your stern until Bull's Horn rises ahead.",
+        cueLabel: "the sinking sun astern while awaiting the Bull's Horn",
         guidance: { mode: 'heading', compensateLeeway: true, targetHeadingDeg: 90.0 },
       },
       {
@@ -784,10 +784,10 @@ export const SONGS = Object.freeze({
         endRealSec: 165.0,
         weather: 'clear',
         lyrics:
-          'Sail against the morning boobies with the rising sun warm between your twin prows / When the sun climbs high, bind the post shadow to the center deck-lashing.',
+          'Sail against the morning boobies with the rising sun warm between your twin prows / When the sun climbs high, bind the post shadow to the center-aft deck-lashing.',
         easyCueText:
-          'Steer toward the rising sun (opposite dawn boobies), then keep the post shadow centered along the middle deck lashing.',
-        cueLabel: 'the rising sun and center deck-lashing shadow',
+          'Steer toward the rising sun (opposite dawn boobies), then keep the post shadow centered along the center-aft deck lashing.',
+        cueLabel: 'the rising sun and center-aft deck-lashing shadow',
         guidance: {
           mode: 'sun_shadow',
           targetLashingZone: 'center_aft',
@@ -859,7 +859,7 @@ export const SECRET_SONGS = Object.freeze({
         endRealSec: 210.0,
         weather: 'clear',
         lyrics:
-          "Leave Mangareva's outer lagoon at dusk as the Whale's Spout and Fluke climb above the foam / Steer squarely between your prows beneath the rising Whale while the Sea Turtle wheels high overhead.",
+          "Leave Mangareva's outer lagoon at dusk as the Whale's Spout and Fluke climb above the foam / Steer squarely between your prows beneath the rising Whale while the Sea Turtle wheels steadily off your starboard bow.",
         easyCueText:
           "At dusk, steer on the Rising Whale's Spout and Whale's Fluke while holding the long ridge toward the stone isle.",
         cueLabel: "the Rising Whale's Spout and Fluke toward Te Pito o Te Henua",
@@ -994,7 +994,11 @@ export function buildReturnSong(fromId, toId) {
   const distMin = Math.max(3.5, Math.hypot(dx, dy));
   const azDeg = posMod(radToDeg(Math.atan2(dx, dy)), 360.0);
   const houseName = nearestHouseName(azDeg);
-  const beaconPhrase = dst.hasPeakCloud ? 'its tall stationary cloud' : 'its jade-bellied lagoon cloud';
+  const beaconPhrase = dst.hasLapaGlow
+    ? 'its jade-bellied lagoon cloud'
+    : dst.hasPeakCloud
+      ? 'its tall stationary cloud'
+      : 'its misty forested shoreline';
 
   return {
     id: `return_${fromId}_to_${toId}`,
@@ -1016,8 +1020,8 @@ export function buildReturnSong(fromId, toId) {
         verseNumber: 1,
         endRealSec: distMin * 60.0 + 30.0,
         weather: 'clear',
-        lyrics: `Set your twin prows toward the ${houseName} and let the four-beat ridge lift your starboard cheek / Hold steady until ${dst.name} reveals ${beaconPhrase}.`,
-        easyCueText: `Align toward the ${houseName} (starboard-cheek four-beat swell) and steer for ${beaconPhrase}.`,
+        lyrics: `Let the four-beat ridge lift your starboard cheek along the ${houseName} / Hold steady until ${dst.name} reveals ${beaconPhrase}.`,
+        easyCueText: `Hold the four-beat swell on your starboard cheek along the ${houseName} and steer for ${beaconPhrase}.`,
         cueLabel: `the ${houseName} toward ${dst.name}`,
         guidance: {
           mode: 'island_beacon',

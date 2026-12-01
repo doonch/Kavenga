@@ -15,9 +15,9 @@ import { Difficulty } from '../core/gameConstants.js';
 
 export function formatShortSettingsSummary(difficulty, isMuted) {
   const shortDiff = {
-    [Difficulty.EASY]: 'Apprentice',
-    [Difficulty.MEDIUM]: 'Wayfinder',
-    [Difficulty.HARD]: 'Navigator',
+    [Difficulty.EASY]: 'Easy',
+    [Difficulty.MEDIUM]: 'Medium',
+    [Difficulty.HARD]: 'Hard',
     [Difficulty.MASTER_NAVIGATOR]: 'Master',
   };
   const soundGlyph = isMuted ? '🔇' : '🔊';
@@ -41,7 +41,7 @@ export const DIFFICULTY_META = Object.freeze({
     short: 'Hard',
     persona: 'Navigator',
     portrait: './assets/crew/player_hard.jpg',
-    summary: 'Chant audio & constellation sky — zero on-screen text.',
+    summary: 'Chant audio & sky labels — no verse lyrics.',
   },
   [Difficulty.MASTER_NAVIGATOR]: {
     short: 'Master',

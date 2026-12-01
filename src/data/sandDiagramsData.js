@@ -168,7 +168,7 @@ export const SAND_LESSONS = Object.freeze({
       "Steer straight where the Horse's Crown skims low above dark waves without drowning; glance astern over your steering paddle to keep the spinning Sea Turtle centered in your foamy wake.",
     primitives: [
       { type: 'groove_line', from: [0.0, 0.62], to: [0.0, -0.62], highlight: true },
-      { type: 'shell', at: [0.0, 0.66], label: "Horse's Crown (Ahead, Never Sets)", labelAt: [0.0, 0.84], labelTone: 'gold' },
+      { type: 'shell', at: [0.0, 0.66], label: "Horse's Crown (Skims Low Ahead)", labelAt: [0.0, 0.84], labelTone: 'gold' },
       { type: 'canoe_mark', at: [0.0, 0.04], angleRad: 0.0, scale: 1.05, wake: true },
       { type: 'gaze_ray', from: [0.0, -0.18], to: [0.0, -0.54], color: '#ffd97d', label: 'Check Directly Astern', labelAt: [0.22, -0.34], labelAlign: 'left', labelTone: 'gold' },
       { type: 'shell', at: [0.0, -0.64], label: "Sea Turtle's Pivot (Spins Astern)", labelAt: [0.0, -0.84] },

@@ -98,7 +98,7 @@ export const OBJECTIVES = Object.freeze({
     requiresRestoredCanoe: true,
     glyph: '🪶',
     title: "Bring Ceremonial Red Kura Feathers to Elder Metua on Ra'iatea",
-    detail: 'Gather crimson tropicbird feathers across the lagoon chain and return with a sound canoe for consecration.',
+    detail: "Gather crimson tropicbird feathers across the lagoon chain and return to Ra'iatea for consecration.",
     readyNote: "Crimson Kura Feathers lashed aboard — present them at Marae Taputapuatea on Ra'iatea",
   }),
 

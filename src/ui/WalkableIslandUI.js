@@ -80,7 +80,7 @@ export class WalkableIslandUI {
               class="walkable-island-btn"
               id="btnReturnShoreStage"
               type="button"
-              title="Return to the 4-Station Shore Diorama Stage (Esc)"
+              title="Return to Shore View (Esc)"
             >
               <span class="walkable-island-btn-icon" aria-hidden="true">🏝️</span>
               <span class="walkable-island-btn-copy">
@@ -93,8 +93,8 @@ export class WalkableIslandUI {
               <span class="walkable-island-btn-cta">← Shore Stage</span>
             </button>
             <div class="walkable-controls-hint">
-              <span class="walkable-hint-desktop">Arrow Keys (or WASD) to walk · Drag view to orbit · Click ← Shore Stage (or Esc) when ready</span>
-              <span class="walkable-hint-touch">Use bottom-right thumbstick to walk · Drag view to orbit · Tap ← Shore Stage when ready</span>
+              <span class="walkable-hint-desktop">Arrows or WASD to walk · Shift to sprint · Drag or Q/E to orbit · Esc to exit</span>
+              <span class="walkable-hint-touch">Thumbstick to walk · Drag to orbit · Tap ← Shore Stage to exit</span>
             </div>
 
             <!-- Ashore Active Objectives Tracker (strictly island-only; never shown while sailing) -->
@@ -162,7 +162,7 @@ export class WalkableIslandUI {
               </div>
               <div style="display:flex;gap:8px;">
                 <button class="secondary-btn small-btn" id="btnWalkRedrawSand" type="button">Redraw in Sand</button>
-                <button class="secondary-btn small-btn" id="btnCloseWalkSand" type="button">Step Back to Knoll</button>
+                <button class="secondary-btn small-btn" id="btnCloseWalkSand" type="button">Close</button>
               </div>
             </div>
             <div class="walkable-sand-modal-grid">
@@ -725,7 +725,7 @@ export class WalkableIslandUI {
 
     const crewHtml =
       gs.assignedCrew.length === 0
-        ? '<div class="empty-note">Sailing with your starter paddler (specialist crewmates join across the lagoon islands).</div>'
+        ? '<div class="empty-note">Sailing solo — specialist crew join on later islands.</div>'
         : gs.assignedCrew
             .map((crId) => {
               const cr = CREW_CATALOG[crId];

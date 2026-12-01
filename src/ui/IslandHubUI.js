@@ -126,7 +126,7 @@ export class IslandHubUI {
               <div class="hub-card sanctuary-card" id="sanctuaryCard">
                 <div class="sanctuary-encounter-layout" id="sanctuaryEncounterLayout">
                   <aside class="mentor-portrait-panel" id="sanctuaryPortraitPanel">
-                    <button class="mentor-portrait-frame" id="btnEnlargeSanctuaryPortrait" type="button" title="Click to inspect full-body portrait">
+                    <button class="mentor-portrait-frame" id="btnEnlargeSanctuaryPortrait" type="button" title="View full portrait">
                       <img class="mentor-fullbody-img" id="sanctuaryMentorImg" alt="" />
                     </button>
                     <div class="mentor-portrait-caption">
@@ -149,7 +149,7 @@ export class IslandHubUI {
 
                 <!-- Voyaging Crewmate Encounter Card (Taha'a -> Tama, Ua Pou -> Moana, Hiva Oa -> Kahu) -->
                 <div class="sanctuary-crew-card hidden" id="sanctuaryCrewCard">
-                  <button class="sanctuary-crew-thumb-btn" id="btnEnlargeSanctuaryCrew" type="button" title="Click to inspect full-body portrait">
+                  <button class="sanctuary-crew-thumb-btn" id="btnEnlargeSanctuaryCrew" type="button" title="View full portrait">
                     <img class="sanctuary-crew-img" id="sanctuaryCrewImg" alt="" />
                   </button>
                   <div class="sanctuary-crew-meta">
@@ -165,7 +165,7 @@ export class IslandHubUI {
             <section class="hub-panel hidden" id="panelVigil" role="tabpanel">
               <div class="hub-card vigil-station-card">
                 <div class="vigil-station-hero">
-                  <button class="vigil-station-portrait-btn hidden" id="btnEnlargeVigilPortrait" type="button" title="Click to inspect full-body portrait">
+                  <button class="vigil-station-portrait-btn hidden" id="btnEnlargeVigilPortrait" type="button" title="View full portrait">
                     <img class="vigil-launch-portrait" id="shoreVigilThumb" alt="" />
                   </button>
                   <div class="vigil-launch-copy">

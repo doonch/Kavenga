@@ -65,7 +65,7 @@ export const ISLANDS = Object.freeze({
     mentorPortrait: './assets/mentors/elder_metua.webp',
     pois: ['canoe_landing', 'navigators_shore', 'marae_taputapuatea'],
     sandLessons: ['sand_raiatea_clouds', 'sand_raiatea_leeway'],
-    questSummary: 'Bring Ceremonial Red Kura Feathers and restore Canoe to 100% to unlock Song 6 (Maupiti).',
+    questSummary: 'Bring Ceremonial Red Kura Feathers to consecrate your canoe and unlock Song 6 (Maupiti).',
   },
   tahaa: {
     id: 'tahaa',

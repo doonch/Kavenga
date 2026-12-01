@@ -209,11 +209,11 @@ export const CONSTELLATION_LESSONS = Object.freeze({
     elderName: 'Elder Metua',
     elderRole: 'Village Navigator & Marae Elder',
     portrait: './assets/mentors/elder_metua.webp',
-    solarRaDeg: 275.0,
+    solarRaDeg: 250.0,
     solarHour: 22.0,
     startHouseId: 'house_band2_rising',
     focusStarIds: ['boars_tusk', 'boars_spine', 'boars_bristle'],
-    panTarget: { altDeg: 26.5, azDeg: 6.5 },
+    panTarget: { altDeg: 23.0, azDeg: 25.0 },
     hasSilhouette: true,
     beats: [
       {

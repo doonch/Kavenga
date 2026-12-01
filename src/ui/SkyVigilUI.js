@@ -147,7 +147,7 @@ export class SkyVigilUI {
           <!-- MODE 1: ELDER-GUIDED CONSTELLATION INTRODUCTION -->
           <div class="vigil-pane hidden" id="vigilPaneGuided">
             <div class="vigil-mentor-row">
-              <button class="vigil-mentor-thumb-btn" id="btnVigilEnlargeGuidedMentor" type="button" title="Click to inspect full-body portrait">
+              <button class="vigil-mentor-thumb-btn" id="btnVigilEnlargeGuidedMentor" type="button" title="View full portrait">
                 <img class="vigil-mentor-thumb" id="vigilGuidedMentorImg" alt="" />
               </button>
               <div class="vigil-mentor-head">
@@ -196,7 +196,7 @@ export class SkyVigilUI {
 
             <div class="vigil-action-bar">
               <span class="vigil-drag-tip">
-                <span class="vigil-hint-desktop">Drag the sky or press W/A/S/D or I/J/K/L to look freely</span>
+                <span class="vigil-hint-desktop">Drag the sky, or press Arrows / WASD / IJKL to look freely</span>
                 <span class="vigil-hint-touch">Drag the sky to look freely</span>
               </span>
               <div class="vigil-action-btns">

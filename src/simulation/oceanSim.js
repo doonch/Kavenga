@@ -861,7 +861,7 @@ export class OceanSim {
    */
   _buildCueRelativeReflection(reason) {
     if (!this.departedRecommendedWindow) {
-      return `The sea-mist closed in because the canoe launched outside the chant's tide-light, finding ${this.worstCueLabel} already shifted across the sky dome.`;
+      return `Launching outside the chant's tide-light shifted the sun and stars away from ${this.worstCueLabel}.`;
     }
     if (
       this.minCondition < GameConstants.NEGLECTED_MAINTENANCE_THRESHOLD &&
@@ -870,12 +870,12 @@ export class OceanSim {
       return `Slack lashings and worn planking pulled the twin prows crabwise off ${this.worstCueLabel} until only empty swells remained ahead.`;
     }
     if (reason === 'rations_depleted') {
-      return `Gourds and woven baskets ran dry before any island cloud broke the sea; check ${this.worstCueLabel} and carry fuller rations before casting off.`;
+      return `Gourds and baskets ran dry before land broke the sea; hold true to ${this.worstCueLabel} and load fuller rations.`;
     }
     if (this.song?.strongCrosswind && Math.abs(this.leewayDeg) > 2.2) {
       return `The beam wind slid the hulls sideways while holding ${this.worstCueLabel}—glance astern at your foamy wake and lean half a prow into the wind.`;
     }
-    return `The twin prows drifted wide of ${this.worstCueLabel}, sailing past the island's birds and clouds into the empty mist.`;
+    return `The twin prows drifted off ${this.worstCueLabel}, missing the island's signs in the open sea.`;
   }
 }
 

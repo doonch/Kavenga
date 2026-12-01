@@ -83,7 +83,7 @@ export const CREW_CATALOG = Object.freeze({
     role: 'Lagoon Fisher',
     homeIslandId: 'tahaa',
     portrait: './assets/crew/tama.webp',
-    traitText: 'Doubles fresh catch from midday leaping fish schools and steadies crew rations.',
+    traitText: 'Yields larger catches from daytime leaping fish schools (+1.5 baskets instead of +0.85).',
   },
   moana: {
     id: 'moana',
@@ -205,7 +205,7 @@ export function onVoyageLandfall(gameState, islandId) {
     if (!gameState.masterReplayUnlocked) {
       gameState.masterReplayUnlocked = true;
       notes.push(
-        'Ancestral Wayfinders honor your arrival! Master Navigator mode (pure raw starfield & sea silence) is now unlocked.'
+        'Ancestral Wayfinders honor your arrival! The Master Navigator Anthology (replay any chant from your vaka) is now unlocked.'
       );
     }
   }
@@ -407,7 +407,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
     return {
       title: 'Wild Seabird Rookery & Turquoise Shallows',
       speech:
-        'White terns wheel above undisturbed coral motus while giant pearl shells glint in jade water. With red feathers and pearl lures lashed aboard, launch at Midday on Song 4 toward Moʻorea!',
+        "Red-tailed tropicbirds wheel above undisturbed coral motus while giant pearl shells glint in jade water. With red feathers and pearl lures lashed aboard, launch at Midday on Song 4 toward Mo'orea!",
       rewardsList,
     };
   }
@@ -464,7 +464,7 @@ function _interactWithIslandSanctuaryCore(gameState) {
       gameState.learnSandLesson('sand_maupiti_12_shell_compass');
       gameState.learnSong('song_07');
       gameState.loadedRations = gameState.maxCargoSlots - gameState.cargoItems.length;
-      rewardsList.push('Mastered the Complete Twelve-Shell Star Ring (10 Constellations)');
+      rewardsList.push('Learned Sand Lesson: The Twelve-Shell Star Ring');
       rewardsList.push('Learned Song 7: Across the Empty Blue to Nuku Hiva (Act II)');
       gameState.saveToLocalStorage();
     }

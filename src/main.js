@@ -1264,7 +1264,7 @@ class KavengaApp {
     if (this.btnShoreToggleSound) {
       this.btnShoreToggleSound.setAttribute(
         'title',
-        muted ? 'Sound Muted — Click to Unmute' : 'Sound On — Click to Mute'
+        muted ? 'Sound Off (Unmute)' : 'Sound On (Mute)'
       );
       this.btnShoreToggleSound.setAttribute('aria-pressed', String(!muted));
     }
@@ -1381,7 +1381,7 @@ class KavengaApp {
       const empty = document.createElement('p');
       empty.className = 'shore-objectives-empty';
       empty.textContent =
-        'All current shore objectives are cleared. Open Vaka (🛶) to prepare rations and chart your next crossing.';
+        'All shore objectives complete. Open your Vaka (🛶) to set sail.';
       listEl.appendChild(empty);
       return;
     }
