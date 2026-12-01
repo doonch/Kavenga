@@ -353,7 +353,7 @@ export const SONGS = Object.freeze({
     recommendedDeparture: DepartureWindow.MIDNIGHT,
     expectedDurationMin: 7.5,
     gameHoursPerRealMin: 0.95,
-    solarRaDeg: 160.0,
+    solarRaDeg: 130.0,
     bpm: 60.0,
     windFromAz: 90.0,
     primarySwellFromAz: 135.0,

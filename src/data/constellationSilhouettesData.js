@@ -404,89 +404,93 @@ export const CONSTELLATION_SILHOUETTES = Object.freeze({
     ],
   },
 
-  // 6. THE HORSE — horses_crown (248.2, 396.8), horses_mane (186.9, 321.5), horses_heart (251.1, 125.3), horses_tail (324.3, 326.8)
+  // 6. THE HORSE — compact 5-star trapeze body + branching head/crown:
+  //    horses_crown (150.2, 433.4), horses_mane (165.6, 292.3), horses_heart (183.4, 175.1), horses_flank (395.7, 153.3), horses_tail (391.4, 305.9)
   the_horse: {
     id: 'the_horse',
-    centerRaDeg: 19.504,
-    centerDecDeg: 48.928,
-    upRaDeg: 17.176,
-    upDecDeg: -41.048,
-    halfSpan: 0.70,
-    gridN: 18,
+    centerRaDeg: 16.0,
+    centerDecDeg: 55.5,
+    upRaDeg: 16.0,
+    upDecDeg: -34.5,
+    halfSpan: 0.42,
+    gridN: 16,
     parts: [
-      // Classical Celestial Steed (inverted above the southern surf just like Pegasus so his Crown skims the sea foam,
-      // and wheeling upright as he circles the Steadfast Peg in Act III!):
-      // Crisp equine head facing left with Crown & ears at horses_crown (248, 397),
-      // arched neck & mane through horses_mane (187, 322), deep chest & galloping forelegs through horses_heart (251, 125),
-      // muscular croup & flowing tail through horses_tail (324, 327)!
+      // Classical Celestial Steed (inverted above the southern surf so his Crown skims the foam,
+      // and wheeling upright around the Steadfast Peg in Act III):
+      // - Equine head, poll & pricked ears at horses_crown (150.2, 433.4)
+      // - Arched neck & flowing mane through horses_mane (165.6, 292.3)
+      // - Deep barrel chest & heart squarely enclosing horses_heart (183.4, 175.1), with galloping forelegs above
+      // - Muscular hindquarters & belly flank squarely enclosing horses_flank (395.7, 153.3), with kicking hind legs above
+      // - Rounded croup & lush streaming tail through horses_tail (391.4, 305.9)
       [
-        // Slim chiseled equine muzzle facing left
-        ['M', 168, 408],
-        ['C', 160, 404, 160, 392, 170, 388],
-        // Distinct equine chin & jowl cheek-curve into crisp throatlatch notch!
-        ['C', 184, 384, 198, 388, 208, 378],
-        ['C', 182, 354, 168, 318, 174, 276],
-        // Defined horse brisket & chest swelling toward horses_heart (251.1, 125.3)
-        ['C', 178, 240, 172, 206, 196, 176],
+        // Slim chiseled equine muzzle facing left below the poll
+        ['M', 78, 424],
+        ['C', 70, 418, 72, 404, 84, 400],
+        // Distinct equine chin & jowl curve into throatlatch
+        ['C', 100, 396, 114, 396, 124, 384],
+        // Front of arched neck rising into deep chest/brisket around horses_heart (183.4, 175.1)
+        ['C', 112, 344, 116, 286, 134, 236],
+        ['C', 142, 206, 152, 180, 170, 166],
         // Leading galloping foreleg reaching boldly forward-up with bent knee & hoof
-        ['L', 142, 152],
-        ['L', 118, 178],
-        ['L', 106, 168],
-        ['L', 132, 134],
-        ['L', 208, 156],
-        // Deep barrel brisket & second galloping foreleg framing horses_heart (251.1, 125.3)
-        ['C', 220, 134, 234, 116, 248, 110],
-        ['L', 210, 76],
-        ['L', 188, 92],
-        ['L', 178, 82],
-        ['L', 214, 58],
-        ['L', 266, 108],
-        // Taut equine belly & flank sweeping right to muscular hindquarters
-        ['C', 274, 148, 294, 180, 324, 196],
-        // Two powerful galloping hind legs kicking skyward-right
-        ['L', 376, 134],
-        ['L', 398, 144],
-        ['L', 392, 156],
-        ['L', 378, 150],
-        ['L', 344, 204],
-        ['L', 404, 184],
-        ['L', 418, 202],
-        ['L', 406, 210],
-        ['L', 396, 198],
-        ['L', 348, 224],
-        // Rounded muscular croup descending to tail base
-        ['C', 356, 256, 348, 286, 328, 304],
-        // Lush plumed horse tail streaming right-downward through horses_tail (324.3, 326.8)
-        ['C', 354, 316, 386, 338, 408, 370],
-        ['C', 378, 372, 344, 358, 320, 338],
-        ['C', 310, 328, 304, 316, 304, 304],
-        // Smooth horizontal equine saddle-back running from croup (304, 304) to withers (202, 304)
-        ['C', 274, 294, 236, 294, 202, 304],
-        // Flowing scalloped mane locks sweeping through horses_mane (186.9, 321.5) down to poll!
-        ['L', 180, 314],
-        ['L', 194, 322],
-        ['L', 184, 336],
-        ['L', 204, 344],
-        ['L', 198, 358],
-        ['C', 216, 368, 232, 382, 246, 392],
-        // Two crisp pricked equine ears right at horses_crown (248.2, 396.8)!
-        ['L', 268, 400],
-        ['L', 252, 406],
-        ['L', 258, 424],
-        ['L', 238, 408],
-        // Clean equine forehead/bridge of nose tapering to muzzle (168, 408)
-        ['C', 216, 412, 188, 412, 168, 408],
+        ['L', 120, 132],
+        ['L', 94, 154],
+        ['L', 82, 142],
+        ['L', 114, 110],
+        ['L', 180, 148],
+        // Second galloping foreleg arching up from brisket near horses_heart (183.4, 175.1)
+        ['C', 194, 142, 208, 138, 222, 140],
+        ['L', 198, 92],
+        ['L', 176, 104],
+        ['L', 168, 90],
+        ['L', 204, 70],
+        ['L', 238, 144],
+        // Taut equine belly sweeping across trapeze bottom edge from horses_heart (183, 175) to horses_flank (396, 153)
+        ['C', 284, 156, 336, 154, 376, 146],
+        // Two powerful galloping hind legs kicking skyward-right from horses_flank (395.7, 153.3)
+        ['L', 426, 86],
+        ['L', 446, 98],
+        ['L', 438, 110],
+        ['L', 424, 102],
+        ['L', 398, 154],
+        ['L', 454, 132],
+        ['L', 468, 148],
+        ['L', 456, 158],
+        ['L', 446, 146],
+        ['L', 410, 176],
+        // Muscular croup descending along rear trapeze edge to horses_tail (391.4, 305.9)
+        ['C', 422, 218, 418, 266, 402, 296],
+        // Lush plumed horse tail streaming right-downward through horses_tail (391.4, 305.9)
+        ['C', 432, 310, 460, 334, 474, 368],
+        ['C', 444, 368, 412, 352, 388, 326],
+        ['C', 376, 314, 370, 304, 368, 294],
+        // Smooth horizontal equine back running along trapeze top edge from horses_tail (391, 306) to horses_mane (166, 292)
+        ['C', 316, 286, 240, 282, 184, 290],
+        // Flowing scalloped mane locks sweeping from horses_mane (165.6, 292.3) down to poll at horses_crown (150.2, 433.4)
+        ['L', 158, 302],
+        ['L', 172, 314],
+        ['L', 156, 332],
+        ['L', 172, 346],
+        ['L', 156, 366],
+        ['L', 170, 382],
+        ['C', 164, 400, 158, 414, 156, 424],
+        // Two crisp pricked equine ears right at horses_crown (150.2, 433.4)!
+        ['L', 174, 434],
+        ['L', 158, 442],
+        ['L', 160, 460],
+        ['L', 142, 442],
+        // Clean equine forehead & bridge of nose tapering to muzzle (78, 424)
+        ['C', 120, 440, 96, 434, 78, 424],
         ['Z'],
       ],
     ],
     stencils: [
       // Flowing mane locks groove along the arched neck
-      [['M', 184, 308], ['C', 178, 334, 194, 364, 226, 386]],
-      // Shoulder & ribcage muscle crease near horses_heart
-      [['M', 228, 172], ['C', 248, 198, 262, 234, 258, 270]],
-      // Hindquarter haunch & tail plume grooves
-      [['M', 316, 224], ['C', 326, 248, 324, 274, 310, 294]],
-      [['M', 322, 322], ['Q', 352, 342, 380, 358]],
+      [['M', 156, 304], ['C', 148, 342, 148, 384, 150, 420]],
+      // Chest & shoulder muscle crease framing horses_heart (183.4, 175.1)
+      [['M', 184, 176], ['C', 206, 206, 212, 244, 198, 276]],
+      // Hindquarter haunch crease framing horses_flank (395.7, 153.3) -> horses_tail (391.4, 305.9)
+      [['M', 376, 176], ['C', 392, 212, 394, 254, 380, 286]],
+      [['M', 392, 314], ['Q', 424, 334, 452, 352]],
     ],
   },
 

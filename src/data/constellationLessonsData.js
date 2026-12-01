@@ -310,7 +310,7 @@ export const CONSTELLATION_LESSONS = Object.freeze({
     ],
   },
 
-  // 6. NUKU HIVA — Master Teiki introduces The Horse (4 grazing stars; needed for Song 8 & 9)
+  // 6. NUKU HIVA — Master Teiki introduces The Horse (5-star trapeze + grazing crown; needed for Song 8 & 9)
   lesson_the_horse: {
     id: 'lesson_the_horse',
     unlockKey: 'the_horse',
@@ -320,11 +320,11 @@ export const CONSTELLATION_LESSONS = Object.freeze({
     elderName: 'Master Teiki',
     elderRole: 'Valley Master Navigator',
     portrait: './assets/mentors/master_teiki.webp',
-    solarRaDeg: 228.0,
+    solarRaDeg: 200.0,
     solarHour: 22.0,
     startHouseId: 'house_north_horse_pivot',
-    focusStarIds: ['horses_crown', 'horses_mane', 'horses_heart', 'horses_tail'],
-    panTarget: { altDeg: 28.0, azDeg: 0.0 },
+    focusStarIds: ['horses_crown', 'horses_mane', 'horses_heart', 'horses_flank', 'horses_tail'],
+    panTarget: { altDeg: 20.0, azDeg: 15.0 },
     hasSilhouette: true,
     beats: [
       {
@@ -336,9 +336,9 @@ export const CONSTELLATION_LESSONS = Object.freeze({
       },
       {
         kind: 'lines',
-        heading: 'Four Golden Stars Above the Monolith',
+        heading: 'Five Golden Stars Above the Monolith',
         speech:
-          'See those four warm golden stars branching above the notched stone? Together they form the Horse.',
+          'See those four warm golden stars forming a broad body-frame, with a fifth star reaching outward from the shorter front edge? Together they form the Horse.',
         buttonLabel: 'See the Horse →',
       },
       {
@@ -350,9 +350,9 @@ export const CONSTELLATION_LESSONS = Object.freeze({
       },
       {
         kind: 'labels',
-        heading: 'Crown, Mane, Heart, and Tail',
+        heading: 'Crown, Mane, Heart, Flank, and Tail',
         speech:
-          "Low-skimming Horse's Crown glides just above the surf, joined through billowing Horse's Mane up to deep Horse's Heart and across to streaming Horse's Tail.",
+          "Low-skimming Horse's Crown reaches outward from billowing Horse's Mane, anchoring a four-star body through deep Horse's Heart, broad Horse's Flank, and streaming Horse's Tail.",
         buttonLabel: 'Watch Him Graze →',
       },
       {
@@ -595,7 +595,7 @@ export const CONSTELLATION_LESSONS = Object.freeze({
     elderName: 'Keeper Akura',
     elderRole: 'Star-Mirror Master & Shrine Keeper',
     portrait: './assets/mentors/keeper_akura.webp',
-    solarRaDeg: 235.0,
+    solarRaDeg: 205.0,
     solarHour: 22.0,
     startHouseId: 'house_north_horse_pivot',
     focusStarIds: ['steadfast_peg'],
