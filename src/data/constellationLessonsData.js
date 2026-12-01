@@ -264,12 +264,12 @@ export const CONSTELLATION_LESSONS = Object.freeze({
     elderName: "First Master Tera'i",
     elderRole: 'First Master of the Star Ring',
     portrait: './assets/mentors/first_master_terai.webp',
-    // LST = 85 deg -> All 5 stars of the compact Crab W shine together (alt +26..+41 deg) cleanly above Maupiti!
+    // LST = 85 deg -> All 5 stars of the compact Crab W shine together (alt +25..+38 deg) cleanly above Maupiti!
     solarRaDeg: 295.0,
     solarHour: 22.0,
     startHouseId: 'house_band2_rising',
     focusStarIds: ['crabs_left_claw', 'crabs_left_eye', 'crabs_shell', 'crabs_eye', 'crabs_right_claw'],
-    panTarget: { altDeg: 34.0, azDeg: 37.5 },
+    panTarget: { altDeg: 32.0, azDeg: 34.7 },
     hasSilhouette: true,
     beats: [
       {

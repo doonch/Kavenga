@@ -313,78 +313,94 @@ export const CONSTELLATION_SILHOUETTES = Object.freeze({
     ],
   },
 
-  // 5. THE CRAB — compact 5-star W: crabs_right_claw (128.7, 209.5), crabs_eye (188.6, 310.1), crabs_shell (256.0, 219.2), crabs_left_eye (323.4, 310.1), crabs_left_claw (383.3, 209.5)
+  // 5. THE CRAB — compact 5-star W (eyes in front, carapace centered behind):
+  //    crabs_right_claw (128.9, 262.1), crabs_eye (196.5, 191.1), crabs_shell (256.0, 298.1), crabs_left_eye (315.5, 191.1), crabs_left_claw (383.1, 262.1)
   the_crab: {
     id: 'the_crab',
     centerRaDeg: 119.0,
-    centerDecDeg: 26.2,
+    centerDecDeg: 30.2,
     upRaDeg: 119.0,
     upDecDeg: 89.0,
     halfSpan: 0.34,
     gridN: 16,
     parts: [
-      // Symmetrical Polynesian reef crab wrapped tightly around the 5-star W:
-      // Wide scalloped carapace centered on crabs_shell (256, 219) and spanning both inner vertices (189, 310) & (323, 310),
-      // two bold raised pincer claws framing crabs_right_claw (129, 210) and crabs_left_claw (383, 210),
-      // and three symmetrical pairs of jointed walking legs fanning out from the lower flanks!
+      // Symmetrical Polynesian reef crab aligned to exact star anatomy:
+      // Wide scalloped carapace centered on crabs_shell (256, 298),
+      // two prominent front stalked eyes landing directly on crabs_eye (196.5, 191.1) and crabs_left_eye (315.5, 191.1),
+      // two bold open pincer claws framing crabs_right_claw (128.9, 262.1) and crabs_left_claw (383.1, 262.1),
+      // and three symmetrical pairs of jointed walking legs fanning out behind!
       [
-        // Scalloped carapace body
-        ['M', 256, 204],
-        ['C', 298, 204, 334, 224, 344, 260],
-        ['C', 352, 294, 338, 330, 306, 346],
-        ['C', 284, 356, 228, 356, 206, 346],
-        ['C', 174, 330, 160, 294, 168, 260],
-        ['C', 178, 224, 214, 204, 256, 204],
+        // Scalloped carapace body centered around crabs_shell (256, 298)
+        ['M', 256, 226],
+        ['C', 298, 226, 334, 246, 344, 282],
+        ['C', 352, 316, 336, 352, 304, 366],
+        ['C', 282, 376, 230, 376, 208, 366],
+        ['C', 176, 352, 160, 316, 168, 282],
+        ['C', 178, 246, 214, 226, 256, 226],
         ['Z'],
       ],
-      // Left-canvas Cheliped (Crab's Right Claw) sweeping up-left through (128.7, 209.5)
+      // Left-canvas Cheliped (Crab's Right Claw) framing crabs_right_claw (128.9, 262.1)
       [
-        ['M', 184, 256],
-        ['C', 158, 252, 138, 238, 126, 220],
-        ['C', 102, 206, 98, 178, 114, 162],
-        ['C', 124, 154, 134, 162, 130, 176],
-        ['L', 136, 198],
-        ['L', 154, 174],
-        ['C', 162, 164, 176, 170, 174, 186],
-        ['C', 172, 206, 178, 224, 196, 238],
+        ['M', 176, 292],
+        ['C', 156, 292, 138, 282, 124, 268],
+        ['C', 96, 256, 92, 228, 110, 212],
+        ['C', 120, 204, 130, 212, 126, 226],
+        ['L', 132, 248],
+        ['L', 150, 224],
+        ['C', 158, 214, 172, 220, 170, 236],
+        ['C', 168, 254, 174, 268, 188, 276],
         ['Z'],
       ],
-      // Right-canvas Cheliped (Crab's Left Claw) sweeping up-right through (383.3, 209.5)
+      // Right-canvas Cheliped (Crab's Left Claw) framing crabs_left_claw (383.1, 262.1)
       [
-        ['M', 328, 256],
-        ['C', 354, 252, 374, 238, 386, 220],
-        ['C', 410, 206, 414, 178, 398, 162],
-        ['C', 388, 154, 378, 162, 382, 176],
-        ['L', 376, 198],
-        ['L', 358, 174],
-        ['C', 350, 164, 336, 170, 338, 186],
-        ['C', 340, 206, 334, 224, 316, 238],
+        ['M', 336, 292],
+        ['C', 356, 292, 374, 282, 388, 268],
+        ['C', 416, 256, 420, 228, 402, 212],
+        ['C', 392, 204, 382, 212, 386, 226],
+        ['L', 380, 248],
+        ['L', 362, 224],
+        ['C', 354, 214, 340, 220, 342, 236],
+        ['C', 344, 254, 338, 268, 324, 276],
         ['Z'],
       ],
-      // Two front stalked eyes on the brow
-      [['M', 234, 206], ['L', 224, 184], ['C', 220, 176, 230, 172, 236, 180], ['L', 244, 204], ['Z']],
-      [['M', 278, 206], ['L', 288, 184], ['C', 292, 176, 282, 172, 276, 180], ['L', 268, 204], ['Z']],
-      // Three symmetrical pairs of jointed walking legs
-      [['M', 168, 282], ['Q', 124, 286, 98, 314], ['L', 110, 326], ['Q', 132, 302, 170, 298], ['Z']],
-      [['M', 176, 310], ['Q', 136, 326, 118, 360], ['L', 132, 368], ['Q', 148, 340, 184, 324], ['Z']],
-      [['M', 194, 334], ['Q', 166, 360, 156, 394], ['L', 172, 398], ['Q', 180, 370, 206, 344], ['Z']],
-      [['M', 344, 282], ['Q', 388, 286, 414, 314], ['L', 402, 326], ['Q', 380, 302, 342, 298], ['Z']],
-      [['M', 336, 310], ['Q', 376, 326, 394, 360], ['L', 380, 368], ['Q', 364, 340, 328, 324], ['Z']],
-      [['M', 318, 334], ['Q', 346, 360, 356, 394], ['L', 340, 398], ['Q', 332, 370, 306, 344], ['Z']],
+      // Two front stalked eyes landing directly on crabs_eye (196.5, 191.1) and crabs_left_eye (315.5, 191.1)
+      [
+        ['M', 214, 234],
+        ['L', 194, 200],
+        ['C', 184, 194, 186, 180, 198, 180],
+        ['C', 210, 180, 212, 194, 206, 202],
+        ['L', 228, 230],
+        ['Z'],
+      ],
+      [
+        ['M', 298, 234],
+        ['L', 318, 200],
+        ['C', 328, 194, 326, 180, 314, 180],
+        ['C', 302, 180, 300, 194, 306, 202],
+        ['L', 284, 230],
+        ['Z'],
+      ],
+      // Three symmetrical pairs of jointed walking legs fanning back from lower flanks
+      [['M', 168, 308], ['Q', 124, 314, 98, 342], ['L', 110, 354], ['Q', 132, 330, 170, 324], ['Z']],
+      [['M', 178, 336], ['Q', 138, 352, 120, 386], ['L', 134, 394], ['Q', 150, 366, 186, 350], ['Z']],
+      [['M', 196, 358], ['Q', 168, 386, 158, 420], ['L', 174, 424], ['Q', 182, 396, 208, 368], ['Z']],
+      [['M', 344, 308], ['Q', 388, 314, 414, 342], ['L', 402, 354], ['Q', 380, 330, 342, 324], ['Z']],
+      [['M', 334, 336], ['Q', 374, 352, 392, 386], ['L', 378, 394], ['Q', 362, 366, 326, 350], ['Z']],
+      [['M', 316, 358], ['Q', 344, 386, 354, 420], ['L', 338, 424], ['Q', 330, 396, 304, 368], ['Z']],
     ],
     stencils: [
-      // Scalloped carapace inner crest & W-ridge markings
+      // Scalloped carapace inner crest & shell ridges around crabs_shell (256, 298)
       [
-        ['M', 256, 224],
-        ['C', 288, 224, 314, 240, 322, 268],
-        ['C', 328, 294, 314, 320, 288, 330],
-        ['C', 268, 336, 244, 336, 224, 330],
-        ['C', 198, 320, 184, 294, 190, 268],
-        ['C', 198, 240, 224, 224, 256, 224],
+        ['M', 256, 246],
+        ['C', 288, 246, 314, 262, 322, 290],
+        ['C', 328, 316, 314, 342, 288, 352],
+        ['C', 268, 358, 244, 358, 224, 352],
+        ['C', 198, 342, 184, 316, 190, 290],
+        ['C', 198, 262, 224, 246, 256, 246],
         ['Z'],
       ],
-      [['M', 216, 274], ['Q', 256, 256, 296, 274]],
-      [['M', 224, 302], ['Q', 256, 290, 288, 302]],
+      [['M', 216, 296], ['Q', 256, 278, 296, 296]],
+      [['M', 224, 324], ['Q', 256, 312, 288, 324]],
     ],
   },
 
