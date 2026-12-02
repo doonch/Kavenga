@@ -46,12 +46,16 @@ export class IslandHubUI {
     this.objectivesCollapsed = false;
     this.orbitCustomized = false;
     this._lightboxMentor = null;
-    this.drawerCollapsed = false;
-    this._drawerExpandedHeight = null;
+    this.drawerDetent = 'mid'; // 'collapsed' | 'mid' | 'tall' (phone-only)
+    this._drawerMidHeight = null;
     this._drawerTabsHeight = null;
     this._drawerTransitionTimer = null;
 
     this._buildDOM();
+  }
+
+  get drawerCollapsed() {
+    return this.drawerDetent === 'collapsed';
   }
 
   _buildDOM() {
@@ -143,10 +147,6 @@ export class IslandHubUI {
                   </div>
                 </div>
 
-                <div class="sanctuary-actions" id="sanctuaryActions">
-                  <button class="secondary-btn" id="btnSpeakMentor" type="button">Greet Mentor</button>
-                </div>
-
                 <!-- Voyaging Crewmate Encounter Card (Taha'a -> Tama, Ua Pou -> Moana, Hiva Oa -> Kahu) -->
                 <div class="sanctuary-crew-card hidden" id="sanctuaryCrewCard">
                   <button class="sanctuary-crew-thumb-btn" id="btnEnlargeSanctuaryCrew" type="button" title="View full portrait">
@@ -164,20 +164,10 @@ export class IslandHubUI {
             <!-- STATION 2: STAR-STONE SKY VIGIL -->
             <section class="hub-panel hidden" id="panelVigil" role="tabpanel">
               <div class="hub-card vigil-station-card">
-                <div class="vigil-station-hero">
-                  <button class="vigil-station-portrait-btn hidden" id="btnEnlargeVigilPortrait" type="button" title="View full portrait">
-                    <img class="vigil-launch-portrait" id="shoreVigilThumb" alt="" />
-                  </button>
-                  <div class="vigil-launch-copy">
-                    <span class="sand-mentor-tag" id="shoreVigilEyebrow">✦ Star-Stone Ring</span>
-                    <h3 id="shoreVigilTitle">Sky Vigil</h3>
-                    <p id="shoreVigilDesc"></p>
-                  </div>
+                <div class="vigil-launch-copy">
+                  <h3 id="shoreVigilTitle">Sky Vigil</h3>
+                  <p id="shoreVigilDesc"></p>
                 </div>
-
-                <button class="secondary-btn full-width-btn vigil-primary-launch-btn" id="btnLaunchLocalVigil" type="button">
-                  ✨ Enter Sky Vigil
-                </button>
 
                 <div class="vigil-progress-box">
                   <div class="vigil-progress-head">
@@ -216,8 +206,9 @@ export class IslandHubUI {
             </section>
           </main>
 
-          <!-- Always-Visible Pinned Critical-Path CTA -->
+          <!-- Always-Visible Pinned Hub Action Bar (Optional Secondary CTA + Critical CTA) -->
           <div class="hub-critical-cta-bar" id="hubCriticalCtaBar">
+            <button class="secondary-btn full-width-btn hub-secondary-cta-btn hidden" id="btnHubSecondaryCta" type="button"></button>
             <button class="primary-btn full-width-btn hub-critical-cta-btn" id="btnHubCriticalCta" type="button"></button>
           </div>
         </aside>
@@ -299,13 +290,6 @@ export class IslandHubUI {
         }
       });
     this.rootEl
-      .querySelector('#btnEnlargeVigilPortrait')
-      .addEventListener('click', () => {
-        if (this._vigilPortraitPayload) {
-          this._showCharacterLightbox(this._vigilPortraitPayload);
-        }
-      });
-    this.rootEl
       .querySelector('#btnEnlargeSanctuaryCrew')
       .addEventListener('click', () => {
         const gs = this.callbacks.getGameState();
@@ -336,31 +320,18 @@ export class IslandHubUI {
       }
     });
 
-    // Speak with Mentor / Harvest Outpost button
-    this.rootEl
-      .querySelector('#btnSpeakMentor')
-      .addEventListener('click', () => {
-        this._triggerSanctuaryInteraction();
-        this.refresh();
-      });
-
-    // Star-Stone Vigil Launcher inside Station 3
-    this.rootEl
-      .querySelector('#btnLaunchLocalVigil')
-      .addEventListener('click', () => {
-        const gs = this.callbacks.getGameState();
-        const isl = ISLANDS[gs?.currentIslandId] || ISLANDS.raiatea;
-        const unlearnedLocal = getAvailableUnlearnedLessonForIsland(gs, isl.id);
-        this.callbacks.onOpenSkyVigil?.({
-          islandId: isl.id,
-          guidedLessonId: unlearnedLocal ? unlearnedLocal.id : undefined,
-        });
-      });
-
     // Redraw Sand button
     this.rootEl.querySelector('#btnRedrawSand').addEventListener('click', () => {
       this._renderSelectedShoreLesson(true);
     });
+
+    // Standardized panel-local secondary CTA (shown above Critical CTA when active panel has a non-critical action)
+    this.rootEl
+      .querySelector('#btnHubSecondaryCta')
+      .addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this._handleSecondaryCtaClick();
+      });
 
     // Always-visible pinned critical-path CTA
     this.rootEl
@@ -370,11 +341,11 @@ export class IslandHubUI {
         this._handleCriticalCtaClick();
       });
 
-    // Phone-only collapsible bottom drawer drag/tap gesture from Hub header
+    // Phone-only 3-detent bottom drawer drag/tap gesture from Hub header
     this._bindPhoneDrawerGestures();
     window.addEventListener('resize', () => {
-      if (!this._isPhoneViewport() && this.drawerCollapsed) {
-        this._setDrawerCollapsed(false, { immediate: true });
+      if (!this._isPhoneViewport() && this.drawerDetent !== 'mid') {
+        this._setDrawerDetent('mid', { immediate: true });
       }
     });
   }
@@ -389,6 +360,7 @@ export class IslandHubUI {
 
   _measureDrawerHeights() {
     const shellEl = this.rootEl.querySelector('.island-hub-shell');
+    const layoutEl = this.rootEl.querySelector('.shore-stage-layout');
     const headerEl = this.rootEl.querySelector('.hub-header');
     const tabsEl = this.rootEl.querySelector('.hub-poi-tabs');
     const ctaBarEl = this.rootEl.querySelector('#hubCriticalCtaBar');
@@ -398,10 +370,18 @@ export class IslandHubUI {
     const padTop = parseFloat(shellStyle.paddingTop) || 0;
     const padBottom = parseFloat(shellStyle.paddingBottom) || 0;
     const headerH = headerEl.getBoundingClientRect().height;
-    const ctaBarH = ctaBarEl ? ctaBarEl.getBoundingClientRect().height : 0;
-    const collapsedH = Math.ceil(padTop + headerH + 8 + ctaBarH + padBottom);
+    const criticalBtnEl = this.rootEl.querySelector('#btnHubCriticalCta');
+    const ctaBarStyle = ctaBarEl ? getComputedStyle(ctaBarEl) : null;
+    const ctaCollapsedH = criticalBtnEl
+      ? criticalBtnEl.getBoundingClientRect().height +
+        (parseFloat(ctaBarStyle?.paddingTop) || 0) +
+        (parseFloat(ctaBarStyle?.borderTopWidth) || 0)
+      : ctaBarEl
+        ? ctaBarEl.getBoundingClientRect().height
+        : 0;
+    const collapsedH = Math.ceil(padTop + headerH + 8 + ctaCollapsedH + padBottom);
 
-    if (!this.drawerCollapsed && tabsEl && tabsEl.offsetHeight > 0) {
+    if (this.drawerDetent !== 'collapsed' && tabsEl && tabsEl.offsetHeight > 0) {
       const ts = getComputedStyle(tabsEl);
       this._drawerTabsHeight = Math.ceil(
         tabsEl.getBoundingClientRect().height +
@@ -411,20 +391,29 @@ export class IslandHubUI {
     }
     const tabsFullH = this._drawerTabsHeight || 68;
 
-    const expandedH = !this.drawerCollapsed
-      ? Math.max(collapsedH + 40, Math.round(shellEl.getBoundingClientRect().height))
-      : this._drawerExpandedHeight ||
-        Math.max(
-          collapsedH + 120,
-          Math.round(
-            window.innerHeight * (window.innerHeight <= 500 ? 0.84 : 0.58)
-          )
-        );
-    if (!this.drawerCollapsed) {
-      this._drawerExpandedHeight = expandedH;
+    const layoutH = layoutEl
+      ? Math.round(layoutEl.getBoundingClientRect().height)
+      : Math.max(300, window.innerHeight - 20);
+    const isLandscapePhone =
+      window.innerHeight <= 500 && window.innerWidth > window.innerHeight;
+    const tallH = Math.max(collapsedH + 120, layoutH - 48);
+
+    let midH;
+    if (isLandscapePhone) {
+      midH = tallH;
+    } else if (this.drawerDetent === 'mid') {
+      const measured = Math.round(shellEl.getBoundingClientRect().height);
+      midH = Math.min(tallH, Math.max(collapsedH + 40, measured));
+      this._drawerMidHeight = midH;
+    } else {
+      const fallbackMid = Math.round(layoutH * 0.58);
+      midH = Math.min(
+        tallH,
+        Math.max(collapsedH + 100, this._drawerMidHeight || fallbackMid)
+      );
     }
 
-    return { shellEl, tabsEl, collapsedH, expandedH, tabsFullH };
+    return { shellEl, tabsEl, collapsedH, midH, tallH, tabsFullH };
   }
 
   _resetDrawerInlineStyles(shellEl, tabsEl) {
@@ -442,41 +431,53 @@ export class IslandHubUI {
     }
   }
 
-  _setDrawerCollapsed(
-    collapsed,
+  _setDrawerCollapsed(collapsed, opts = {}) {
+    this._setDrawerDetent(collapsed ? 'collapsed' : 'mid', opts);
+  }
+
+  _setDrawerDetent(
+    detent,
     { fromHeight = null, immediate = false } = {}
   ) {
-    const next = Boolean(collapsed) && this._isPhoneViewport();
+    const valid = detent === 'collapsed' || detent === 'tall' ? detent : 'mid';
+    const next = this._isPhoneViewport() ? valid : 'mid';
     const shellEl = this.rootEl.querySelector('.island-hub-shell');
     const tabsEl = this.rootEl.querySelector('.hub-poi-tabs');
     if (!shellEl) return;
 
+    const applyClasses = (state) => {
+      shellEl.classList.toggle('hub-drawer-collapsed', state === 'collapsed');
+      shellEl.classList.toggle('hub-drawer-tall', state === 'tall');
+    };
+
     clearTimeout(this._drawerTransitionTimer);
     if (immediate) {
-      this.drawerCollapsed = next;
-      shellEl.classList.toggle('hub-drawer-collapsed', next);
+      this.drawerDetent = next;
+      applyClasses(next);
       this._resetDrawerInlineStyles(shellEl, tabsEl);
       return;
     }
 
     const metrics = this._measureDrawerHeights();
     if (!metrics) {
-      this.drawerCollapsed = next;
-      shellEl.classList.toggle('hub-drawer-collapsed', next);
+      this.drawerDetent = next;
+      applyClasses(next);
       return;
     }
 
-    const { collapsedH, expandedH } = metrics;
-    const startH =
-      fromHeight !== null
-        ? fromHeight
-        : this.drawerCollapsed
-          ? collapsedH
-          : expandedH;
-    const endH = next ? collapsedH : expandedH;
+    const { collapsedH, midH, tallH } = metrics;
+    const heightFor = (state) =>
+      state === 'collapsed' ? collapsedH : state === 'tall' ? tallH : midH;
 
-    this.drawerCollapsed = next;
-    shellEl.classList.remove('hub-drawer-collapsed', 'drawer-dragging');
+    const startH = fromHeight !== null ? fromHeight : heightFor(this.drawerDetent);
+    const endH = heightFor(next);
+
+    this.drawerDetent = next;
+    shellEl.classList.remove(
+      'hub-drawer-collapsed',
+      'hub-drawer-tall',
+      'drawer-dragging'
+    );
     this._resetDrawerInlineStyles(null, tabsEl);
     shellEl.style.height = `${Math.round(startH)}px`;
     shellEl.style.maxHeight = `${Math.round(startH)}px`;
@@ -489,7 +490,7 @@ export class IslandHubUI {
     });
 
     this._drawerTransitionTimer = setTimeout(() => {
-      shellEl.classList.toggle('hub-drawer-collapsed', next);
+      applyClasses(next);
       this._resetDrawerInlineStyles(shellEl, tabsEl);
     }, 240);
   }
@@ -501,7 +502,7 @@ export class IslandHubUI {
     let activePointerId = null;
     let startY = 0;
     let startHeight = 0;
-    let startCollapsed = false;
+    let startDetent = 'mid';
     let moved = false;
     let lastDy = 0;
     let currentH = 0;
@@ -513,27 +514,53 @@ export class IslandHubUI {
       activePointerId = null;
 
       if (!metrics) return;
-      const { shellEl, tabsEl, collapsedH, expandedH } = metrics;
+      const { shellEl, tabsEl, collapsedH, midH, tallH } = metrics;
+      const hasTall = tallH - midH >= 36;
       shellEl.classList.remove('drawer-dragging');
       this._resetDrawerInlineStyles(null, tabsEl);
 
       if (!moved) {
-        if (startCollapsed) {
-          this._setDrawerCollapsed(false, { fromHeight: collapsedH });
+        if (startDetent === 'collapsed') {
+          this._setDrawerDetent('mid', { fromHeight: collapsedH });
+        } else if (startDetent === 'tall') {
+          this._setDrawerDetent('mid', { fromHeight: tallH });
         } else {
           this._resetDrawerInlineStyles(shellEl, tabsEl);
         }
         return;
       }
 
-      const span = Math.max(1, expandedH - collapsedH);
-      const shouldCollapse =
-        lastDy > 28
-          ? true
-          : lastDy < -28
-            ? false
-            : currentH < collapsedH + span * 0.55;
-      this._setDrawerCollapsed(shouldCollapse, { fromHeight: currentH });
+      let targetDetent = 'mid';
+      if (lastDy < -28) {
+        // Dragged upward
+        if (startDetent === 'collapsed') {
+          targetDetent =
+            hasTall && currentH > (midH + tallH) * 0.5 ? 'tall' : 'mid';
+        } else {
+          targetDetent = hasTall ? 'tall' : 'mid';
+        }
+      } else if (lastDy > 28) {
+        // Dragged downward
+        if (startDetent === 'tall') {
+          targetDetent =
+            currentH < (collapsedH + midH) * 0.5 ? 'collapsed' : 'mid';
+        } else {
+          targetDetent = 'collapsed';
+        }
+      } else {
+        // Slow release: snap to nearest detent
+        const candidates = [
+          { state: 'collapsed', h: collapsedH },
+          { state: 'mid', h: midH },
+        ];
+        if (hasTall) {
+          candidates.push({ state: 'tall', h: tallH });
+        }
+        candidates.sort((a, b) => Math.abs(a.h - currentH) - Math.abs(b.h - currentH));
+        targetDetent = candidates[0].state;
+      }
+
+      this._setDrawerDetent(targetDetent, { fromHeight: currentH });
     };
 
     headerEl.addEventListener('pointerdown', (e) => {
@@ -544,16 +571,25 @@ export class IslandHubUI {
       metrics = this._measureDrawerHeights();
       if (!metrics) return;
 
-      const { shellEl, collapsedH, expandedH } = metrics;
+      const { shellEl, collapsedH, midH, tallH } = metrics;
       activePointerId = e.pointerId;
       startY = e.clientY;
-      startCollapsed = this.drawerCollapsed;
-      startHeight = startCollapsed ? collapsedH : expandedH;
+      startDetent = this.drawerDetent;
+      startHeight =
+        startDetent === 'collapsed'
+          ? collapsedH
+          : startDetent === 'tall'
+            ? tallH
+            : midH;
       currentH = startHeight;
       lastDy = 0;
       moved = false;
 
-      shellEl.classList.remove('hub-drawer-collapsed', 'drawer-animating');
+      shellEl.classList.remove(
+        'hub-drawer-collapsed',
+        'hub-drawer-tall',
+        'drawer-animating'
+      );
       shellEl.classList.add('drawer-dragging');
       shellEl.style.height = `${Math.round(startHeight)}px`;
       shellEl.style.maxHeight = `${Math.round(startHeight)}px`;
@@ -567,8 +603,8 @@ export class IslandHubUI {
       if (Math.abs(dy) > 5) {
         moved = true;
       }
-      const { shellEl, tabsEl, collapsedH, expandedH, tabsFullH } = metrics;
-      currentH = Math.max(collapsedH, Math.min(expandedH, startHeight - dy));
+      const { shellEl, tabsEl, collapsedH, tallH, tabsFullH } = metrics;
+      currentH = Math.max(collapsedH, Math.min(tallH, startHeight - dy));
       shellEl.style.height = `${Math.round(currentH)}px`;
       shellEl.style.maxHeight = `${Math.round(currentH)}px`;
 
@@ -772,7 +808,7 @@ export class IslandHubUI {
 
     this.rootEl.classList.remove('hidden');
     this.closePortraitModal();
-    this._setDrawerCollapsed(false, { immediate: true });
+    this._setDrawerDetent('mid', { immediate: true });
 
     const validTabs = ['sanctuary', 'sand', 'vigil'];
     const resolvedTab = validTabs.includes(initialTab) ? initialTab : 'sanctuary';
@@ -782,18 +818,18 @@ export class IslandHubUI {
   hide() {
     this.shoreSandCanvas.stopAnimation();
     this.closePortraitModal();
-    this._setDrawerCollapsed(false, { immediate: true });
+    this._setDrawerDetent('mid', { immediate: true });
     this.callbacks.onStopVoice?.();
     this.rootEl.classList.add('hidden');
   }
 
   switchTab(tabId) {
-    const wasDrawerCollapsed = this.drawerCollapsed;
-    if (wasDrawerCollapsed) {
-      this._setDrawerCollapsed(false);
-    }
     const validTabs = ['sanctuary', 'sand', 'vigil'];
     const nextTab = validTabs.includes(tabId) ? tabId : 'sanctuary';
+    const wasCollapsed = this.drawerDetent === 'collapsed';
+    if (wasCollapsed) {
+      this._setDrawerDetent('mid');
+    }
     if (nextTab !== this.activeTab || nextTab !== 'sanctuary') {
       this.callbacks.onStopVoice?.();
     }
@@ -830,7 +866,7 @@ export class IslandHubUI {
         this._updateStationBadges();
       }
       this._renderSelectedShoreLesson(true);
-      if (wasDrawerCollapsed) {
+      if (wasCollapsed) {
         setTimeout(() => this._scrollSandStageIntoView(), 260);
       }
     }
@@ -877,10 +913,11 @@ export class IslandHubUI {
     const criticalStep = this._resolveCriticalNextStep(gs);
 
     this._renderObjectivesTracker();
-    this._refreshSanctuaryPanel(criticalStep);
+    this._refreshSanctuaryPanel();
     this._refreshSandLessonsList();
-    this._refreshVigilPanel(criticalStep);
+    this._refreshVigilPanel();
     this._updateStationBadges();
+    this._refreshSecondaryCta(criticalStep);
     this._refreshCriticalCta(criticalStep);
   }
 
@@ -943,6 +980,79 @@ export class IslandHubUI {
         this.callbacks.onOpenCanoeModal?.();
       },
     };
+  }
+
+  _resolveSecondaryPanelAction(gs, criticalStep = null) {
+    const isl = ISLANDS[gs.currentIslandId] || ISLANDS.raiatea;
+    const step = criticalStep || this._resolveCriticalNextStep(gs);
+
+    if (this.activeTab === 'vigil' && step.kind !== 'vigil') {
+      const unlearnedLocal = getAvailableUnlearnedLessonForIsland(gs, isl.id);
+      return {
+        label: unlearnedLocal
+          ? `✨ Learn ${unlearnedLocal.title}`
+          : '✨ Enter Sky Vigil',
+        run: () => {
+          this.callbacks.onOpenSkyVigil?.({
+            islandId: isl.id,
+            guidedLessonId: unlearnedLocal ? unlearnedLocal.id : undefined,
+          });
+        },
+      };
+    }
+
+    if (this.activeTab === 'sanctuary' && step.kind !== 'sanctuary') {
+      const activeObjs = getActiveObjectivesForDisplay(gs);
+      const hasGiftHere = activeObjs.some((o) => o.isHere && o.hasRequiredCargo);
+      let label;
+      if (isl.inhabited && isl.mentorPortrait) {
+        const relic = getReiMiroRelicGuidance(gs);
+        if (isl.id === 'mangareva' && relic.needsRongo) {
+          label = "Present Rei Miro & Mata'a to Elder Rongo";
+        } else if (isl.id === 'hawaii' && relic.needsCouncil) {
+          label = "Present Rei Miro & Mata'a to the Ancestral Council";
+        } else {
+          label = hasGiftHere
+            ? `Present Offering to ${isl.mentorName}`
+            : `Greet ${isl.mentorName}`;
+        }
+      } else {
+        label = isl.isSecret
+          ? 'Survey the Silent Moai Terrace'
+          : 'Harvest Wild Rookery & Shallows';
+      }
+      return {
+        label,
+        run: () => {
+          this._triggerSanctuaryInteraction();
+          this.refresh();
+        },
+      };
+    }
+
+    return null;
+  }
+
+  _refreshSecondaryCta(precomputedStep = null) {
+    const gs = this.callbacks.getGameState();
+    const btn = this.rootEl.querySelector('#btnHubSecondaryCta');
+    if (!gs || !btn) return;
+    const action = this._resolveSecondaryPanelAction(gs, precomputedStep);
+    this._currentSecondaryAction = action;
+    if (action) {
+      btn.textContent = action.label;
+      btn.classList.remove('hidden');
+    } else {
+      btn.textContent = '';
+      btn.classList.add('hidden');
+    }
+  }
+
+  _handleSecondaryCtaClick() {
+    const gs = this.callbacks.getGameState();
+    if (!gs) return;
+    const action = this._resolveSecondaryPanelAction(gs);
+    action?.run?.();
   }
 
   _refreshCriticalCta(precomputedStep = null) {
@@ -1038,7 +1148,7 @@ export class IslandHubUI {
     }
   }
 
-  _refreshSanctuaryPanel(criticalStep = null) {
+  _refreshSanctuaryPanel() {
     const gs = this.callbacks.getGameState();
     const isl = ISLANDS[gs.currentIslandId] || ISLANDS.raiatea;
     const [, , pSanct] = isl.pois;
@@ -1047,13 +1157,6 @@ export class IslandHubUI {
 
     const layoutEl = this.rootEl.querySelector('#sanctuaryEncounterLayout');
     const portraitPanel = this.rootEl.querySelector('#sanctuaryPortraitPanel');
-    const actionsEl = this.rootEl.querySelector('#sanctuaryActions');
-    const speakBtn = this.rootEl.querySelector('#btnSpeakMentor');
-
-    const activeObjs = getActiveObjectivesForDisplay(gs);
-    const hasGiftHere = activeObjs.some((o) => o.isHere && o.hasRequiredCargo);
-    const step = criticalStep || this._resolveCriticalNextStep(gs);
-    const hideDuplicateSanctuaryBtn = step.kind === 'sanctuary';
 
     if (isl.inhabited && isl.mentorPortrait) {
       layoutEl.classList.remove('no-mentor');
@@ -1065,27 +1168,10 @@ export class IslandHubUI {
         isl.mentorName;
       this.rootEl.querySelector('#sanctuaryMentorRole').textContent =
         isl.mentorRole || isl.subtitle;
-
-      const relic = getReiMiroRelicGuidance(gs);
-      if (isl.id === 'mangareva' && relic.needsRongo) {
-        speakBtn.textContent = "Present Rei Miro & Mata'a to Elder Rongo";
-      } else if (isl.id === 'hawaii' && relic.needsCouncil) {
-        speakBtn.textContent = "Present Rei Miro & Mata'a to the Ancestral Council";
-      } else {
-        speakBtn.textContent = hasGiftHere
-          ? `Present Offering to ${isl.mentorName}`
-          : `Greet ${isl.mentorName}`;
-      }
-      speakBtn.className = 'secondary-btn';
     } else {
       layoutEl.classList.add('no-mentor');
       portraitPanel.classList.add('hidden');
-      speakBtn.textContent = isl.isSecret
-        ? 'Survey the Silent Moai Terrace'
-        : 'Harvest Wild Rookery & Shallows';
-      speakBtn.className = 'secondary-btn';
     }
-    actionsEl?.classList.toggle('hidden', hideDuplicateSanctuaryBtn);
 
     const res = this.lastSanctuaryResult || {
       title: isl.mentorName
@@ -1253,16 +1339,9 @@ export class IslandHubUI {
     });
   }
 
-  _refreshVigilPanel(criticalStep = null) {
+  _refreshVigilPanel() {
     const gs = this.callbacks.getGameState();
     const curIsl = ISLANDS[gs?.currentIslandId] || ISLANDS.raiatea;
-    const basin = OCEAN_BASINS[curIsl.basinId];
-
-    const portraitBtn = this.rootEl.querySelector('#btnEnlargeVigilPortrait');
-    const thumbEl = this.rootEl.querySelector('#shoreVigilThumb');
-    const launchBtn = this.rootEl.querySelector('#btnLaunchLocalVigil');
-    const step = criticalStep || this._resolveCriticalNextStep(gs);
-    launchBtn?.classList.toggle('hidden', step.kind === 'vigil');
 
     const localConstLesson = getAvailableConstellationLessonForIsland(
       gs,
@@ -1271,61 +1350,20 @@ export class IslandHubUI {
     const unlearnedLocal = getAvailableUnlearnedLessonForIsland(gs, curIsl.id);
 
     if (unlearnedLocal) {
-      portraitBtn.classList.remove('hidden');
-      thumbEl.src = unlearnedLocal.portrait;
-      thumbEl.alt = unlearnedLocal.elderName;
-      this._vigilPortraitPayload = {
-        eyebrow: `${curIsl.name} · Night-Sky Teaching`,
-        name: unlearnedLocal.elderName,
-        role: unlearnedLocal.elderRole,
-        portrait: unlearnedLocal.portrait,
-      };
-      this.rootEl.querySelector('#shoreVigilEyebrow').textContent =
-        `✨ Elder Night-Sky Teaching Ready · ${curIsl.name}`;
       this.rootEl.querySelector('#shoreVigilTitle').textContent =
         `${unlearnedLocal.elderName} Introduces ${unlearnedLocal.title}`;
       this.rootEl.querySelector('#shoreVigilDesc').textContent =
         `Join ${unlearnedLocal.elderName} at the Star-Stone Ring to learn ${unlearnedLocal.title} for night sailing.`;
-      launchBtn.textContent = `✨ Learn ${unlearnedLocal.title}`;
     } else if (localConstLesson) {
-      portraitBtn.classList.remove('hidden');
-      thumbEl.src = localConstLesson.portrait;
-      thumbEl.alt = localConstLesson.elderName;
-      this._vigilPortraitPayload = {
-        eyebrow: `${curIsl.name} · Sky Vigil`,
-        name: localConstLesson.elderName,
-        role: localConstLesson.elderRole,
-        portrait: localConstLesson.portrait,
-      };
-      this.rootEl.querySelector('#shoreVigilEyebrow').textContent =
-        `✦ Star-Stone Ring · ${curIsl.name}`;
       this.rootEl.querySelector('#shoreVigilTitle').textContent =
         `${localConstLesson.title} — Learned`;
       this.rootEl.querySelector('#shoreVigilDesc').textContent =
         `Review learned constellations, practice sightings, or replay ${localConstLesson.elderName}'s teaching.`;
-      launchBtn.textContent = `✨ Enter Sky Vigil`;
     } else {
-      if (curIsl.inhabited && curIsl.mentorPortrait) {
-        portraitBtn.classList.remove('hidden');
-        thumbEl.src = curIsl.mentorPortrait;
-        thumbEl.alt = curIsl.mentorName;
-        this._vigilPortraitPayload = {
-          eyebrow: `${curIsl.name} · ${curIsl.subtitle}`,
-          name: curIsl.mentorName,
-          role: curIsl.mentorRole || 'Island Wayfinder',
-          portrait: curIsl.mentorPortrait,
-        };
-      } else {
-        portraitBtn.classList.add('hidden');
-        this._vigilPortraitPayload = null;
-      }
-      this.rootEl.querySelector('#shoreVigilEyebrow').textContent =
-        `✦ Star-Stone Ring · ${curIsl.name}`;
       this.rootEl.querySelector('#shoreVigilTitle').textContent =
         `${curIsl.name} Sky Vigil`;
       this.rootEl.querySelector('#shoreVigilDesc').textContent =
         `Watch tonight's stars wheel overhead and review the constellations you have learned.`;
-      launchBtn.textContent = `✨ Enter Sky Vigil`;
     }
 
     // Populate learned sky-teachings progress summary

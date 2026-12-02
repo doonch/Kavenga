@@ -4372,9 +4372,24 @@ textarea,
 
 .hub-critical-cta-bar {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid rgba(232, 198, 142, 0.22);
+}
+
+.hub-secondary-cta-btn {
+  border-color: rgba(231, 181, 99, 0.44);
+  background: rgba(231, 181, 99, 0.12);
+  color: #fff3d6;
+  font-weight: 600;
+}
+
+.hub-secondary-cta-btn:hover {
+  background: rgba(231, 181, 99, 0.2);
+  border-color: rgba(231, 181, 99, 0.72);
 }
 
 .hub-critical-cta-btn {
@@ -4896,13 +4911,46 @@ textarea,
   }
 
   .island-hub-shell.hub-drawer-collapsed .hub-poi-tabs,
-  .island-hub-shell.hub-drawer-collapsed .hub-content {
+  .island-hub-shell.hub-drawer-collapsed .hub-content,
+  .island-hub-shell.hub-drawer-collapsed .hub-secondary-cta-btn {
     display: none !important;
   }
 
   .island-hub-shell.hub-drawer-collapsed .hub-critical-cta-bar {
     margin-top: 8px;
     padding-top: 8px;
+  }
+
+  /* 3rd detent (tall): expands just below the top 40px phone dock icons */
+  .island-hub-shell.hub-drawer-tall {
+    height: calc(100% - 48px);
+    max-height: calc(100% - 48px);
+  }
+
+  /* Compact Sand stage on phone so full diagram + narration fit cleanly without clipping */
+  .sand-stage-card {
+    padding: 10px 11px;
+  }
+
+  .sand-stage-header {
+    margin-bottom: 6px;
+  }
+
+  .sand-stage-header h3 {
+    font-size: 15px;
+  }
+
+  #shoreSandCanvas {
+    max-height: 36dvh;
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  .sand-narration-box {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.4;
   }
 
   /* Walk Shore phone framing & compact analog thumbstick */
