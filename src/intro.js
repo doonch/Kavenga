@@ -439,12 +439,6 @@ class KavengaIntroDirector {
       this.renderer.setSize(w, h);
     });
 
-    if (this.startBtnEl) {
-      this.startBtnEl.addEventListener('click', () => {
-        window.location.href = './index.html';
-      });
-    }
-
     // Allow Escape key to jump straight to the dusk title finale if desired
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.elapsedSec < T_CUT_DUSK_FINALE) {

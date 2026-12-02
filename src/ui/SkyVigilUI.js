@@ -204,7 +204,7 @@ export class SkyVigilUI {
                   ✨ Replay Local Teaching
                 </button>
                 <button class="secondary-btn small-btn" id="btnVigilPanAtlas" type="button">
-                  ✦ Turn Gaze to Constellation
+                  ✦ Face Constellation
                 </button>
               </div>
             </div>
@@ -214,7 +214,7 @@ export class SkyVigilUI {
           <div class="vigil-pane hidden" id="vigilPaneQuiz">
             <div class="vigil-quiz-top">
               <div>
-                <span class="vigil-eyebrow">100% Optional Memory Practice · Never Required for Story</span>
+                <span class="vigil-eyebrow">Optional Sighting Practice</span>
                 <h3 class="vigil-card-heading" id="vigilQuizHeading">Wayfinder's Eye Trial</h3>
               </div>
               <div class="vigil-quiz-tally" id="vigilQuizTally"></div>
@@ -229,14 +229,14 @@ export class SkyVigilUI {
 
             <div class="vigil-action-bar">
               <button class="secondary-btn small-btn" id="btnVigilQuizPeek" type="button">
-                Peek Sky Hints: Off
+                Sky Hints: Off
               </button>
               <div class="vigil-action-btns">
                 <button class="secondary-btn small-btn" id="btnVigilQuizShowMe" type="button">
-                  Show Me Where It Sits
+                  Show Me
                 </button>
                 <button class="primary-btn small-btn" id="btnVigilQuizNext" type="button">
-                  Next Prompt →
+                  Next →
                 </button>
               </div>
             </div>
@@ -251,7 +251,7 @@ export class SkyVigilUI {
             type="button"
             aria-expanded="true"
           >
-            <span>Wheel of the Night Dome &amp; Sky Layers</span>
+            <span>Night Sky &amp; Layers</span>
             <span class="vigil-controls-chev" id="vigilControlsChev">▾</span>
           </button>
           <div class="vigil-controls-body" id="vigilControlsBody">
@@ -1332,8 +1332,8 @@ export class SkyVigilUI {
           : 'Awaiting Elder Teaching Ashore';
       this.rootEl.querySelector('#vigilAtlasNote').textContent =
         learnedCount === 0
-          ? `Stand quietly inside the twelve Horizon Stones of ${isl.name} and turn your gaze across the raw, unnamed stars overhead. As you voyage to neighboring islands, local elders will guide your eyes to recognize each sky animal one by one.`
-          : 'You have not yet been introduced to this constellation. Speak with wayfinder elders on each island you reach—each elder teaches a new animal in the night vault.';
+          ? `Stand inside ${isl.name}'s twelve Horizon Stones to observe the raw stars. Elders on each island will teach their sky animals.`
+          : 'Not yet learned. Speak with island elders as you voyage to unlock each constellation.';
       this.rootEl.querySelector('#vigilAtlasStarRoster').innerHTML =
         '<span class="vigil-star-pill below-sea">◌ Stars appear unmarked in the sky until taught by an island elder</span>';
       if (panBtn) panBtn.classList.add('hidden');
@@ -1397,18 +1397,18 @@ export class SkyVigilUI {
     }
 
     const peekBtn = this.rootEl.querySelector('#btnVigilQuizPeek');
-    peekBtn.textContent = `Peek Sky Hints: ${this.quizPeekHints ? 'On' : 'Off'}`;
+    peekBtn.textContent = `Sky Hints: ${this.quizPeekHints ? 'On' : 'Off'}`;
     peekBtn.classList.toggle('active-peek', this.quizPeekHints);
 
     const feedbackEl = this.rootEl.querySelector('#vigilQuizFeedback');
     if (this.quizResolved) {
       feedbackEl.textContent = this.quizRevealedByHelper
-        ? 'Study where it sits above the stone ring, then try the next prompt whenever you wish.'
+        ? 'Target revealed. Try the next prompt when ready.'
         : `✦ ${q.successNote}`;
       feedbackEl.classList.add('sighted-ok');
     } else {
       feedbackEl.textContent =
-        'Center the target inside your sight ring and hold steady for a heartbeat.';
+        'Center the target in the sight ring and hold steady.';
       feedbackEl.classList.remove('sighted-ok');
     }
   }
@@ -1426,10 +1426,10 @@ export class SkyVigilUI {
       spinBtn.textContent = '▶ Spin Sky';
       spinBtn.classList.remove('active-spin');
     } else if (this.spinMode === 1) {
-      spinBtn.textContent = '❚❚ Gentle Wheel';
+      spinBtn.textContent = '❚❚ Slow';
       spinBtn.classList.add('active-spin');
     } else {
-      spinBtn.textContent = '❚❚ Swift Wheel';
+      spinBtn.textContent = '❚❚ Fast';
       spinBtn.classList.add('active-spin');
     }
 

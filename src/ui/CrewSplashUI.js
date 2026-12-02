@@ -119,7 +119,7 @@ export class CrewSplashUI {
       imgEl.src = './assets/vaka_moana.jpg';
       imgEl.alt = 'Double-hulled, double-sail Polynesian Vaka Moana';
       this.rootEl.querySelector('#crewSplashTrait').textContent =
-        "Oihanu's builders have stepped a second woven pandanus crab-claw sail and lashed twin deep-sea hulls—expanding your deck to 8 cargo slots and restoring 100% hull, sail, and lashing condition for the mist crossings ahead.";
+        "Oihanu's builders added a second sail and twin deep-sea hulls — expanding your deck to 8 cargo slots and restoring 100% condition.";
       if (btnEl) btnEl.textContent = 'Continue';
 
       this.rootEl.classList.remove('hidden');

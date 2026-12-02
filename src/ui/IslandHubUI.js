@@ -69,14 +69,14 @@ export class IslandHubUI {
 
           <div class="shore-orbit-bar">
             <span class="shore-orbit-hint">
-              <span class="shore-hint-desktop">Drag island or lagoon to orbit · Scroll to zoom</span>
-              <span class="shore-hint-touch">Drag island or lagoon to orbit · Pinch to zoom</span>
+              <span class="shore-hint-desktop">Drag to orbit · Scroll to zoom</span>
+              <span class="shore-hint-touch">Drag to orbit · Pinch to zoom</span>
             </span>
             <button
               class="secondary-btn small-btn shore-reset-orbit-btn hidden"
               id="btnResetShoreOrbit"
               type="button"
-              title="Smoothly glide camera back to station framing"
+              title="Reset camera view"
             >
               ⟳ Reset View
             </button>
@@ -1285,25 +1285,25 @@ export class IslandHubUI {
       this.rootEl.querySelector('#shoreVigilTitle').textContent =
         `${unlearnedLocal.elderName} Introduces ${unlearnedLocal.title}`;
       this.rootEl.querySelector('#shoreVigilDesc').textContent =
-        `Join ${unlearnedLocal.elderName} inside the Star-Stone Ring on ${curIsl.name} to trace ${unlearnedLocal.title} across the night sky and unlock its chalk lines, star names, and sky-animal form at sea.`;
-      launchBtn.textContent = `✨ Begin ${unlearnedLocal.elderName}'s Guided Vigil (${unlearnedLocal.title})`;
+        `Join ${unlearnedLocal.elderName} at the Star-Stone Ring to learn ${unlearnedLocal.title} for night sailing.`;
+      launchBtn.textContent = `✨ Learn ${unlearnedLocal.title}`;
     } else if (localConstLesson) {
       portraitBtn.classList.remove('hidden');
       thumbEl.src = localConstLesson.portrait;
       thumbEl.alt = localConstLesson.elderName;
       this._vigilPortraitPayload = {
-        eyebrow: `${curIsl.name} · Star-Stone Vigil`,
+        eyebrow: `${curIsl.name} · Sky Vigil`,
         name: localConstLesson.elderName,
         role: localConstLesson.elderRole,
         portrait: localConstLesson.portrait,
       };
       this.rootEl.querySelector('#shoreVigilEyebrow').textContent =
-        `✦ Star-Stone Ring of ${curIsl.name} · ${basin ? basin.name : ''}`;
+        `✦ Star-Stone Ring · ${curIsl.name}`;
       this.rootEl.querySelector('#shoreVigilTitle').textContent =
-        `${localConstLesson.title} — Learned on ${curIsl.name}`;
+        `${localConstLesson.title} — Learned`;
       this.rootEl.querySelector('#shoreVigilDesc').textContent =
-        `Stand within the stone circle of ${curIsl.name} to study your learned constellations across tonight's sky, practice sight-alignments, or replay ${localConstLesson.elderName}'s teaching.`;
-      launchBtn.textContent = `✨ Enter ${curIsl.name} Star-Stone Observatory`;
+        `Review learned constellations, practice sightings, or replay ${localConstLesson.elderName}'s teaching.`;
+      launchBtn.textContent = `✨ Enter Sky Vigil`;
     } else {
       if (curIsl.inhabited && curIsl.mentorPortrait) {
         portraitBtn.classList.remove('hidden');
@@ -1320,12 +1320,12 @@ export class IslandHubUI {
         this._vigilPortraitPayload = null;
       }
       this.rootEl.querySelector('#shoreVigilEyebrow').textContent =
-        `✦ Grounded Night-Sky Observatory · ${curIsl.name}`;
+        `✦ Star-Stone Ring · ${curIsl.name}`;
       this.rootEl.querySelector('#shoreVigilTitle').textContent =
-        `${curIsl.name} Star-Stone Ring`;
+        `${curIsl.name} Sky Vigil`;
       this.rootEl.querySelector('#shoreVigilDesc').textContent =
-        `Step into the coastal stone circle on ${curIsl.name} to watch tonight's stars wheel overhead in stillness and review the constellations you have learned.`;
-      launchBtn.textContent = `✨ Observe ${curIsl.name} Night Sky`;
+        `Watch tonight's stars wheel overhead and review the constellations you have learned.`;
+      launchBtn.textContent = `✨ Enter Sky Vigil`;
     }
 
     // Populate learned sky-teachings progress summary

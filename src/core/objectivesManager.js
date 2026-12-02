@@ -344,15 +344,15 @@ export function getActiveObjectivesForDisplay(gameState) {
         glyph: '🗿',
         title:
           curIslandId === 'hawaii' && needsCouncil
-            ? "Present the Carved Rei Miro & Obsidian Mata'a to the Ancestral Council"
+            ? "Present Rapa Nui's Rei Miro to the Hawai'i Council"
             : needsRongo
-              ? "Present the Rei Miro & Obsidian Mata'a to Elder Rongo on Mangareva (or the Hawai'i Council)"
-              : "Present the Carved Rei Miro & Obsidian Mata'a to the Council in Hawai'i",
+              ? "Present Rapa Nui's Rei Miro to Elder Rongo or Hawai'i"
+              : "Present Rapa Nui's Rei Miro to the Hawai'i Council",
         detail: isHere
           ? targetId === 'mangareva'
-            ? "Elder Rongo awaits at Mangareva's Gateway Marae to behold Rapa Nui's Rei Miro and obsidian Mata'a."
-            : "The Ancestral Council awaits at Hawai'i's Great Heiau Ahu to honor your Rei Miro and obsidian Mata'a."
-          : "Carry Rapa Nui's crescent Rei Miro and obsidian Mata'a to Elder Rongo on Mangareva or the Ancestral Council in Hawai'i.",
+            ? "Show Rapa Nui's Rei Miro & Mata'a to Elder Rongo on Mangareva."
+            : "Show Rapa Nui's Rei Miro & Mata'a to the Hawai'i Council."
+          : "Carry Rapa Nui's Rei Miro & Mata'a to Mangareva or Hawai'i.",
         islandId: targetId,
         islandName: targetIsl?.name || '',
         isHere,

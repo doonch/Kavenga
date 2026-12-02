@@ -34,7 +34,7 @@ export class ElderVigilPromptUI {
               <div class="recall-eyebrow" id="elderVigilPromptEyebrow">Night-Sky Teaching Ashore</div>
               <h3 id="elderVigilPromptTitle"></h3>
             </div>
-            <button class="walkable-close-btn" id="btnCloseElderVigilPrompt" type="button" title="Stay Ashore (Esc)">✕</button>
+            <button class="walkable-close-btn" id="btnCloseElderVigilPrompt" type="button" title="Close (Esc)">✕</button>
           </div>
 
           <div class="elder-vigil-prompt-body">
@@ -48,7 +48,7 @@ export class ElderVigilPromptUI {
           <div class="elder-vigil-prompt-actions">
             <button class="primary-btn" id="btnGoDirectlyToTeaching" type="button"></button>
             <button class="secondary-btn" id="btnSetSailWithoutTeaching" type="button">
-              ⛵ Set Sail Anyway Without Teaching
+              ⛵ Set Sail Without Teaching
             </button>
           </div>
         </div>
@@ -117,13 +117,13 @@ export class ElderVigilPromptUI {
     this.rootEl.querySelector('#elderVigilPromptEyebrow').textContent =
       `${islName} · Night-Sky Teaching`;
     this.rootEl.querySelector('#elderVigilPromptTitle').textContent =
-      `${lesson.elderName} Would Like to Teach You`;
+      `${lesson.elderName}'s Sky Teaching`;
     this.rootEl.querySelector('#elderVigilPromptRole').textContent =
       `${lesson.elderName} · ${lesson.elderRole}`;
     this.rootEl.querySelector('#elderVigilPromptText').textContent =
-      `Before you cast off from ${islName}, ${lesson.elderName} wishes to guide your eyes at the Star-Stone Ring to recognize ${lesson.title}. Until you receive this teaching, its chalk lines, star names, and animal shape will remain hidden in the night sky.`;
+      `Before departing ${islName}, ${lesson.elderName} can teach you ${lesson.title} at the Star-Stone Ring. Without it, its star names, chalk lines, and animal form stay hidden at sea.`;
     this.rootEl.querySelector('#btnGoDirectlyToTeaching').textContent =
-      `✨ Go to ${lesson.elderName}'s Teaching (${lesson.title})`;
+      `✨ Learn ${lesson.title}`;
 
     const imgEl = this.rootEl.querySelector('#elderVigilPromptImg');
     imgEl.src = lesson.portrait;

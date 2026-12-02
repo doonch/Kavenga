@@ -159,7 +159,7 @@ export class IslandSettingsUI {
             <div class="recall-eyebrow settings-danger-eyebrow">Confirm Reset</div>
             <h3 id="startOverConfirmTitle">Are you sure?</h3>
             <p class="dialog-sub">
-              This will erase all discovered islands, learned star-path chants, recruited crewmates, and canoe upgrades, and reload your journey at the starting shore of Ra'iatea.
+              Erases all saved islands, chants, crew, and canoe upgrades, and restarts on Ra'iatea.
             </p>
             <label class="settings-reset-checkbox">
               <input type="checkbox" id="chkDeleteAchievements" />

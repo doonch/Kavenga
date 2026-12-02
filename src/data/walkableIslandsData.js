@@ -226,7 +226,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         promptHint: 'Refill Rations & Speak to Craftsmen',
         craftsmanName: "Master Boatbuilder Tahu'a",
         craftsmanQuote:
-          'We keep fresh breadfruit paste, husked coconuts, and sweet water gourds ready beneath the thatch. Before a long crossing, let us tighten your crossbeam sennit and caulk both hulls.',
+          'Fresh breadfruit paste, coconuts, and water gourds wait beneath the thatch. Before a long crossing, let us tighten your sennit and caulk both hulls.',
         x: -36.0,
         z: 66.0,
         triggerRadiusM: 5.8,
@@ -248,7 +248,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         subtitle: 'Trace stick-in-the-sand wave & cloud lessons or enter Sky Vigil',
         promptHint: 'Study Teaching Sand & Sky Circle',
         circleDesc:
-          'From this breezy basalt stone ring overlooking the reef pass, wayfinders trace wave, cloud, and wake lessons in swept coral sand — or watch the constellations wheel overhead in stillness.',
+          'From this basalt stone ring above the reef pass, trace wave, cloud, and wake lessons in swept sand—or watch the stars wheel overhead.',
         x: 0.0,
         z: 0.0,
         triggerRadiusM: 6.4,
@@ -655,7 +655,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         subtitle: 'Inspect the smooth dark navel boulder ringed by basalt seats and trace horizon diagrams',
         promptHint: 'Study Navel-Stone Ring & Sky',
         circleDesc:
-          'Resting beside four rounded volcanic boulders atop this windswept bluff, the smooth dark boulder Te Pito o Te Henua — Navel of the World — is said to send foreign iron lodestones spinning in confusion; only ocean swell, cloud, and star hold true.',
+          'Atop this windswept bluff beside four rounded boulders, the smooth dark navel stone Te Pito o Te Henua sends foreign lodestones spinning—only ocean swell, cloud, and star hold true.',
         x: 0.0,
         z: 18.0,
         triggerRadiusM: 6.0,
@@ -674,7 +674,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         glyph: '🗿',
         label: 'Ahu Tongariki · Moai',
         title: 'Ahu Tongariki — Real-Scale Moai Guardians',
-        subtitle: 'Stand beneath towering 8.8m–10m tuff monoliths and seek the carved Rei Miro relic',
+        subtitle: 'Stand beneath towering tuff monoliths and seek the carved Rei Miro',
         promptHint: 'Contemplate the Stone Guardians',
         introTitle: 'Ahu Tongariki — Guardians of Te Pito o Te Henua',
         introSpeech:
@@ -700,7 +700,7 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         subtitle: 'Watch Sooty Terns (Manutara) wheel above Motu Nui beside carved basalt petroglyphs',
         promptHint: 'Look Out from Birdman Rim',
         rimDesc:
-          "Perched on Rano Kau's dramatic crater rim between the reed-covered caldera lake and crashing surf below, slab stone houses of 'Orongo watch the three jagged sea stacks — Motu Nui, Motu Iti, and Motu Kao Kao — as dark-winged Sooty Terns (Manutara) ride the cliff updrafts.",
+          "Perched on Rano Kau's rim between the caldera lake and surf below, 'Orongo's stone houses overlook Motu Nui, Motu Iti, and Motu Kao Kao as Sooty Terns (Manutara) ride the cliff updrafts.",
         x: -109.6,
         z: 40.9,
         triggerRadiusM: 6.4,

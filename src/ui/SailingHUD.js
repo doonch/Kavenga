@@ -654,7 +654,7 @@ export class SailingHUD {
       this.rootEl.querySelector('#landfallTitle').textContent =
         `${isl.name} — ${isl.subtitle}`;
       this.rootEl.querySelector('#landfallBody').textContent = isGrandFinale
-        ? "Through morning sun-shadow, blind sea-mist swells, three night star-houses, and cliff-bounced surf, your twin prows have reached ancestral Hawai'i without map or needle!"
+        ? "By sun, star, swell, and surf, your twin prows have reached Hawai'i without map or needle!"
         : isIntended
           ? `Your twin hulls glide cleanly through the reef pass of ${isl.name} with ${oceanSim.rationsRemaining.toFixed(1)} rations remaining.`
           : `Following the sea's living signs brought your canoe safely onto ${isl.name}'s shore.`;

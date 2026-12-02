@@ -703,11 +703,11 @@ export class WalkableIslandUI {
       : '🛖 Careen Canoe &amp; Refill Ration Baskets';
     const inspectLabel = isWild
       ? this.craftsmanDrawerOpen
-        ? 'Hide Camp &amp; Manifest'
-        : 'Inspect Stone Shelter &amp; Deck Load'
+        ? 'Hide Details'
+        : 'Inspect Camp &amp; Load'
       : this.craftsmanDrawerOpen
-        ? 'Hide Craftsmen &amp; Manifest'
-        : 'Speak with Craftsmen &amp; Inspect Load';
+        ? 'Hide Details'
+        : 'Craftsmen &amp; Load';
     const craftsmanName = poi?.craftsmanName || "Master Boatbuilder Tahu'a";
     const craftsmanQuote =
       poi?.craftsmanQuote ||
@@ -1030,11 +1030,11 @@ export class WalkableIslandUI {
     const unlearnedConst = getAvailableUnlearnedLessonForIsland(gs, isl.id);
     const circleDesc =
       this.currentPoi?.circleDesc ||
-      'From this breezy basalt stone ring overlooking the water, wayfinders trace wave, cloud, and wake lessons in swept coral sand — or watch the constellations wheel overhead in stillness.';
+      'From this basalt stone ring overlooking the sea, trace sand lessons or watch the stars wheel overhead.';
 
     const vigilBtnLabel = unlearnedConst
-      ? `✨ Guided Vigil with ${unlearnedConst.elderName}: ${unlearnedConst.title}`
-      : '✨ Enter Night-Sky Star-Stone Vigil';
+      ? `✨ Learn ${unlearnedConst.title}`
+      : '✨ Enter Sky Vigil';
 
     bodyEl.innerHTML = `
       <p class="walkable-circle-desc">${circleDesc}</p>
@@ -1077,7 +1077,7 @@ export class WalkableIslandUI {
     const isl = ISLANDS[gs.currentIslandId] || ISLANDS.rapa_nui;
     const rimDesc =
       this.currentPoi?.rimDesc ||
-      "From Rano Kau's high basalt rim beside 'Orongo's stone slab houses, carved Tangata Manu petroglyphs overlook the offshore sea stacks of Motu Nui, Motu Iti, and needle-spired Motu Kao Kao as Sooty Terns (Manutara) wheel through the sea spray.";
+      "From Rano Kau's rim beside 'Orongo's stone houses, carved Tangata Manu petroglyphs overlook Motu Nui, Motu Iti, and Motu Kao Kao as Sooty Terns wheel in the surf spray.";
 
     bodyEl.innerHTML = `
       <div class="walkable-elder-layout">

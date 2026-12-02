@@ -38,10 +38,10 @@ export class AchievementsUI {
         <div class="dialog-card achievements-modal-card" role="dialog" aria-modal="true" aria-labelledby="achievementsModalTitle">
           <div class="achievements-modal-header">
             <div>
-              <div class="recall-eyebrow">Unannounced Feats of Wayfinding</div>
+              <div class="recall-eyebrow">Wayfinding Feats</div>
               <h3 id="achievementsModalTitle">🏆 Achievements</h3>
               <p class="achievements-modal-sub">
-                Earned organically through extraordinary voyages and discoveries across the sea.
+                Earned through voyages and discoveries.
               </p>
             </div>
             <div class="achievements-header-right">
@@ -284,9 +284,9 @@ export class AchievementsUI {
           <div class="ach-card-emblem mystery-emblem" aria-hidden="true">???</div>
           <div class="ach-card-body">
             <div class="ach-card-top">
-              <h4>Uncharted Wayfinder Feat</h4>
+              <h4>Mystery Feat</h4>
             </div>
-            <p class="ach-card-desc">Hidden until earned through extraordinary seamanship or discovery.</p>
+            <p class="ach-card-desc">Hidden until earned at sea or ashore.</p>
           </div>
         </article>
       `);

@@ -289,8 +289,8 @@
   <div id="intro-webgl"></div>
 
   <audio id="intro-theme-audio" src="./assets/audio/tide.mp3" preload="auto" loop playsinline></audio>
-  <a id="btn-intro-skip" href="./index.html" class="intro-skip-pill" title="Skip Intro to Game">Skip →</a>
-  <button id="btn-intro-audio" class="intro-audio-btn" type="button" title="Toggle Theme Audio" aria-label="Toggle Theme Audio">🔊</button>
+  <a id="btn-intro-skip" href="./index.html" class="intro-skip-pill" title="Skip to game" aria-label="Skip intro">Skip <span aria-hidden="true">→</span></a>
+  <button id="btn-intro-audio" class="intro-audio-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound"><span id="introAudioGlyph" aria-hidden="true">🔊</span></button>
 
   <div class="intro-overlay">
     <div class="intro-title-stack">
@@ -329,9 +329,10 @@
 
       let userMuted = isMainGameAudioOff();
 
+      const glyphEl = document.getElementById('introAudioGlyph');
       const syncBtn = () => {
         const isAudible = !audio.paused && !audio.muted && !userMuted;
-        btn.textContent = isAudible ? '🔊' : '🔇';
+        if (glyphEl) glyphEl.textContent = isAudible ? '🔊' : '🔇';
         btn.title = isAudible ? 'Sound On (Mute)' : 'Sound Off (Play)';
         btn.setAttribute('aria-pressed', String(isAudible));
       };
@@ -384,6 +385,6 @@
       tryPlay();
     })();
   </script>
-  <script type="module" src="./src/intro.js?v=20261123j"></script>
+  <script type="module" src="./src/intro.js?v=20261201a"></script>
 </body>
 </html>

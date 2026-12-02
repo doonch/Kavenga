@@ -514,7 +514,7 @@ export function populateVoyageConfirmModal({
       modalOpening || !prevState || prevState.song?.id !== song.id;
     const warnMismatch =
       selectedDeparture !== song.recommendedDeparture
-        ? `<div class="dep-warning">Note: This chant expects ${departureWindowLabel(song.recommendedDeparture)} skies; launching at ${departureWindowLabel(selectedDeparture)} shifts sun and stars out of phase!</div>`
+        ? `<div class="dep-warning">Expects ${departureWindowLabel(song.recommendedDeparture)} skies — ${departureWindowLabel(selectedDeparture)} shifts sun and stars out of phase.</div>`
         : '';
     const nextState = {
       song,
