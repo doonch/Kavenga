@@ -1564,7 +1564,23 @@ export class WalkableIslandScene {
     }
   }
 
-  enter({ islandId = null, spawnMode = 'canoe', gameState = null } = {}) {
+  getWalkPose() {
+    return {
+      x: this.playerPos.x,
+      z: this.playerPos.z,
+      facingYawRad: this.playerYawRad,
+      camYawRad: this.camYawRad,
+      camPitchRad: this.camPitchRad,
+      camDist: this.camDist,
+    };
+  }
+
+  enter({
+    islandId = null,
+    spawnMode = 'canoe',
+    gameState = null,
+    restorePose = null,
+  } = {}) {
     const targetIslandId =
       islandId || gameState?.currentIslandId || this.builtIslandId || 'raiatea';
     this._loadIsland(targetIslandId);
@@ -1572,19 +1588,40 @@ export class WalkableIslandScene {
     this.active = true;
     this.root.visible = true;
 
-    const spawn =
-      spawnMode === 'vigil' ? this.spec.vigilExitSpawn : this.spec.initialSpawn;
-    const safeSpawn = this._findStandablePoint(spawn.x, spawn.z);
+    const hasRestorePose =
+      restorePose &&
+      Number.isFinite(restorePose.x) &&
+      Number.isFinite(restorePose.z);
+    const spawn = hasRestorePose
+      ? restorePose
+      : spawnMode === 'vigil'
+        ? this.spec.vigilExitSpawn
+        : this.spec.initialSpawn;
+    const safeSpawn = hasRestorePose
+      ? { x: restorePose.x, z: restorePose.z }
+      : this._findStandablePoint(spawn.x, spawn.z);
     this.playerPos.x = safeSpawn.x;
     this.playerPos.z = safeSpawn.z;
     this.playerPos.y = Math.max(
       0.0,
       this.getGroundHeight(safeSpawn.x, safeSpawn.z)
     );
-    this.playerYawRad = spawn.facingYawRad;
+    this.playerYawRad = Number.isFinite(spawn.facingYawRad)
+      ? spawn.facingYawRad
+      : 0.0;
     this.walkAmount = 0.0;
 
-    if (spawnMode === 'canoe') {
+    if (hasRestorePose) {
+      if (Number.isFinite(restorePose.camYawRad)) {
+        this.camYawRad = restorePose.camYawRad;
+      }
+      if (Number.isFinite(restorePose.camPitchRad)) {
+        this.camPitchRad = restorePose.camPitchRad;
+      }
+      if (Number.isFinite(restorePose.camDist)) {
+        this.camDist = restorePose.camDist;
+      }
+    } else if (spawnMode === 'canoe') {
       this.camYawRad = spawn.camYawRad ?? 0.24;
       this.camPitchRad = 0.31;
       this.camDist = 10.6;

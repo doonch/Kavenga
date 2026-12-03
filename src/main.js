@@ -149,6 +149,7 @@ class KavengaApp {
     this.sailingTourUI?.hide();
     this.tahaaCloudTourUI?.hide(); // 'shore' | 'sailing' | 'sky_vigil'
     this._enteredVigilFromWalkMode = false;
+    this._vigilReturnWalkState = null;
 
     // ~2.15s 3D Landfall Arrival Cinematic state (canoe glides to island edge; camera pulls back & up)
     this.landfallAnim = {
@@ -1294,7 +1295,7 @@ class KavengaApp {
     this.canoeModalUI.openDirectVoyageConfirm(song, depWindow);
   }
 
-  enterWalkableShoreMode({ spawnMode = 'canoe' } = {}) {
+  enterWalkableShoreMode({ spawnMode = 'canoe', restorePose = null } = {}) {
     this.closeObjectivesModal();
     this.onboardingTourUI?.hide();
     this.canoeModalUI?.hide({ silent: true });
@@ -1313,6 +1314,7 @@ class KavengaApp {
       islandId: this.gameState.currentIslandId,
       spawnMode,
       gameState: this.gameState,
+      restorePose,
     });
     this.walkableIslandUI.show();
     this._syncShoreTopControls();
@@ -1554,6 +1556,12 @@ class KavengaApp {
     this.sailingTourUI?.hide();
     this.tahaaCloudTourUI?.hide();
     this._enteredVigilFromWalkMode = Boolean(this.walkableIslandScene.active);
+    this._vigilReturnWalkState = this._enteredVigilFromWalkMode
+      ? {
+          islandId: this.gameState.currentIslandId,
+          pose: this.walkableIslandScene.getWalkPose(),
+        }
+      : null;
     this.canoeModalUI?.hide({ silent: true });
     this.islandSettingsUI.hide();
     this.achievementsUI.hideModal();
@@ -1585,13 +1593,22 @@ class KavengaApp {
   exitSkyVigil() {
     const returnToWalk =
       this._enteredVigilFromWalkMode &&
-      isWalkableIsland(this.gameState.currentIslandId);
+      canWalkIsland(this.gameState.currentIslandId);
+    const savedWalkState = this._vigilReturnWalkState;
     this._enteredVigilFromWalkMode = false;
+    this._vigilReturnWalkState = null;
     this._resetLaunchAnimation();
     this._resetLandfallAnimation();
     this._enterShoreMode({ hubDefaultTab: 'vigil' });
     if (returnToWalk) {
-      this.enterWalkableShoreMode({ spawnMode: 'vigil' });
+      const restorePose =
+        savedWalkState?.islandId === this.gameState.currentIslandId
+          ? savedWalkState.pose
+          : null;
+      this.enterWalkableShoreMode({
+        spawnMode: 'vigil',
+        restorePose,
+      });
     }
   }
 
@@ -1654,6 +1671,7 @@ class KavengaApp {
     // Snapshot pre-voyage state so Lost at Sea / Return to Shore restores cleanly with zero loss!
     this.gameState.savePreVoyageSnapshot();
     this._enteredVigilFromWalkMode = false;
+    this._vigilReturnWalkState = null;
     this.canoeModalUI?.hide({ silent: true });
     this.islandSettingsUI.hide();
     this.achievementsUI.hideModal();

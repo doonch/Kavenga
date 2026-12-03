@@ -215,16 +215,40 @@ export class GameState {
 
   fromJSON(data) {
     if (!data) return;
+    const rawDiscovered = data.discoveredIslands ?? { raiatea: true };
+    const rawSongs = data.learnedSongs ?? { song_01: true };
+    const rawQuests = data.completedQuests ?? {};
+    const hasLegacyAct3Names = Boolean(
+      rawDiscovered.rapa_iti ||
+        rawDiscovered.tubuai ||
+        rawDiscovered.tongareva ||
+        data.currentIslandId === 'rapa_iti' ||
+        data.currentIslandId === 'tubuai' ||
+        data.currentIslandId === 'tongareva'
+    );
+    const hasSecretRapaNuiProgress = Boolean(
+      rawSongs.secret_mangareva_to_rapa_nui ||
+        rawSongs.secret_rapa_nui_to_mangareva ||
+        rawQuests.rapa_nui_relic ||
+        rawQuests.mangareva_rei_miro_blessing ||
+        rawQuests.hawaii_rei_miro_tribute ||
+        (data.cargoItems ?? []).includes('sacred_rei_miro_relic')
+    );
     const legacyIslandMap = {
       rapa_iti: 'kauai',
       tubuai: 'oahu',
       tongareva: 'kiritimati',
-      rapa_nui: 'hawaii',
+      ...(hasLegacyAct3Names && !hasSecretRapaNuiProgress
+        ? { rapa_nui: 'hawaii' }
+        : {}),
     };
     const mapIsl = (id) => legacyIslandMap[id] || id;
     const migratedDiscovered = {};
-    for (const [k, v] of Object.entries(data.discoveredIslands ?? { raiatea: true })) {
+    for (const [k, v] of Object.entries(rawDiscovered)) {
       migratedDiscovered[mapIsl(k)] = v;
+    }
+    if (hasSecretRapaNuiProgress) {
+      migratedDiscovered.rapa_nui = true;
     }
 
     this.difficulty = data.difficulty ?? Difficulty.EASY;
@@ -232,9 +256,9 @@ export class GameState {
     this.currentBasinId = data.currentBasinId ?? 'act1_raiatea';
     this.currentIslandId = mapIsl(data.currentIslandId ?? 'raiatea');
     this.discoveredIslands = migratedDiscovered;
-    this.learnedSongs = { ...(data.learnedSongs ?? { song_01: true }) };
+    this.learnedSongs = { ...rawSongs };
     this.learnedSandLessons = { ...(data.learnedSandLessons ?? {}) };
-    this.completedQuests = { ...(data.completedQuests ?? {}) };
+    this.completedQuests = { ...rawQuests };
 
     if (data.learnedConstellations !== undefined && data.learnedConstellations !== null) {
       this.learnedConstellations = { ...data.learnedConstellations };

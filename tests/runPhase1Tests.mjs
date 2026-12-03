@@ -1107,6 +1107,22 @@ logLine('\n[8/8] Verifying Objectives Lifecycle, Multi-Fish Harvest, 24h Ocean S
       fullCrewRapaGs.learnedSongs.secret_mangareva_to_rapa_nui,
     "Rapa Nui sanctuary grants Carved Rei Miro & Obsidian Mata'a relic and unlocks secret pilgrimage chants"
   );
+  // Regression check: JSON save/reload must preserve rapa_nui discovery & location (never remap to hawaii)
+  const rapaReloadGs = new GameState();
+  rapaReloadGs.fromJSON(fullCrewRapaGs.toJSON());
+  assert(
+    rapaReloadGs.currentIslandId === 'rapa_nui' &&
+      rapaReloadGs.discoveredIslands.rapa_nui === true,
+    'GameState JSON round-trip preserves Rapa Nui location and discoveredIslands.rapa_nui'
+  );
+  const rapaBackfillGs = new GameState();
+  const wipedSave = fullCrewRapaGs.toJSON();
+  delete wipedSave.discoveredIslands.rapa_nui;
+  rapaBackfillGs.fromJSON(wipedSave);
+  assert(
+    rapaBackfillGs.discoveredIslands.rapa_nui === true,
+    'GameState.fromJSON backfills discoveredIslands.rapa_nui when secret Rapa Nui chant/relic is present'
+  );
   const rapaOutRoutes = getAvailableRoutesFromCurrentIsland(fullCrewRapaGs);
   assert(
     rapaOutRoutes.some((r) => r.song.id === 'secret_rapa_nui_to_mangareva'),
