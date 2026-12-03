@@ -34,7 +34,7 @@ import { altAzToDirectionVec3 } from '../simulation/celestialSim.js';
 
 const NOCTURNAL_MIN_SLIDER = 18.4; // Evening Dusk (18.4h)
 const NOCTURNAL_MAX_SLIDER = 29.6; // Pre-Dawn (5.6h next morning)
-const DAYTIME_FAST_FORWARD_SEC = 1.0; // 1s smooth solar sweep from pre-dawn to dusk
+const DAYTIME_FAST_FORWARD_SEC = 2.0; // 2s smooth solar sweep from pre-dawn to dusk
 const ALIGN_THRESHOLD_DEG = 11.2;
 const QUIZ_HOLD_SEC = 0.62;
 
@@ -260,9 +260,49 @@ export class SkyVigilUI {
                 <span class="vigil-eyebrow">Wheel of the Night Dome</span>
                 <strong class="vigil-watch-label" id="vigilWatchLabel">First Star Watch</strong>
               </div>
-              <button class="secondary-btn small-btn" id="btnVigilSpinToggle" type="button">
-                ▶ Spin Sky
-              </button>
+              <div class="vigil-transport-group" role="group" aria-label="Night sky motion">
+                <button
+                  class="vigil-transport-btn"
+                  id="btnVigilPause"
+                  data-spin-mode="0"
+                  type="button"
+                  title="Pause sky"
+                  aria-label="Pause sky"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="3.4" y="2.6" width="3.3" height="10.8" rx="0.8" fill="currentColor" />
+                    <rect x="9.3" y="2.6" width="3.3" height="10.8" rx="0.8" fill="currentColor" />
+                  </svg>
+                </button>
+                <button
+                  class="vigil-transport-btn"
+                  id="btnVigilPlay"
+                  data-spin-mode="1"
+                  type="button"
+                  title="Play night sky"
+                  aria-label="Play night sky"
+                  aria-pressed="true"
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4.2 2.6 L13.2 8 L4.2 13.4 Z" fill="currentColor" />
+                  </svg>
+                </button>
+                <button
+                  class="vigil-transport-btn"
+                  id="btnVigilFastForward"
+                  data-spin-mode="2"
+                  type="button"
+                  title="Fast-forward night sky"
+                  aria-label="Fast-forward night sky"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 18 16" aria-hidden="true">
+                    <path d="M1.6 2.8 L9.1 8 L1.6 13.2 Z" fill="currentColor" />
+                    <path d="M9.3 2.8 L16.8 8 L9.3 13.2 Z" fill="currentColor" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <input
@@ -444,14 +484,19 @@ export class SkyVigilUI {
     });
 
     this.rootEl
-      .querySelector('#btnVigilSpinToggle')
-      .addEventListener('click', () => {
-        this.spinMode = (this.spinMode + 1) % 3;
-        if (this.spinMode === 0 && this._daytimeSweepActive) {
-          this._daytimeSweepActive = false;
-          this._daytimeSweepElapsed = 0.0;
-        }
-        this._refreshControlsDOM();
+      .querySelectorAll('.vigil-transport-btn')
+      .forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.currentTarget.blur();
+          const nextMode = Number(btn.getAttribute('data-spin-mode'));
+          if (![0, 1, 2].includes(nextMode)) return;
+          this.spinMode = nextMode;
+          if (this.spinMode === 0 && this._daytimeSweepActive) {
+            this._daytimeSweepActive = false;
+            this._daytimeSweepElapsed = 0.0;
+          }
+          this._refreshControlsDOM();
+        });
       });
 
     // Layer Toggles
@@ -1421,17 +1466,14 @@ export class SkyVigilUI {
         ? 'Daylight Passage'
         : describeNightWatch(this.sliderHour);
 
-    const spinBtn = this.rootEl.querySelector('#btnVigilSpinToggle');
-    if (this.spinMode === 0) {
-      spinBtn.textContent = '▶ Spin Sky';
-      spinBtn.classList.remove('active-spin');
-    } else if (this.spinMode === 1) {
-      spinBtn.textContent = '❚❚ Slow';
-      spinBtn.classList.add('active-spin');
-    } else {
-      spinBtn.textContent = '❚❚ Fast';
-      spinBtn.classList.add('active-spin');
-    }
+    this.rootEl
+      .querySelectorAll('.vigil-transport-btn')
+      .forEach((btn) => {
+        const modeVal = Number(btn.getAttribute('data-spin-mode'));
+        const isActive = modeVal === this.spinMode;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+      });
 
     const effectiveLines =
       this.mode === 'quiz' ? this.quizPeekHints && this.showLines : this.showLines;
@@ -1494,7 +1536,7 @@ export class SkyVigilUI {
   update(dtSec, oceanSim, cameraCtrl) {
     if (!oceanSim || !cameraCtrl) return;
 
-    // 1. Advance nocturnal wheel if spinning (with 1s eased daytime fast-forward from pre-dawn to dusk)
+    // 1. Advance nocturnal wheel if spinning (with 2s eased daytime fast-forward from pre-dawn to dusk)
     if (this.spinMode > 0) {
       if (this._daytimeSweepActive) {
         this._daytimeSweepElapsed += dtSec;

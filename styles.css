@@ -2371,6 +2371,60 @@ textarea,
   color: var(--lapa-jade) !important;
 }
 
+/* Tape-deck 3-button sky motion transport (Pause / Play / Fast-Forward) */
+.vigil-transport-group {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(7, 17, 29, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.vigil-transport-btn {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: rgba(235, 241, 248, 0.72);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.vigil-transport-btn:last-child {
+  border-right: none;
+}
+
+.vigil-transport-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.vigil-transport-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.vigil-transport-btn.active {
+  background: rgba(88, 224, 184, 0.22);
+  color: var(--lapa-jade);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+.vigil-transport-btn[data-spin-mode='0'].active {
+  background: rgba(231, 181, 99, 0.22);
+  color: var(--sand-gold);
+}
+
 /* Right Controls Card: Nocturnal Time Scrubber & Layer Toggles */
 .vigil-controls-card {
   display: flex;
@@ -4783,6 +4837,11 @@ textarea,
 
   .vigil-controls-card .vigil-time-header .vigil-eyebrow {
     display: none;
+  }
+
+  .vigil-transport-btn {
+    width: 38px;
+    height: 34px;
   }
 
   .walkable-reopen-pill {
