@@ -222,10 +222,8 @@ export class WalkableIslandUI {
         this.closeVoyageConfirmModal();
         if (this.currentPoi) {
           this.minimizedPoiId = this.currentPoi.id;
-          this._syncPopupVisibility();
-        } else {
-          this.rootEl.querySelector('#walkPoiPopup')?.classList.add('hidden');
         }
+        this._syncPopupVisibility();
       });
 
     this.rootEl
@@ -429,11 +427,13 @@ export class WalkableIslandUI {
     this.lastSanctuaryResult = null;
     this.hutFeedbackText = '';
     this.craftsmanDrawerOpen = false;
+    this.currentPoi = null;
     this.minimizedPoiId = null;
     this.resetTouchStick();
     this.closeSandModal();
     this.closePortraitModal();
     this.closeVoyageConfirmModal();
+    this._syncPopupVisibility();
     this.rootEl.classList.remove('hidden');
     this.refresh();
   }
@@ -445,6 +445,8 @@ export class WalkableIslandUI {
     this.resetTouchStick();
     this.closeVoyageConfirmModal();
     this.currentPoi = null;
+    this.minimizedPoiId = null;
+    this._syncPopupVisibility();
     this.callbacks.onStopVoice?.();
     this.rootEl.classList.add('hidden');
   }
@@ -505,8 +507,12 @@ export class WalkableIslandUI {
     this.currentPoi = poi || null;
     const isPhone =
       typeof window !== 'undefined' &&
-      (window.innerWidth <= 540 ||
-        (window.innerHeight <= 500 && window.innerWidth > window.innerHeight));
+      (typeof window.matchMedia === 'function'
+        ? window.matchMedia(
+            '(max-width: 540px), (max-height: 500px) and (orientation: landscape)'
+          ).matches
+        : window.innerWidth <= 540 ||
+          (window.innerHeight <= 500 && window.innerWidth > window.innerHeight));
     if (isPhone && nextId) {
       this.minimizedPoiId = nextId;
     } else if (nextId !== this.minimizedPoiId) {
