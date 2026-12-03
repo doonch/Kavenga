@@ -15,10 +15,12 @@
  */
 
 import * as THREE from 'three';
+import { ISLANDS, OCEAN_BASINS } from '../data/islandsData.js';
 import { createAct1RemainIslandAssembly } from './IslandAct1RemainBuilder.js';
 import { createAct2IslandAssembly } from './IslandAct2Builder.js';
 import { createAct3IslandAssembly } from './IslandAct3Builder.js';
 import { createRapaNuiIslandAssembly } from './IslandRapaNuiBuilder.js';
+import { enhanceIslandAssemblyWithLivingSurf } from './IslandSurfBuilder.js';
 import {
   addBroadleafTrees,
   addCoconutGroves,
@@ -795,10 +797,22 @@ function addLagoonOutriggerCanoe(group, hullMat, trimMat, x, y, z, yawRad = 0.0,
 }
 
 /**
- * Builds a complete sculpted 3D island assembly for all 16 campaign islands across Acts I-III,
- * returning { group, materials, sinkDepthM } so WorldCuesRenderer can fade & rise it seamlessly.
+ * Builds a complete sculpted 3D island assembly for all 17 islands across Acts I-III + Rapa Nui,
+ * enhanced with animated 3D breaking surf ribbons, terrain-conforming shoreline beach swash,
+ * and a unified `update(elapsedSec, opts)` hook.
  */
 export function createDetailedIslandAssembly(islandId) {
+  const asm = _buildDetailedIslandAssemblyCore(islandId);
+  if (!asm) return asm;
+  const islDef = ISLANDS[islandId];
+  const basinDef = islDef ? OCEAN_BASINS[islDef.basinId] : null;
+  return enhanceIslandAssemblyWithLivingSurf(asm, {
+    approachRotY: getIslandApproachOrientationRad(islandId),
+    defaultSwellFromAz: basinDef?.defaultSwellFromAz ?? 135.0,
+  });
+}
+
+function _buildDetailedIslandAssemblyCore(islandId) {
   const modularAssembly =
     createAct1RemainIslandAssembly(islandId) ||
     createAct2IslandAssembly(islandId) ||
@@ -1999,7 +2013,11 @@ export function applyDetailedIslandAlpha(assembly, alpha) {
     if (mat.uniforms?.uOpacity) {
       const puffOp = mat.userData?.puffOpacity ?? base;
       mat.uniforms.uOpacity.value = puffOp * a;
-      mat.depthWrite = mat.uniforms.uOpacity.value > 0.45;
+      if (mat.userData?.isSurfShader) {
+        mat.depthWrite = false;
+      } else {
+        mat.depthWrite = mat.uniforms.uOpacity.value > 0.45;
+      }
     } else {
       mat.opacity = base * a;
       if (mat.userData?.baseOpacity === undefined) {

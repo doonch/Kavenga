@@ -25,6 +25,10 @@
 
 import * as THREE from 'three';
 import {
+  buildCircularBreakingSurfGeometry,
+  createBreakingSurfShaderMaterial,
+} from './IslandSurfBuilder.js';
+import {
   addBroadleafTrees,
   addCoconutGroves,
   addCoastalScrub,
@@ -1071,9 +1075,22 @@ function addHarePaengaAndManavai(group, mats, hareList, manavaiList) {
 }
 
 /**
- * Adds breaking white ocean surf ribbons around Rapa Nui's wide triangular coastline & Motu stacks.
+ * Adds animated breaking white ocean surf ribbons around Rapa Nui's wide triangular coastline & Motu stacks.
  */
 function addRapaNuiSurfFoam(group, foamMat) {
+  let activeSurfMat = foamMat;
+  if (foamMat && !foamMat.userData?.isSurfShader) {
+    if (!foamMat.userData._livingSurfMat) {
+      foamMat.userData._livingSurfMat = createBreakingSurfShaderMaterial(null, {
+        style: 'cliff',
+        baseOpacity: Math.max(0.9, foamMat.userData?.baseOpacity ?? 0.9),
+      });
+    }
+    activeSurfMat = foamMat.userData._livingSurfMat;
+  } else if (!foamMat) {
+    activeSurfMat = createBreakingSurfShaderMaterial(null, { style: 'cliff' });
+  }
+
   const ribbonPoints = [];
   const nSamples = 160;
   const cx = -6.0;
@@ -1101,11 +1118,22 @@ function addRapaNuiSurfFoam(group, foamMat) {
   }
 
   const positions = [];
+  const uvs = [];
+  const outwards = [];
+  const endTapers = [];
   const indices = [];
-  for (let i = 0; i < nSamples; i += 1) {
-    const [px, pz] = ribbonPoints[i];
-    const prev = ribbonPoints[(i - 1 + nSamples) % nSamples];
-    const next = ribbonPoints[(i + 1) % nSamples];
+  const radialSteps = 3; // 4 cross-section vertices: v = 0, 0.33, 0.67, 1.0
+  const stride = radialSteps + 1;
+  let arcDist = 0.0;
+
+  for (let i = 0; i <= nSamples; i += 1) {
+    const idx = i % nSamples;
+    const [px, pz] = ribbonPoints[idx];
+    const prev = ribbonPoints[(idx - 1 + nSamples) % nSamples];
+    const next = ribbonPoints[(idx + 1) % nSamples];
+    if (i > 0) {
+      arcDist += Math.hypot(px - prev[0], pz - prev[1]);
+    }
     const tx = next[0] - prev[0];
     const tz = next[1] - prev[1];
     const tLen = Math.max(1e-4, Math.hypot(tx, tz));
@@ -1117,40 +1145,64 @@ function addRapaNuiSurfFoam(group, foamMat) {
     }
 
     const inAnakena = Math.hypot(px - ANAKENA_COVE[0], pz - ANAKENA_COVE[1]) < 18.0;
-    const innerW = inAnakena ? 0.45 : 0.9;
-    const outerW = inAnakena ? 1.85 : 3.6;
+    const innerW = inAnakena ? 0.55 : 1.1;
+    const outerW = inAnakena ? 3.2 : 6.8;
+    const coveCalm = inAnakena ? 0.52 : 1.0;
 
-    positions.push(px - nx * innerW, 0.22, pz - nz * innerW);
-    positions.push(px + nx * outerW, 0.18, pz + nz * outerW);
-  }
+    for (let k = 0; k <= radialSteps; k += 1) {
+      const v = k / radialSteps; // 0 = inner cliff/beach edge, 1 = outer seaward edge
+      const off = -innerW + (innerW + outerW) * v;
+      const archY = 0.14 + Math.sin(v * Math.PI) * 0.12 * coveCalm;
+      positions.push(px + nx * off, archY, pz + nz * off);
+      uvs.push(arcDist, v);
+      outwards.push(nx, nz);
+      endTapers.push(coveCalm);
+    }
 
-  for (let i = 0; i < nSamples; i += 1) {
-    const iNext = (i + 1) % nSamples;
-    const a0 = i * 2;
-    const a1 = i * 2 + 1;
-    const b0 = iNext * 2;
-    const b1 = iNext * 2 + 1;
-    indices.push(a0, b0, b1, a0, b1, a1);
+    if (i < nSamples) {
+      const b0 = i * stride;
+      const b1 = (i + 1) * stride;
+      for (let q = 0; q < radialSteps; q += 1) {
+        indices.push(b0 + q, b1 + q, b0 + q + 1);
+        indices.push(b0 + q + 1, b1 + q, b1 + q + 1);
+      }
+    }
   }
 
   const surfGeo = new THREE.BufferGeometry();
   surfGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  surfGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  surfGeo.setAttribute('aOutward', new THREE.Float32BufferAttribute(outwards, 2));
+  surfGeo.setAttribute('aEndTaper', new THREE.Float32BufferAttribute(endTapers, 1));
   surfGeo.setIndex(indices);
   surfGeo.computeVertexNormals();
-  group.add(new THREE.Mesh(surfGeo, foamMat));
+  const coastSurf = new THREE.Mesh(surfGeo, activeSurfMat);
+  coastSurf.userData.isSurfEffect = true;
+  coastSurf.renderOrder = 1;
+  group.add(coastSurf);
 
-  // White surf rings around each offshore Motu sea stack
+  // Animated breaking surf rings around each offshore Motu sea stack
   for (const [bmx, bmz, bmrx, bmrz, mrot] of B_MOTU_STACKS) {
     const mx = bmx * W_SCALE;
     const mz = bmz * W_SCALE;
     const mrx = bmrx * W_SCALE;
     const mrz = bmrz * W_SCALE;
-    const ringGeo = new THREE.TorusGeometry(Math.max(mrx, mrz) + 1.2, 0.95, 5, 24);
-    const ring = new THREE.Mesh(ringGeo, foamMat);
-    ring.rotation.x = Math.PI * 0.5;
-    ring.rotation.z = -mrot;
-    ring.scale.set(1.0, mrz / mrx, 0.16);
-    ring.position.set(mx, 0.22, mz);
+    const ringGeo = buildCircularBreakingSurfGeometry({
+      radius: Math.max(mrx, mrz) + 1.0,
+      startRad: 0.0,
+      endRad: Math.PI * 2.0,
+      innerHalfWidth: 0.85,
+      outerHalfWidth: 3.4,
+      yBase: 0.15,
+      segs: 32,
+      taperEnds: false,
+    });
+    const ring = new THREE.Mesh(ringGeo, activeSurfMat);
+    ring.rotation.y = mrot;
+    ring.scale.set(1.0, 1.0, mrz / mrx);
+    ring.position.set(mx, 0.0, mz);
+    ring.userData.isSurfEffect = true;
+    ring.renderOrder = 1;
     group.add(ring);
   }
 }

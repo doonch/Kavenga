@@ -152,6 +152,14 @@ export class ShoreDioramaRenderer {
     this._onOrbitChangeCb = cb;
   }
 
+  getOceanShoreWaveOpts() {
+    if (!this._activeAssembly) return null;
+    return {
+      shoreCalmRadiusM: this._activeAssembly.outerCalmRadiusM ?? 92.0,
+      shoreReflectStrength: this._activeAssembly.isReeflessCliff ? 0.55 : 0.26,
+    };
+  }
+
   _setUserAdjusted(flag) {
     const next = Boolean(flag);
     if (this.userAdjustedOrbit !== next) {
@@ -755,6 +763,7 @@ export class ShoreDioramaRenderer {
         daylight: sun.daylightFactor,
         twilight: sun.twilightFactor,
         alpha: 1.0,
+        swellFromAz: oceanSim.getPrimarySwellFromAz(),
       });
     }
     if (this.peakCloudGroup.visible) {

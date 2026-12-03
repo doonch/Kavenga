@@ -4,6 +4,10 @@
  */
 
 import * as THREE from 'three';
+import {
+  buildCircularBreakingSurfGeometry,
+  createBreakingSurfShaderMaterial,
+} from './IslandSurfBuilder.js';
 
 export function clamp01(v) {
   return Math.max(0.0, Math.min(1.0, v));
@@ -816,10 +820,17 @@ function buildOrganicContourRibbonGeometry({
   yBase = -0.1,
   segs = 72,
   radialOffset = 0.0,
+  includeSurfAttrs = false,
 } = {}) {
   const positions = [];
+  const uvs = includeSurfAttrs ? [] : null;
+  const outwards = includeSurfAttrs ? [] : null;
+  const endTapers = includeSurfAttrs ? [] : null;
   const indices = [];
   const span = endRad - startRad;
+  let arcDist = 0.0;
+  let prevX = null;
+  let prevZ = null;
 
   for (let i = 0; i <= segs; i += 1) {
     const t = i / segs;
@@ -831,6 +842,13 @@ function buildOrganicContourRibbonGeometry({
     const rMid = radiusFn(th) + radialOffset + Math.sin(th * 9.0 + i * 0.2) * 0.45;
     const c = Math.cos(th);
     const s = Math.sin(th);
+    const mx = rMid * c;
+    const mz = rMid * s;
+    if (prevX !== null) {
+      arcDist += Math.hypot(mx - prevX, mz - prevZ);
+    }
+    prevX = mx;
+    prevZ = mz;
 
     // 4-point convex arch across ribbon width (inner edge -> inner crest -> outer crest -> outer edge)
     const rIn = rMid - w;
@@ -841,6 +859,12 @@ function buildOrganicContourRibbonGeometry({
     positions.push(rCIn * c, yBase + h, rCIn * s);
     positions.push(rCOut * c, yBase + h, rCOut * s);
     positions.push(rOut * c, yBase, rOut * s);
+
+    if (includeSurfAttrs) {
+      uvs.push(arcDist, 0.0, arcDist, 0.333, arcDist, 0.667, arcDist, 1.0);
+      outwards.push(c, s, c, s, c, s, c, s);
+      endTapers.push(endTaper, endTaper, endTaper, endTaper);
+    }
 
     if (i < segs) {
       const b0 = i * 4;
@@ -854,13 +878,18 @@ function buildOrganicContourRibbonGeometry({
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  if (includeSurfAttrs) {
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('aOutward', new THREE.Float32BufferAttribute(outwards, 2));
+    geo.setAttribute('aEndTaper', new THREE.Float32BufferAttribute(endTapers, 1));
+  }
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
 
 /**
- * Adds a contoured, non-circular barrier-reef shelf & breaking white surf foam ribbon
+ * Adds a contoured, non-circular barrier-reef shelf & animated breaking white surf ribbon
  * following `radiusFn(theta)` across `[startRad, endRad]`.
  */
 export function addOrganicBarrierReefArc(
@@ -871,7 +900,7 @@ export function addOrganicBarrierReefArc(
   startRad,
   endRad,
   segs = 72,
-  { reefWidth = 5.4, foamWidth = 2.6, foamOffset = 2.0 } = {}
+  { reefWidth = 5.4, foamWidth = 2.6, foamOffset = 2.0, surfStyle = null } = {}
 ) {
   const reefGeo = buildOrganicContourRibbonGeometry({
     radiusFn,
@@ -885,17 +914,40 @@ export function addOrganicBarrierReefArc(
   });
   group.add(new THREE.Mesh(reefGeo, reefMat));
 
+  // Derive a single shared animated breaking-surf ShaderMaterial per island from its foamMat
+  const isNarrowCliffBench = surfStyle === 'cliff' || reefWidth <= 2.4;
+  let activeSurfMat = foamMat;
+  if (foamMat && !foamMat.userData?.isSurfShader) {
+    if (!foamMat.userData._livingSurfMat) {
+      foamMat.userData._livingSurfMat = createBreakingSurfShaderMaterial(null, {
+        style: isNarrowCliffBench ? 'cliff' : 'reef',
+        baseOpacity: Math.max(0.86, foamMat.userData?.baseOpacity ?? 0.88),
+      });
+    }
+    activeSurfMat = foamMat.userData._livingSurfMat;
+  } else if (!foamMat) {
+    activeSurfMat = createBreakingSurfShaderMaterial(null, {
+      style: isNarrowCliffBench ? 'cliff' : 'reef',
+    });
+  }
+
+  // Give breaking waves a generous shoaling-to-wash sweep zone seaward of the reef crest
+  const breakWidth = Math.max(foamWidth * 2.15, isNarrowCliffBench ? 6.4 : 6.0);
   const foamGeo = buildOrganicContourRibbonGeometry({
     radiusFn,
     startRad,
     endRad,
-    halfWidth: foamWidth * 0.5,
-    crestHeight: 0.24,
-    yBase: 0.16,
+    halfWidth: breakWidth * 0.5,
+    crestHeight: 0.14,
+    yBase: 0.15,
     segs,
-    radialOffset: foamOffset,
+    radialOffset: foamOffset + (breakWidth - foamWidth) * 0.34,
+    includeSurfAttrs: true,
   });
-  group.add(new THREE.Mesh(foamGeo, foamMat));
+  const surfMesh = new THREE.Mesh(foamGeo, activeSurfMat);
+  surfMesh.userData.isSurfEffect = true;
+  surfMesh.renderOrder = 1;
+  group.add(surfMesh);
 }
 
 /**

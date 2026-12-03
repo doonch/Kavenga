@@ -15,7 +15,7 @@
  *     `<audio>` elements play seamlessly from cache on iPadOS, iOS, and macOS.
  */
 
-const CORE_CACHE = 'kavenga-core-v38';
+const CORE_CACHE = 'kavenga-core-v39';
 const AUDIO_CACHE = 'kavenga-audio-v2';
 const VALID_CACHES = new Set([CORE_CACHE, AUDIO_CACHE]);
 
@@ -70,6 +70,7 @@ const CORE_PRECACHE_URLS = [
   './src/rendering/IslandPropsBuilder.js',
   './src/rendering/IslandRapaNuiBuilder.js',
   './src/rendering/IslandSculptToolkit.js',
+  './src/rendering/IslandSurfBuilder.js',
   './src/rendering/IslandTerrainBuilder.js',
   './src/rendering/OceanRenderer.js',
   './src/rendering/PlayerCharacterBuilder.js',

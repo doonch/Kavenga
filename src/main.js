@@ -1974,7 +1974,14 @@ class KavengaApp {
         null,
         this.gameState
       );
-      this.oceanRenderer.update(dtSec, this._elapsedAppSec, this.oceanSim, true);
+      this.oceanRenderer.update(
+        dtSec,
+        this._elapsedAppSec,
+        this.oceanSim,
+        true,
+        0.0,
+        this.walkableIslandScene.getOceanShoreWaveOpts()
+      );
 
       if (!this._webglContextLost) {
         this.renderer.render(this.scene, this.cameraCtrl.camera);
@@ -2001,7 +2008,14 @@ class KavengaApp {
         null,
         this.gameState
       );
-      this.oceanRenderer.update(dtSec, this._elapsedAppSec, this.oceanSim, true);
+      this.oceanRenderer.update(
+        dtSec,
+        this._elapsedAppSec,
+        this.oceanSim,
+        true,
+        0.0,
+        this.shoreDiorama.getOceanShoreWaveOpts()
+      );
 
       if (!this._webglContextLost) {
         this.renderer.render(this.scene, this.cameraCtrl.camera);

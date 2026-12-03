@@ -1575,6 +1575,15 @@ export class WalkableIslandScene {
     };
   }
 
+  getOceanShoreWaveOpts() {
+    if (!this.detailedAssembly) return null;
+    const scale = this.spec?.canonicalScale ?? 1.0;
+    return {
+      shoreCalmRadiusM: (this.detailedAssembly.outerCalmRadiusM ?? 92.0) * scale,
+      shoreReflectStrength: this.detailedAssembly.isReeflessCliff ? 0.55 : 0.26,
+    };
+  }
+
   enter({
     islandId = null,
     spawnMode = 'canoe',
@@ -1990,6 +1999,7 @@ export class WalkableIslandScene {
         daylight: sun?.daylightFactor ?? 0.92,
         twilight: sun?.twilightFactor ?? 0.14,
         alpha: 1.0,
+        swellFromAz: oceanSim?.getPrimarySwellFromAz?.(),
       });
     }
 

@@ -18,11 +18,15 @@ const OCEAN_VERTEX_SHADER = /* glsl */ `
   uniform vec2 uChopProp;
   uniform int uWaveZone;
   uniform vec2 uIslandProp;
+  uniform float uShoreCalmRadius;
+  uniform float uOuterSwellAmp;
+  uniform float uShoreReflectStrength;
 
   varying vec3 vWorldPos;
   varying float vWaveCrest;
   varying float vPyramidTip;
   varying float vDiamondPattern;
+  varying float vLeeCalm;
 
   void main() {
     vec3 pos = position;
@@ -32,44 +36,115 @@ const OCEAN_VERTEX_SHADER = /* glsl */ `
 
     float kPrimary = 6.2831853 / 42.0;
     float proj = dot(pos.xz, uSwellProp);
-    float h = uSwellAmp * cos(uOmegaT - kPrimary * proj);
-    float crest = max(0.0, cos(uOmegaT - kPrimary * proj));
-
-    // Secondary surface chop (e.g., Song 16)
-    if (uHasChop > 0.5) {
-      float cProj = dot(pos.xz, uChopProp);
-      h += 0.17 * cos(uTime * 2.65 - 0.35 * cProj);
-    }
-
+    float h = 0.0;
+    float crest = 0.0;
     float diamond = 0.0;
     float pyramid = 0.0;
+    float leeCalm = 0.0;
 
-    // Ring 3 Island Swell Interference Signatures
-    if (uWaveZone == 1) {
-      // Diamond Refraction Lattice: two refracted swell trains crossing at +/-28 deg
-      vec2 perp = vec2(-uIslandProp.y, uIslandProp.x);
-      vec2 dirA = normalize(uIslandProp * 0.88 + perp * 0.47);
-      vec2 dirB = normalize(uIslandProp * 0.88 - perp * 0.47);
-      float wA = cos(uOmegaT * 1.15 - 0.22 * dot(pos.xz, dirA));
-      float wB = cos(uOmegaT * 1.15 - 0.22 * dot(pos.xz, dirB));
-      h += 0.22 * (wA + wB);
-      diamond = max(0.0, wA * wB);
-    } else if (uWaveZone == 2) {
-      // Windward Cliff Reflection: steep pyramidal standing-wave bounce with white tips
-      float bProj = dot(pos.xz, uIslandProp);
-      float bounce = cos(uOmegaT * 1.35 - 0.28 * bProj);
-      h += 0.36 * bounce;
-      pyramid = smoothstep(0.45, 0.95, crest * max(0.0, bounce));
+    if (uShoreCalmRadius > 1.0) {
+      // Shore Diorama & Walkable Island spatial island-wave field around (0, 0):
+      // - Glassy calm inside outer reef/coast radius R (never poking through lagoonDisc)
+      // - Rolling outer ocean swells bending (refracting) inward around both island flanks
+      // - Immediate leeward Calm Wave Shadow behind the island
+      // - Far-leeward crossed Diamond Refraction Lattice (+/-28 deg)
+      // - Subtle windward reflection chop outside exposed reefs & volcanic cliffs
+      float R = uShoreCalmRadius;
+      float outerMask = smoothstep(R - 4.0, R + 24.0, radialDist);
+
+      float along = dot(pos.xz, uSwellProp); // < 0 = windward upwave, > 0 = leeward downwave
+      vec2 perp = vec2(-uSwellProp.y, uSwellProp.x);
+      float absCross = abs(dot(pos.xz, perp));
+
+      // 1. Flank swell bending: crests slow & wrap inward around both sides of the island
+      float flankRing =
+        smoothstep(R * 0.65, R * 1.15, radialDist) *
+        (1.0 - smoothstep(R * 1.35, R * 3.1, radialDist));
+      float flankSide = smoothstep(R * 0.25, R * 1.05, absCross);
+      float projEff = proj - flankRing * flankSide * 11.5;
+
+      // 2. Immediate leeward Calm Wave Shadow directly behind the island
+      float leeAlong =
+        smoothstep(R * 0.05, R * 0.65, along) *
+        (1.0 - smoothstep(R * 1.35, R * 2.85, along));
+      float leeCross = 1.0 - smoothstep(R * 0.45, R * 1.08, absCross);
+      float leeShadow = leeAlong * leeCross * outerMask;
+
+      // 3. Primary outer ocean swell
+      float effAmp = mix(uSwellAmp, uOuterSwellAmp * (1.0 - 0.82 * leeShadow), outerMask);
+      float primaryPhase = uOmegaT - kPrimary * projEff;
+      h = effAmp * cos(primaryPhase);
+      crest = max(0.0, cos(primaryPhase)) * outerMask * (1.0 - 0.78 * leeShadow);
+
+      // 4. Far-leeward crossed Diamond Refraction Lattice (+/-28 deg)
+      float latAlong =
+        smoothstep(R * 0.65, R * 1.55, along) *
+        (1.0 - smoothstep(R * 3.2, R * 6.2, along));
+      float latCross = 1.0 - smoothstep(R * 0.65, R * 1.85, absCross);
+      float latticeMask = latAlong * latCross * outerMask;
+      if (latticeMask > 0.01) {
+        vec2 dirA = normalize(uSwellProp * 0.88 + perp * 0.47);
+        vec2 dirB = normalize(uSwellProp * 0.88 - perp * 0.47);
+        float wA = cos(uOmegaT * 1.08 - 0.16 * dot(pos.xz, dirA));
+        float wB = cos(uOmegaT * 1.08 - 0.16 * dot(pos.xz, dirB));
+        h += 0.14 * latticeMask * (wA + wB);
+        diamond = max(0.0, wA * wB) * latticeMask * 0.85;
+      }
+
+      // 5. Windward cliff/reef reflection chop upwave of the island
+      float upwave = -along;
+      float windAlong =
+        smoothstep(R * 0.25, R * 0.85, upwave) *
+        (1.0 - smoothstep(R * 1.35, R * 2.45, upwave));
+      float windCross = 1.0 - smoothstep(R * 0.45, R * 1.05, absCross);
+      float reflectMask = windAlong * windCross * outerMask * uShoreReflectStrength;
+      if (reflectMask > 0.01) {
+        float bounce = cos(uOmegaT * 1.28 + 0.19 * along);
+        h += 0.22 * reflectMask * bounce;
+        pyramid = smoothstep(0.45, 0.92, crest * max(0.0, bounce)) * reflectMask * 0.85;
+      }
+
+      leeCalm = leeShadow;
+      // Keep fine ripples subtle inside the lagoon so they stay below lagoonDisc
+      h += (0.012 + 0.028 * outerMask) * sin(pos.x * 0.85 + uTime * 1.9) * cos(pos.z * 0.85 - uTime * 1.4);
+    } else {
+      h = uSwellAmp * cos(uOmegaT - kPrimary * proj);
+      crest = max(0.0, cos(uOmegaT - kPrimary * proj));
+
+      // Secondary surface chop (e.g., Song 16)
+      if (uHasChop > 0.5) {
+        float cProj = dot(pos.xz, uChopProp);
+        h += 0.17 * cos(uTime * 2.65 - 0.35 * cProj);
+      }
+
+      // Ring 3 Island Swell Interference Signatures
+      if (uWaveZone == 1) {
+        // Diamond Refraction Lattice: two refracted swell trains crossing at +/-28 deg
+        vec2 perp = vec2(-uIslandProp.y, uIslandProp.x);
+        vec2 dirA = normalize(uIslandProp * 0.88 + perp * 0.47);
+        vec2 dirB = normalize(uIslandProp * 0.88 - perp * 0.47);
+        float wA = cos(uOmegaT * 1.15 - 0.22 * dot(pos.xz, dirA));
+        float wB = cos(uOmegaT * 1.15 - 0.22 * dot(pos.xz, dirB));
+        h += 0.22 * (wA + wB);
+        diamond = max(0.0, wA * wB);
+      } else if (uWaveZone == 2) {
+        // Windward Cliff Reflection: steep pyramidal standing-wave bounce with white tips
+        float bProj = dot(pos.xz, uIslandProp);
+        float bounce = cos(uOmegaT * 1.35 - 0.28 * bProj);
+        h += 0.36 * bounce;
+        pyramid = smoothstep(0.45, 0.95, crest * max(0.0, bounce));
+      }
+
+      // Fine wind ripples
+      h += 0.04 * sin(pos.x * 0.85 + uTime * 1.9) * cos(pos.z * 0.85 - uTime * 1.4);
     }
-
-    // Fine wind ripples
-    h += 0.04 * sin(pos.x * 0.85 + uTime * 1.9) * cos(pos.z * 0.85 - uTime * 1.4);
 
     pos.y += h * distAtten;
     vWorldPos = pos;
     vWaveCrest = crest * distAtten;
     vPyramidTip = pyramid * distAtten;
     vDiamondPattern = diamond * distAtten;
+    vLeeCalm = leeCalm * distAtten;
 
     gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
   }
@@ -92,6 +167,7 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
   varying float vWaveCrest;
   varying float vPyramidTip;
   varying float vDiamondPattern;
+  varying float vLeeCalm;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(234.34, 567.21));
@@ -133,8 +209,9 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
     vec3 col = mix(baseWater, crestWater, clamp(vWaveCrest * 0.55 + fresnel * 0.45, 0.0, 1.0));
 
     // Calm Wave Shadow subtly darkens into glassy lagoon stillness
-    if (uWaveZone == 3) {
-      col = mix(col, mix(vec3(0.018, 0.06, 0.10), vec3(0.05, 0.38, 0.46), uDaylight), 0.35);
+    if (uWaveZone == 3 || vLeeCalm > 0.02) {
+      float calmMix = uWaveZone == 3 ? 0.35 : clamp(vLeeCalm * 0.38, 0.0, 0.38);
+      col = mix(col, mix(vec3(0.018, 0.06, 0.10), vec3(0.05, 0.38, 0.46), uDaylight), calmMix);
     }
 
     // Diamond Refraction Lattice highlights cross-hatched turquoise wavelets
@@ -204,6 +281,9 @@ export class OceanRenderer {
       uChopProp: { value: new THREE.Vector2(1, 0) },
       uWaveZone: { value: 0 },
       uIslandProp: { value: new THREE.Vector2(0, 1) },
+      uShoreCalmRadius: { value: 0.0 },
+      uOuterSwellAmp: { value: 0.0 },
+      uShoreReflectStrength: { value: 0.0 },
       uSunDir: { value: new THREE.Vector3(0, 0.3, -1) },
       uDaylight: { value: 0.5 },
       uTwilight: { value: 0.3 },
@@ -277,15 +357,28 @@ export class OceanRenderer {
       this.uniforms.uHasChop.value = 0.0;
     }
 
+    const shoreCalmRadiusM =
+      calmShoreMode && Number.isFinite(canoeOpts?.shoreCalmRadiusM)
+        ? Math.max(0.0, canoeOpts.shoreCalmRadiusM)
+        : 0.0;
+    this.uniforms.uShoreCalmRadius.value = shoreCalmRadiusM;
+    this.uniforms.uOuterSwellAmp.value = shoreCalmRadiusM > 1.0 ? 0.36 : 0.0;
+    this.uniforms.uShoreReflectStrength.value =
+      shoreCalmRadiusM > 1.0 ? (canoeOpts?.shoreReflectStrength ?? 0.35) : 0.0;
+
     const nearestRing3 = calmShoreMode ? null : oceanSim.detections.find((d) => d.ring >= 3);
     const waveZone = calmShoreMode
-      ? IslandWaveZone.CALM_WAVE_SHADOW
+      ? shoreCalmRadiusM > 1.0
+        ? IslandWaveZone.OPEN_SEA
+        : IslandWaveZone.CALM_WAVE_SHADOW
       : nearestRing3
         ? nearestRing3.waveZone
         : IslandWaveZone.OPEN_SEA;
     this.uniforms.uWaveZone.value = waveZone;
     const baseSwellAmp = calmShoreMode
-      ? 0.05
+      ? shoreCalmRadiusM > 1.0
+        ? 0.035
+        : 0.05
       : waveZone === IslandWaveZone.CALM_WAVE_SHADOW
         ? 0.09
         : 0.62;

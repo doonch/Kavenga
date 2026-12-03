@@ -16,6 +16,10 @@
 
 import * as THREE from 'three';
 import {
+  buildCircularBreakingSurfGeometry,
+  createBreakingSurfShaderMaterial,
+} from './IslandSurfBuilder.js';
+import {
   addBarrierReefArc,
   addBroadleafTrees,
   addCoconutGroves,
@@ -47,15 +51,34 @@ import {
   makeStoneRockGeometry,
 } from './IslandPropsBuilder.js';
 
-// Helper for reefless Marquesan cliff surf collar (white foam hugging rocky coast, open at bay mouth)
-function addCliffSurfCollar(group, foamMat, radius, startRad, endRad, segs = 36) {
-  const span = endRad - startRad;
-  const foamGeo = new THREE.TorusGeometry(radius, 0.95, 5, segs, span);
-  const foam = new THREE.Mesh(foamGeo, foamMat);
-  foam.rotation.x = Math.PI * 0.5;
-  foam.rotation.z = startRad;
-  foam.scale.set(1.0, 1.0, 0.14);
-  foam.position.y = 0.28;
+// Helper for reefless Marquesan cliff surf collar (animated breaking waves hugging rocky coast, open at bay mouth)
+function addCliffSurfCollar(group, foamMat, radius, startRad, endRad, segs = 56) {
+  let activeSurfMat = foamMat;
+  if (foamMat && !foamMat.userData?.isSurfShader) {
+    if (!foamMat.userData._livingSurfMat) {
+      foamMat.userData._livingSurfMat = createBreakingSurfShaderMaterial(null, {
+        style: 'cliff',
+        baseOpacity: Math.max(0.88, foamMat.userData?.baseOpacity ?? 0.88),
+      });
+    }
+    activeSurfMat = foamMat.userData._livingSurfMat;
+  } else if (!foamMat) {
+    activeSurfMat = createBreakingSurfShaderMaterial(null, { style: 'cliff' });
+  }
+
+  const foamGeo = buildCircularBreakingSurfGeometry({
+    radius,
+    startRad,
+    endRad,
+    innerHalfWidth: 1.4,
+    outerHalfWidth: 5.8,
+    yBase: 0.14,
+    segs: Math.max(segs, 56),
+    taperEnds: true,
+  });
+  const foam = new THREE.Mesh(foamGeo, activeSurfMat);
+  foam.userData.isSurfEffect = true;
+  foam.renderOrder = 1;
   group.add(foam);
 }
 

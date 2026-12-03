@@ -2683,6 +2683,7 @@ export class WorldCuesRenderer {
             daylight: sun.daylightFactor,
             twilight: sun.twilightFactor,
             alpha: slot.landAlpha,
+            swellFromAz: oceanSim.getPrimarySwellFromAz(),
           });
           slot.landGroup.position.y =
             -detailed.sinkDepthM * 0.1 * (1.0 - riseT);
