@@ -961,13 +961,20 @@ export class IslandHubUI {
     }
 
     if (desc.kind === 'sail') {
-      const departure = sel?.departure || desc.song?.recommendedDeparture;
+      const departure =
+        sel?.song?.id === desc.song?.id && sel?.departure
+          ? sel.departure
+          : desc.song?.recommendedDeparture;
       return {
         kind: desc.kind,
         label: desc.label,
         run: () => {
           if (desc.song) {
-            this.callbacks.onLaunchVoyage?.(desc.song, departure);
+            if (this.callbacks.onOpenVoyageConfirm) {
+              this.callbacks.onOpenVoyageConfirm(desc.song, departure);
+            } else {
+              this.callbacks.onLaunchVoyage?.(desc.song, departure);
+            }
           }
         },
       };

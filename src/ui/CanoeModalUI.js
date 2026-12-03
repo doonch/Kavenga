@@ -81,35 +81,35 @@ export class CanoeModalUI {
 
         <!-- Floating Clamped Card Tooltip -->
         <div class="hub-card-tooltip hidden" id="canoeCardTooltip" role="tooltip"></div>
+      </div>
 
-        <!-- Secondary Destination Voyage Modal (Song + Departure + Cancel / Sail to X) -->
-        ${buildVoyageConfirmModalHtml({
-          modalId: 'canoeVoyageConfirmModal',
-          eyebrowId: 'canoeConfirmEyebrow',
-          titleId: 'canoeConfirmTitle',
-          closeBtnId: 'btnCloseVoyageConfirmX',
-          songPreviewId: 'canoeConfirmSongPreview',
-          departureSectionId: 'canoeConfirmDepartureSection',
-          recHintId: 'canoeConfirmRecWindowHint',
-          depBtnsId: 'canoeConfirmDepartureBtns',
-          cancelBtnId: 'btnCancelVoyageModal',
-          sailBtnId: 'btnConfirmSailTo',
-        })}
+      <!-- Secondary Destination Voyage Modal (Song + Departure + Cancel / Sail to X) -->
+      ${buildVoyageConfirmModalHtml({
+        modalId: 'canoeVoyageConfirmModal',
+        eyebrowId: 'canoeConfirmEyebrow',
+        titleId: 'canoeConfirmTitle',
+        closeBtnId: 'btnCloseVoyageConfirmX',
+        songPreviewId: 'canoeConfirmSongPreview',
+        departureSectionId: 'canoeConfirmDepartureSection',
+        recHintId: 'canoeConfirmRecWindowHint',
+        depBtnsId: 'canoeConfirmDepartureBtns',
+        cancelBtnId: 'btnCancelVoyageModal',
+        sailBtnId: 'btnConfirmSailTo',
+      })}
 
-        <!-- Full-View Item / Crew Lightbox -->
-        <div class="modal-backdrop settings-confirm-backdrop hidden" id="canoeLightboxModal">
-          <div class="mentor-lightbox-card">
-            <div class="mentor-lightbox-header">
-              <div>
-                <div class="sanctuary-eyebrow" id="canoeLightboxEyebrow"></div>
-                <h3 id="canoeLightboxName"></h3>
-                <p class="mentor-lightbox-role" id="canoeLightboxRole"></p>
-              </div>
-              <button class="secondary-btn small-btn" id="btnCloseCanoeLightbox" type="button">Close</button>
+      <!-- Full-View Item / Crew Lightbox -->
+      <div class="modal-backdrop settings-confirm-backdrop hidden" id="canoeLightboxModal">
+        <div class="mentor-lightbox-card">
+          <div class="mentor-lightbox-header">
+            <div>
+              <div class="sanctuary-eyebrow" id="canoeLightboxEyebrow"></div>
+              <h3 id="canoeLightboxName"></h3>
+              <p class="mentor-lightbox-role" id="canoeLightboxRole"></p>
             </div>
-            <div class="mentor-lightbox-stage">
-              <img class="mentor-lightbox-img" id="canoeLightboxImg" alt="" />
-            </div>
+            <button class="secondary-btn small-btn" id="btnCloseCanoeLightbox" type="button">Close</button>
+          </div>
+          <div class="mentor-lightbox-stage">
+            <img class="mentor-lightbox-img" id="canoeLightboxImg" alt="" />
           </div>
         </div>
       </div>
@@ -258,28 +258,48 @@ export class CanoeModalUI {
 
   show() {
     this.syncIslandSession();
+    this._directConfirmOnly = false;
     this.open = true;
     this.closeLightbox();
     this.closeVoyageConfirmModal();
     this._hideCardTooltip();
+    this.rootEl.querySelector('#canoeModalBackdrop')?.classList.remove('hidden');
     this.rootEl.classList.remove('hidden');
     this.refresh();
+    this.callbacks.onOpen?.(this.selectedDeparture);
+  }
+
+  openDirectVoyageConfirm(song, departureWindow = null) {
+    if (!song) return;
+    this.syncIslandSession();
+    this._directConfirmOnly = true;
+    this.open = true;
+    this.closeLightbox();
+    this._hideCardTooltip();
+    this.rootEl.querySelector('#canoeModalBackdrop')?.classList.add('hidden');
+    this.rootEl.classList.remove('hidden');
+    this._openVoyageConfirmModal(song, null, departureWindow);
     this.callbacks.onOpen?.(this.selectedDeparture);
   }
 
   hide({ silent = false } = {}) {
     if (!this.open && this.rootEl.classList.contains('hidden')) return;
     this.open = false;
+    this._directConfirmOnly = false;
     this._hideCardTooltip();
     this.closeLightbox();
-    this.closeVoyageConfirmModal();
+    this._confirmingRoute = null;
+    this.rootEl
+      .querySelector('#canoeVoyageConfirmModal')
+      ?.classList.add('hidden');
+    this.rootEl.querySelector('#canoeModalBackdrop')?.classList.remove('hidden');
     this.rootEl.classList.add('hidden');
     if (!silent) {
       this.callbacks.onClose?.();
     }
   }
 
-  _openVoyageConfirmModal(song, routeObj = null) {
+  _openVoyageConfirmModal(song, routeObj = null, departureOverride = null) {
     if (!song) return;
     this._hideCardTooltip();
     this._confirmingRoute = routeObj || {
@@ -290,8 +310,10 @@ export class CanoeModalUI {
       this.selectedSongId = song.id;
       this._userPickedRoute = true;
     }
-    this.selectedDeparture = song.recommendedDeparture;
-    this._userPickedDeparture = false;
+    this.selectedDeparture = departureOverride || song.recommendedDeparture;
+    this._userPickedDeparture = Boolean(
+      departureOverride && departureOverride !== song.recommendedDeparture
+    );
     this._refreshVoyageConfirmModal();
     this.rootEl
       .querySelector('#canoeVoyageConfirmModal')
@@ -299,6 +321,10 @@ export class CanoeModalUI {
   }
 
   closeVoyageConfirmModal() {
+    if (this._directConfirmOnly) {
+      this.hide();
+      return;
+    }
     this._confirmingRoute = null;
     this.rootEl
       .querySelector('#canoeVoyageConfirmModal')

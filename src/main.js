@@ -353,6 +353,8 @@ class KavengaApp {
       onChangeDifficulty: (mode) => this.setDifficulty(mode),
       onLaunchVoyage: (song, depWindow) =>
         this.requestLaunchVoyage(song, depWindow),
+      onOpenVoyageConfirm: (song, depWindow) =>
+        this.openVoyageConfirmModal(song, depWindow),
       onOpenCanoeModal: () => this.openCanoeModal(),
       getSelectedRouteAndDeparture: () => ({
         song: this.canoeModalUI?.getSelectedSongObject() || null,
@@ -1279,6 +1281,17 @@ class KavengaApp {
     this.achievementsUI.hideModal();
     this.cameraCtrl.keysDown.clear();
     this.canoeModalUI.show();
+  }
+
+  openVoyageConfirmModal(song, depWindow = null) {
+    if (this.phase !== 'shore' || !song) return;
+    this.closeObjectivesModal();
+    this.onboardingTourUI?.hide();
+    this.elderVigilPromptUI.hide();
+    this.islandSettingsUI.hide();
+    this.achievementsUI.hideModal();
+    this.cameraCtrl.keysDown.clear();
+    this.canoeModalUI.openDirectVoyageConfirm(song, depWindow);
   }
 
   enterWalkableShoreMode({ spawnMode = 'canoe' } = {}) {
