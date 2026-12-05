@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#060e1b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kavenga" />
+  <title>Kavenga: Star Path Sky Demo</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js",
+        "./src/pwa.js": "./src/pwa.js?v=20261123p",
+        "./src/core/gameConstants.js": "./src/core/gameConstants.js?v=20261120m",
+        "./src/core/gameState.js": "./src/core/gameState.js?v=20261120m",
+        "./src/data/constellationSilhouettesData.js": "./src/data/constellationSilhouettesData.js?v=20261120m",
+        "./src/simulation/oceanSim.js": "./src/simulation/oceanSim.js?v=20261120m",
+        "./src/rendering/SkyDomeRenderer.js": "./src/rendering/SkyDomeRenderer.js?v=20261120m",
+        "./src/rendering/OceanRenderer.js": "./src/rendering/OceanRenderer.js?v=20261120m",
+        "./src/rendering/CrewCharacterBuilder.js": "./src/rendering/CrewCharacterBuilder.js?v=20261121j",
+        "./src/rendering/PlayerCharacterBuilder.js": "./src/rendering/PlayerCharacterBuilder.js?v=20261122b",
+        "./src/rendering/VakaCargoPropsBuilder.js": "./src/rendering/VakaCargoPropsBuilder.js?v=20261121n",
+        "./src/rendering/VakaRenderer.js": "./src/rendering/VakaRenderer.js?v=20261121n"
+      }
+    }
+  </script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      background: #060e1b;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #f6efe2;
+    }
+
+    #sky-demo-webgl {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #sky-demo-webgl canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #sky-label-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .sky-star-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      font-size: 11.5px;
+      letter-spacing: 0.04em;
+      color: rgba(244, 234, 212, 0.9);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+      white-space: nowrap;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(8, 16, 28, 0.42);
+      border: 1px solid rgba(255, 232, 184, 0.2);
+    }
+
+    .sky-star-label.active-target-star {
+      color: #ffe5a3;
+      border: 1px solid rgba(255, 220, 138, 0.62);
+      background: rgba(22, 18, 10, 0.62);
+      font-weight: 600;
+    }
+
+    .sky-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding:
+        max(18px, 3.5dvh, env(safe-area-inset-top, 0px))
+        max(20px, env(safe-area-inset-right, 0px))
+        max(26px, 5.5dvh, calc(env(safe-area-inset-bottom, 0px) + 18px))
+        max(20px, env(safe-area-inset-left, 0px));
+    }
+
+    .sky-caption {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      opacity: 0;
+      transform: translate3d(0, -8px, 0);
+      transition:
+        opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sky-caption.visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .sky-caption-title {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(22px, 3vw, 36px);
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ffe9be;
+      text-shadow:
+        0 2px 16px rgba(0, 0, 0, 0.88),
+        0 0 28px rgba(240, 188, 98, 0.42);
+    }
+
+    .sky-caption-sub {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(13px, 1.55vw, 17px);
+      font-style: italic;
+      letter-spacing: 0.1em;
+      color: rgba(218, 232, 250, 0.88);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+    }
+
+    .sky-replay-wrap {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0);
+      pointer-events: none;
+      transition:
+        opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sky-replay-wrap.visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      pointer-events: auto;
+    }
+
+    .sky-replay-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 176px;
+      padding: 12px 34px;
+      border-radius: 999px;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #1b1106;
+      background: linear-gradient(180deg, #f6d596 0%, #dfab58 55%, #c58835 100%);
+      border: 1.5px solid rgba(255, 240, 204, 0.78);
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.62),
+        0 0 24px rgba(235, 181, 96, 0.36),
+        inset 0 1px 0 rgba(255, 250, 235, 0.65);
+      cursor: pointer;
+      transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease,
+        filter 0.18s ease;
+    }
+
+    .sky-replay-btn:hover,
+    .sky-replay-btn:focus-visible {
+      transform: translateY(-2px) scale(1.025);
+      filter: brightness(1.06);
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.7),
+        0 0 34px rgba(246, 202, 122, 0.56),
+        inset 0 1px 0 rgba(255, 252, 240, 0.8);
+      outline: none;
+    }
+
+    .sky-replay-btn:active {
+      transform: translateY(0) scale(0.99);
+    }
+
+    .intro-audio-btn {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 6;
+      pointer-events: auto;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(9, 21, 35, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(231, 181, 99, 0.42);
+      color: #f3e3c3;
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    }
+
+    .intro-audio-btn:hover {
+      background: rgba(15, 33, 52, 0.9);
+      border-color: #e7b563;
+      transform: translateY(-1px);
+    }
+
+    .intro-skip-pill {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      z-index: 6;
+      pointer-events: auto;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(9, 21, 35, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(231, 181, 99, 0.42);
+      color: #f3e3c3;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    }
+
+    .intro-skip-pill:hover,
+    .intro-skip-pill:focus-visible {
+      background: rgba(15, 33, 52, 0.9);
+      border-color: #e7b563;
+      transform: translateY(-1px);
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="sky-demo-webgl"></div>
+  <div id="sky-label-layer"></div>
+
+  <audio id="sky-theme-audio" src="./assets/audio/tide.mp3" preload="auto" loop playsinline></audio>
+  <a id="btn-sky-skip" href="./index.html" class="intro-skip-pill" title="Go to game" aria-label="Go to game">Play <span aria-hidden="true">→</span></a>
+  <button id="btn-sky-audio" class="intro-audio-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound"><span id="skyAudioGlyph" aria-hidden="true">🔊</span></button>
+
+  <div class="sky-overlay">
+    <div id="sky-caption" class="sky-caption" aria-live="polite">
+      <div id="sky-caption-title" class="sky-caption-title"></div>
+      <div id="sky-caption-sub" class="sky-caption-sub"></div>
+    </div>
+
+    <div id="sky-replay-wrap" class="sky-replay-wrap">
+      <button id="btn-sky-replay" type="button" class="sky-replay-btn">↻ Replay</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const audio = document.getElementById('sky-theme-audio');
+      const btn = document.getElementById('btn-sky-audio');
+      if (!audio || !btn) return;
+
+      const isMainGameAudioOff = () => {
+        try {
+          if (localStorage.getItem('kavenga_audio_muted_v1') === '1') return true;
+          if (localStorage.getItem('kavenga_music_enabled_v1') === 'false') return true;
+        } catch {
+          // Ignore storage errors
+        }
+        return false;
+      };
+
+      let userMuted = isMainGameAudioOff();
+
+      const glyphEl = document.getElementById('skyAudioGlyph');
+      const syncBtn = () => {
+        const isAudible = !audio.paused && !audio.muted && !userMuted;
+        if (glyphEl) glyphEl.textContent = isAudible ? '🔊' : '🔇';
+        btn.title = isAudible ? 'Sound On (Mute)' : 'Sound Off (Play)';
+        btn.setAttribute('aria-pressed', String(isAudible));
+      };
+
+      const tryPlay = () => {
+        if (userMuted) return;
+        audio.muted = false;
+        audio.volume = 0.72;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(syncBtn).catch(() => {
+            syncBtn();
+          });
+        } else {
+          syncBtn();
+        }
+      };
+
+      const unlockOnGesture = (e) => {
+        if (e.target === btn) return;
+        if (!userMuted && audio.paused) {
+          tryPlay();
+        }
+        if (!audio.paused) {
+          window.removeEventListener('pointerdown', unlockOnGesture, true);
+          window.removeEventListener('keydown', unlockOnGesture, true);
+          window.removeEventListener('touchstart', unlockOnGesture, true);
+        }
+      };
+      window.addEventListener('pointerdown', unlockOnGesture, true);
+      window.addEventListener('keydown', unlockOnGesture, true);
+      window.addEventListener('touchstart', unlockOnGesture, true);
+
+      btn.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        if (audio.paused || audio.muted || userMuted) {
+          userMuted = false;
+          tryPlay();
+        } else {
+          userMuted = true;
+          audio.pause();
+          syncBtn();
+        }
+      });
+
+      audio.addEventListener('play', syncBtn);
+      audio.addEventListener('pause', syncBtn);
+      syncBtn();
+      tryPlay();
+    })();
+  </script>
+  <script type="module" src="./src/sky_demo.js?v=20261205c"></script>
+</body>
+</html>
