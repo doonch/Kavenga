@@ -2,9 +2,13 @@
  * 68-Second Grand Star-Path Sky Demo (`sky_demo.html`).
  *
  * Showcases the fully upgraded Tier-3 Vaka Moana with Crimson Kura red sails
- * gliding continuously across starlit Pacific swells beneath a vast Polynesian
- * night sky while a single unbroken polar crane-orbit sweeps smoothly around
- * the canoe to spotlight all 10 animal constellations in natural celestial order:
+ * gliding continuously across starlit Pacific swells beneath an initially pure,
+ * unmarked Polynesian night sky. As a single unbroken polar crane-orbit sweeps
+ * smoothly around the canoe, each of the 10 constellations reveals in turn:
+ *   1. Constellation lines ease in first
+ *   2. Luminous animal silhouette cutout eases in behind the lines
+ *   3. Both hold clearly between the top title and the crimson-sailed canoe
+ *   4. Both gently fade back to pure starlight before the next constellation
  *
  *   1. [ 0.6s –  6.2s]  The Shark (Mano)        — Rising in the East-Southeast
  *   2. [ 7.2s – 12.8s]  The Boar (Pua'a)        — Rising in the Northeast
@@ -45,8 +49,11 @@ const DEMO_LAT_DEG = -11.5;
 const DEMO_SOLAR_RA_DEG = 238.0;
 
 // Constant-radius polar crane orbit around the sailing canoe
-const ORBIT_RADIUS_M = 19.2;
+const ORBIT_RADIUS_M = 21.5;
 const LOOK_DIST_M = 16.0;
+
+// High-visibility animal cutout peak opacity (boosted cleanly above in-game 0.25)
+const CUTOUT_PEAK_OPACITY = 0.78;
 
 // All 10 constellations in strictly monotonic counter-clockwise sky azimuth order
 // (clockwise camera orbit around the crimson-sailed Vaka Moana — zero reversals!)
@@ -56,11 +63,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Shark',
     subtitle: 'Mano of the Rising Tide',
     startSec: 0.6,
-    endSec: 6.2,
-    centerSec: 3.4,
+    endSec: 6.4,
+    centerSec: 3.5,
     azDeg: 117.0,
-    sideOffsetDeg: 8.0,
-    lookY: 11.2,
+    sideOffsetDeg: 10.0,
+    lookY: 13.8,
     lstDeg: 14.3,
   },
   {
@@ -68,11 +75,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Boar',
     subtitle: "Pua'a of the Northern Swell",
     startSec: 7.2,
-    endSec: 12.8,
-    centerSec: 10.0,
+    endSec: 13.0,
+    centerSec: 10.1,
     azDeg: 37.0,
-    sideOffsetDeg: 8.0,
-    lookY: 9.8,
+    sideOffsetDeg: 16.0,
+    lookY: 9.5,
     lstDeg: 20.0,
   },
   {
@@ -80,11 +87,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Horse',
     subtitle: 'Northern Star Path',
     startSec: 13.8,
-    endSec: 19.4,
-    centerSec: 16.6,
+    endSec: 19.6,
+    centerSec: 16.7,
     azDeg: -3.4, // 356.6 deg
-    sideOffsetDeg: 12.0,
-    lookY: 10.2,
+    sideOffsetDeg: 14.0,
+    lookY: 11.8,
     lstDeg: 21.5,
   },
   {
@@ -92,11 +99,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Gecko',
     subtitle: "Mo'o of the Western Sky",
     startSec: 20.4,
-    endSec: 26.0,
-    centerSec: 23.2,
+    endSec: 26.2,
+    centerSec: 23.3,
     azDeg: -83.5, // 276.5 deg
-    sideOffsetDeg: 6.0,
-    lookY: 13.5,
+    sideOffsetDeg: 8.0,
+    lookY: 15.8,
     lstDeg: 26.0,
   },
   {
@@ -104,11 +111,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Bull',
     subtitle: 'Path of the Setting Sun',
     startSec: 27.0,
-    endSec: 32.6,
-    centerSec: 29.8,
+    endSec: 32.8,
+    centerSec: 29.9,
     azDeg: -101.3, // 258.7 deg
-    sideOffsetDeg: -8.0,
-    lookY: 12.2,
+    sideOffsetDeg: -10.0,
+    lookY: 15.6,
     lstDeg: 66.0,
   },
   {
@@ -116,11 +123,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Whale',
     subtitle: 'Tohora of the Deep South',
     startSec: 33.6,
-    endSec: 39.2,
-    centerSec: 36.4,
+    endSec: 39.4,
+    centerSec: 36.5,
     azDeg: -152.3, // 207.7 deg
-    sideOffsetDeg: -8.0,
-    lookY: 12.0,
+    sideOffsetDeg: -10.0,
+    lookY: 15.0,
     lstDeg: 72.0,
   },
   {
@@ -128,11 +135,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Sea Turtle',
     subtitle: 'Southern Pivot of Honu',
     startSec: 40.2,
-    endSec: 45.8,
-    centerSec: 43.0,
+    endSec: 46.0,
+    centerSec: 43.1,
     azDeg: -180.0, // 180.0 deg
-    sideOffsetDeg: 12.0,
-    lookY: 8.2,
+    sideOffsetDeg: 18.0,
+    lookY: 7.2,
     lstDeg: 78.0,
   },
   {
@@ -140,11 +147,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Frigatebird',
     subtitle: "'Iwa Above the Southern Horizon",
     startSec: 46.8,
-    endSec: 52.4,
-    centerSec: 49.6,
+    endSec: 52.6,
+    centerSec: 49.7,
     azDeg: -198.4, // 161.6 deg
-    sideOffsetDeg: 10.0,
-    lookY: 11.8,
+    sideOffsetDeg: 12.0,
+    lookY: 14.2,
     lstDeg: 84.0,
   },
   {
@@ -152,11 +159,11 @@ const CONSTELLATION_BEATS = Object.freeze([
     title: 'The Crab',
     subtitle: 'Rising Above the Trade Swells',
     startSec: 53.4,
-    endSec: 59.0,
-    centerSec: 56.2,
+    endSec: 59.2,
+    centerSec: 56.3,
     azDeg: -326.9, // 33.1 deg
     sideOffsetDeg: 10.0,
-    lookY: 15.2,
+    lookY: 17.6,
     lstDeg: 90.0,
   },
   {
@@ -167,8 +174,8 @@ const CONSTELLATION_BEATS = Object.freeze([
     endSec: 66.4,
     centerSec: 63.2,
     azDeg: -458.8, // 261.2 deg
-    sideOffsetDeg: -8.0,
-    lookY: 13.5,
+    sideOffsetDeg: -10.0,
+    lookY: 16.8,
     lstDeg: 102.0,
   },
 ]);
@@ -199,7 +206,6 @@ function buildConstellationStarSet(constellationId) {
 class KavengaSkyDemoDirector {
   constructor() {
     this.container = document.getElementById('sky-demo-webgl');
-    this.labelLayerEl = document.getElementById('sky-label-layer');
     this.captionEl = document.getElementById('sky-caption');
     this.captionTitleEl = document.getElementById('sky-caption-title');
     this.captionSubEl = document.getElementById('sky-caption-sub');
@@ -208,7 +214,7 @@ class KavengaSkyDemoDirector {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
-      58.0,
+      62.0,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.25,
       1900.0
@@ -234,10 +240,13 @@ class KavengaSkyDemoDirector {
     });
     this.container.appendChild(this.renderer.domElement);
 
-    // Fully upgraded Tier-3 Vaka Moana with Crimson Kura red sails & all 10 constellations
+    // Fully upgraded Tier-3 Vaka Moana with Crimson Kura red sails.
+    // Keep learnedConstellations empty so the sky begins pure & unmarked and ONLY
+    // the currently focused constellation reveals its lines and animal cutout!
     this.gameState = new GameState();
     this.gameState.difficulty = Difficulty.EASY;
-    this.gameState.masterReplayUnlocked = true;
+    this.gameState.masterReplayUnlocked = false;
+    this.gameState.learnedConstellations = {};
     this.gameState.vakaTier = 3;
     this.gameState.hullCondition = 100.0;
     this.gameState.sailCondition = 100.0;
@@ -268,8 +277,8 @@ class KavengaSkyDemoDirector {
     };
     this.oceanSim.getCurrentVerse = () => this._demoVerse;
 
-    // Core 3D Renderers
-    this.skyRenderer = new SkyDomeRenderer(this.scene, this.labelLayerEl);
+    // Core 3D Renderers (pass null for labelLayerEl so zero star name labels appear)
+    this.skyRenderer = new SkyDomeRenderer(this.scene, null);
     this.oceanRenderer = new OceanRenderer(this.scene);
     this.vakaRenderer = new VakaRenderer(this.scene);
 
@@ -371,7 +380,6 @@ class KavengaSkyDemoDirector {
       }
     }
 
-    // Gentle continuous drift after the final beat
     const postSec = Math.max(0.0, t - last.centerSec);
     return {
       azDeg: last.azDeg - postSec * 1.4,
@@ -381,10 +389,32 @@ class KavengaSkyDemoDirector {
     };
   }
 
-  _resolveActiveBeat(t) {
+  /**
+   * Evaluates the staged reveal envelope for the active constellation beat:
+   *  - Lines ease in first:   [0.0s .. 1.25s]
+   *  - Cutout eases in next:  [1.05s .. 2.35s]
+   *  - Hold in full glory:    [2.35s .. dur - 1.1s]
+   *  - Cutout & lines ease out smoothly back to pure unmarked stars
+   */
+  _resolveRevealState(t) {
     for (const beat of CONSTELLATION_BEATS) {
       if (t >= beat.startSec && t <= beat.endSec) {
-        return beat;
+        const localT = t - beat.startSec;
+        const dur = beat.endSec - beat.startSec;
+
+        const linesIn = smootherstep(0.0, 1.25, localT);
+        const linesOut = 1.0 - smootherstep(dur - 0.95, dur, localT);
+        const linesAlpha = linesIn * linesOut;
+
+        const cutoutIn = smootherstep(1.05, 2.35, localT);
+        const cutoutOut = 1.0 - smootherstep(dur - 1.2, dur - 0.2, localT);
+        const silhouetteAlpha = cutoutIn * cutoutOut;
+
+        return {
+          beat,
+          linesAlpha,
+          silhouetteAlpha,
+        };
       }
     }
     return null;
@@ -399,7 +429,7 @@ class KavengaSkyDemoDirector {
 
     const settle = smootherstep(DEMO_DURATION_SEC - 1.5, DEMO_DURATION_SEC + 1.5, t);
     const camY =
-      2.15 + gentleBobY * 0.45 + Math.sin(t * 0.55) * (0.06 + 0.08 * settle);
+      2.2 + gentleBobY * 0.45 + Math.sin(t * 0.55) * (0.06 + 0.08 * settle);
 
     this._camPos.set(
       -Math.sin(camAngleRad) * ORBIT_RADIUS_M,
@@ -461,27 +491,36 @@ class KavengaSkyDemoDirector {
     // 2. Update circular low-water crane camera around the crimson-sailed canoe
     this._updateCamera(t, track);
 
-    // 3. Spotlight the currently framed constellation with golden focus lines,
-    //    shimmering stars, and clean star labels while all 10 animal cutouts gleam
-    const activeBeat = this._resolveActiveBeat(t);
-    const focusConstellationId = activeBeat
-      ? activeBeat.id
-      : t >= DEMO_DURATION_SEC - 1.2
-        ? 'the_rat'
-        : null;
-    const activeStarSet = focusConstellationId
-      ? this.constellationStarSets[focusConstellationId]
+    // 3. Staged constellation reveal: pure unmarked sky until focus, then lines ease in,
+    //    then high-visibility animal cutout eases in behind them (zero star labels)
+    const reveal = this._resolveRevealState(t);
+    const activeBeat = reveal ? reveal.beat : null;
+    const activeStarSet = activeBeat
+      ? this.constellationStarSets[activeBeat.id]
       : null;
 
-    const skyOverrides = {
-      forceClearSky: true,
-      showLines: true,
-      showAnimalSilhouettes: true,
-      showStarLabels: false,
-      focusConstellationId,
-      shimmerStarIds: activeStarSet,
-      revealLabelStarIds: activeBeat ? activeStarSet : null,
-    };
+    const skyOverrides = reveal
+      ? {
+          forceClearSky: true,
+          showLines: false,
+          showAnimalSilhouettes: false,
+          showStarLabels: false,
+          shimmerStarIds: activeStarSet,
+          guidedIntro: {
+            unlockKey: activeBeat.id,
+            constellationId: activeBeat.id,
+            starIds: activeStarSet,
+            linesAlpha: reveal.linesAlpha,
+            silhouetteAlpha: reveal.silhouetteAlpha,
+            labelsAlpha: 0.0,
+          },
+        }
+      : {
+          forceClearSky: true,
+          showLines: false,
+          showAnimalSilhouettes: false,
+          showStarLabels: false,
+        };
 
     const steerSubtle = Math.sin(t * 0.78) * 0.12;
     this.skyRenderer.update(
@@ -494,6 +533,18 @@ class KavengaSkyDemoDirector {
       null,
       this.gameState
     );
+
+    // Boost the focused animal cutout's opacity so it stands out richly & unmistakably
+    // between the top title and the crimson-sailed canoe while staying behind the stars
+    if (reveal && reveal.silhouetteAlpha > 0.005) {
+      const cutout = this.skyRenderer.constellationCutouts?.[activeBeat.id];
+      if (cutout?.mesh?.visible && cutout.uniforms?.uOpacity) {
+        const starVis = this.oceanSim.sunState?.starVisibility ?? 1.0;
+        cutout.uniforms.uOpacity.value =
+          CUTOUT_PEAK_OPACITY * starVis * reveal.silhouetteAlpha;
+      }
+    }
+
     this.oceanRenderer.update(dtSec, t, this.oceanSim, false, 0.0, null);
     this.vakaRenderer.update(dtSec, t, this.oceanSim, this.gameState, steerSubtle, {
       showPlayerOnCanoe: true,
