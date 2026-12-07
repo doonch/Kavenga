@@ -306,7 +306,6 @@ export class OceanRenderer {
 
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.position.y = 0.0;
-    this.mesh.renderOrder = -2;
     this.scene.add(this.mesh);
   }
 

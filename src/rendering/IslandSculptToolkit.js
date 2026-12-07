@@ -1919,3 +1919,358 @@ export function createGiantPearlShellGroup(
 
   return { group: root, body, upperPivot, pearlMesh, valveGeo, shellMat };
 }
+
+/**
+ * Optimizes a static 3D assembly hierarchy (`group`) by:
+ * 1. Collapsing repeating identical `(geometry, material, shadow, renderOrder)` static meshes
+ *    into hardware `THREE.InstancedMesh` batches (zero vertex memory duplication).
+ * 2. Merging remaining singleton static meshes that share `(material, shadow, renderOrder, attrLayout)`
+ *    into single combined `BufferGeometry` draw calls.
+ * 3. Pruning empty wrapper `THREE.Group` nodes to minimize per-frame scene-graph traversal.
+ *
+ * Strictly preserves:
+ * - Primary vertex-colored terrain mesh (for heightmap baking & shoreline swash)
+ * - `userData.walkableSurface` slabs (for walkable heightmap rasterization)
+ * - `userData.isSurfEffect`, `userData.lavaLake`, `userData.dynamicMesh`, `userData.sharedGeometries`
+ * - Any `ShaderMaterial` / multi-material / `SkinnedMesh` / `InstancedMesh` / excluded object
+ */
+export function optimizeStaticAssemblyMeshes(
+  rootGroup,
+  {
+    skipTerrainMesh = true,
+    excludeSet = null,
+    recordPropBoxes = true,
+  } = {}
+) {
+  if (!rootGroup) return { instancedCount: 0, mergedCount: 0, removedCount: 0 };
+
+  rootGroup.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(rootGroup.matrixWorld).invert();
+
+  // Identify primary vertex-colored terrain mesh so heightmap/swash helpers stay 1:1
+  let terrainMesh = null;
+  if (skipTerrainMesh) {
+    let maxVerts = 0;
+    rootGroup.traverse((obj) => {
+      if (
+        obj.isMesh &&
+        !obj.isInstancedMesh &&
+        obj.geometry?.index &&
+        obj.geometry?.getAttribute('color') &&
+        !obj.userData?.isSurfEffect
+      ) {
+        const cnt = obj.geometry.getAttribute('position')?.count || 0;
+        if (cnt > maxVerts) {
+          maxVerts = cnt;
+          terrainMesh = obj;
+        }
+      }
+    });
+  }
+
+  const candidates = [];
+  const keptGeos = new Set();
+
+  const collect = (obj, parentVisible, parentExcluded) => {
+    const isExcluded =
+      parentExcluded ||
+      (excludeSet ? excludeSet.has(obj) : false) ||
+      Boolean(obj.userData?.dynamicMesh) ||
+      Boolean(obj.userData?.sharedGeometries);
+    const vis = obj === rootGroup ? true : parentVisible && obj.visible;
+
+    if (obj.isMesh) {
+      const geo = obj.geometry;
+      const mat = obj.material;
+      const canBatch =
+        vis &&
+        !isExcluded &&
+        !obj.isInstancedMesh &&
+        !obj.isSkinnedMesh &&
+        obj !== terrainMesh &&
+        !obj.userData?.walkableSurface &&
+        !obj.userData?.isSurfEffect &&
+        !obj.userData?.lavaLake &&
+        geo &&
+        geo.getAttribute('position') &&
+        mat &&
+        !Array.isArray(mat) &&
+        !mat.isShaderMaterial;
+
+      if (canBatch) {
+        const relMatrix = new THREE.Matrix4().multiplyMatrices(
+          invRoot,
+          obj.matrixWorld
+        );
+        candidates.push({ mesh: obj, geo, mat, relMatrix });
+      } else if (geo) {
+        keptGeos.add(geo);
+      }
+    }
+
+    if (obj.children) {
+      for (let i = 0; i < obj.children.length; i += 1) {
+        collect(obj.children[i], vis, isExcluded);
+      }
+    }
+  };
+
+  collect(rootGroup, true, false);
+
+  if (candidates.length < 2) {
+    return { instancedCount: 0, mergedCount: 0, removedCount: 0 };
+  }
+
+  // Pass 1: Group identical (geometry, material, shadow, renderOrder) -> InstancedMesh
+  const geoBuckets = new Map();
+  for (let i = 0; i < candidates.length; i += 1) {
+    const c = candidates[i];
+    const m = c.mesh;
+    const key = `${c.geo.uuid}|${c.mat.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.renderOrder || 0}`;
+    let bucket = geoBuckets.get(key);
+    if (!bucket) {
+      bucket = [];
+      geoBuckets.set(key, bucket);
+    }
+    bucket.push(c);
+  }
+
+  const singletons = [];
+  let instancedCount = 0;
+  let removedCount = 0;
+
+  for (const bucket of geoBuckets.values()) {
+    if (bucket.length >= 2) {
+      const sample = bucket[0];
+      const inst = new THREE.InstancedMesh(sample.geo, sample.mat, bucket.length);
+      inst.castShadow = sample.mesh.castShadow;
+      inst.receiveShadow = sample.mesh.receiveShadow;
+      inst.renderOrder = sample.mesh.renderOrder || 0;
+      inst.name = 'instanced_batch';
+      inst.userData.isInstancedBatch = true;
+
+      for (let i = 0; i < bucket.length; i += 1) {
+        inst.setMatrixAt(i, bucket[i].relMatrix);
+        const orig = bucket[i].mesh;
+        orig.parent?.remove(orig);
+        removedCount += 1;
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (typeof inst.computeBoundingBox === 'function') {
+        inst.computeBoundingBox();
+      }
+      if (typeof inst.computeBoundingSphere === 'function') {
+        inst.computeBoundingSphere();
+      }
+      keptGeos.add(sample.geo);
+      rootGroup.add(inst);
+      instancedCount += 1;
+    } else {
+      singletons.push(bucket[0]);
+    }
+  }
+
+  // Pass 2: Merge remaining static singletons sharing (material, shadow, renderOrder, attrLayout)
+  const matBuckets = new Map();
+  for (let i = 0; i < singletons.length; i += 1) {
+    const c = singletons[i];
+    const m = c.mesh;
+    const g = c.geo;
+    const hasColor = Boolean(g.getAttribute('color'));
+    const hasUv = Boolean(g.getAttribute('uv'));
+    const colorSize = hasColor ? g.getAttribute('color').itemSize : 0;
+    const key = `${c.mat.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.renderOrder || 0}|${colorSize}|${hasUv ? 1 : 0}`;
+    let bucket = matBuckets.get(key);
+    if (!bucket) {
+      bucket = [];
+      matBuckets.set(key, bucket);
+    }
+    bucket.push(c);
+  }
+
+  let mergedCount = 0;
+  const vPos = new THREE.Vector3();
+  const vNrm = new THREE.Vector3();
+  const nrmMat = new THREE.Matrix3();
+  const tmpBox = new THREE.Box3();
+  const tmpSize = new THREE.Vector3();
+  const replacedGeos = [];
+
+  for (const bucket of matBuckets.values()) {
+    if (bucket.length < 2) {
+      keptGeos.add(bucket[0].geo);
+      continue;
+    }
+
+    let totalVerts = 0;
+    let totalIndices = 0;
+    const sampleGeo = bucket[0].geo;
+    const hasColor = Boolean(sampleGeo.getAttribute('color'));
+    const colorSize = hasColor ? sampleGeo.getAttribute('color').itemSize : 0;
+    const hasUv = Boolean(sampleGeo.getAttribute('uv'));
+
+    for (let i = 0; i < bucket.length; i += 1) {
+      const g = bucket[i].geo;
+      const pAttr = g.getAttribute('position');
+      if (!g.getAttribute('normal')) g.computeVertexNormals();
+      totalVerts += pAttr.count;
+      totalIndices += g.index ? g.index.count : pAttr.count;
+    }
+
+    const outPos = new Float32Array(totalVerts * 3);
+    const outNrm = new Float32Array(totalVerts * 3);
+    const outCol = hasColor ? new Float32Array(totalVerts * colorSize) : null;
+    const outUv = hasUv ? new Float32Array(totalVerts * 2) : null;
+    const outIdx =
+      totalVerts > 65535
+        ? new Uint32Array(totalIndices)
+        : new Uint16Array(totalIndices);
+
+    const propBoxes = recordPropBoxes ? [] : null;
+    let vOffset = 0;
+    let iOffset = 0;
+
+    for (let b = 0; b < bucket.length; b += 1) {
+      const { mesh, geo, relMatrix } = bucket[b];
+      const pAttr = geo.getAttribute('position');
+      const nAttr = geo.getAttribute('normal');
+      const cAttr = hasColor ? geo.getAttribute('color') : null;
+      const uvAttr = hasUv ? geo.getAttribute('uv') : null;
+      const vCount = pAttr.count;
+
+      if (propBoxes && mesh.material.depthWrite !== false) {
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        if (geo.boundingBox) {
+          tmpBox.copy(geo.boundingBox).applyMatrix4(relMatrix);
+          tmpBox.getSize(tmpSize);
+          if (!(tmpSize.y < 6.0 && Math.max(tmpSize.x, tmpSize.z) > 18.0)) {
+            propBoxes.push({
+              minX: tmpBox.min.x,
+              maxX: tmpBox.max.x,
+              minY: tmpBox.min.y,
+              maxY: tmpBox.max.y,
+              minZ: tmpBox.min.z,
+              maxZ: tmpBox.max.z,
+              name: mesh.name || 'prop',
+            });
+          }
+        }
+      }
+
+      nrmMat.getNormalMatrix(relMatrix);
+      const flipWinding = relMatrix.determinant() < 0;
+
+      for (let i = 0; i < vCount; i += 1) {
+        vPos.fromBufferAttribute(pAttr, i).applyMatrix4(relMatrix);
+        const dst3 = (vOffset + i) * 3;
+        outPos[dst3] = vPos.x;
+        outPos[dst3 + 1] = vPos.y;
+        outPos[dst3 + 2] = vPos.z;
+
+        vNrm.fromBufferAttribute(nAttr, i).applyMatrix3(nrmMat).normalize();
+        outNrm[dst3] = vNrm.x;
+        outNrm[dst3 + 1] = vNrm.y;
+        outNrm[dst3 + 2] = vNrm.z;
+
+        if (outCol && cAttr) {
+          const dstC = (vOffset + i) * colorSize;
+          outCol[dstC] = cAttr.getX(i);
+          outCol[dstC + 1] = cAttr.getY(i);
+          outCol[dstC + 2] = cAttr.getZ(i);
+          if (colorSize === 4) outCol[dstC + 3] = cAttr.getW(i);
+        }
+
+        if (outUv && uvAttr) {
+          const dst2 = (vOffset + i) * 2;
+          outUv[dst2] = uvAttr.getX(i);
+          outUv[dst2 + 1] = uvAttr.getY(i);
+        }
+      }
+
+      if (geo.index) {
+        const srcIdx = geo.index.array;
+        for (let t = 0; t + 2 < srcIdx.length; t += 3) {
+          if (flipWinding) {
+            outIdx[iOffset] = srcIdx[t] + vOffset;
+            outIdx[iOffset + 1] = srcIdx[t + 2] + vOffset;
+            outIdx[iOffset + 2] = srcIdx[t + 1] + vOffset;
+          } else {
+            outIdx[iOffset] = srcIdx[t] + vOffset;
+            outIdx[iOffset + 1] = srcIdx[t + 1] + vOffset;
+            outIdx[iOffset + 2] = srcIdx[t + 2] + vOffset;
+          }
+          iOffset += 3;
+        }
+      } else {
+        for (let t = 0; t + 2 < vCount; t += 3) {
+          if (flipWinding) {
+            outIdx[iOffset] = vOffset + t;
+            outIdx[iOffset + 1] = vOffset + t + 2;
+            outIdx[iOffset + 2] = vOffset + t + 1;
+          } else {
+            outIdx[iOffset] = vOffset + t;
+            outIdx[iOffset + 1] = vOffset + t + 1;
+            outIdx[iOffset + 2] = vOffset + t + 2;
+          }
+          iOffset += 3;
+        }
+      }
+
+      vOffset += vCount;
+      mesh.parent?.remove(mesh);
+      replacedGeos.push(geo);
+      removedCount += 1;
+    }
+
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+    mergedGeo.setAttribute('normal', new THREE.BufferAttribute(outNrm, 3));
+    if (outCol) {
+      mergedGeo.setAttribute('color', new THREE.BufferAttribute(outCol, colorSize));
+    }
+    if (outUv) {
+      mergedGeo.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+    }
+    mergedGeo.setIndex(new THREE.BufferAttribute(outIdx, 1));
+    mergedGeo.computeBoundingBox();
+    mergedGeo.computeBoundingSphere();
+
+    const sampleMesh = bucket[0].mesh;
+    const mergedMesh = new THREE.Mesh(mergedGeo, sampleMesh.material);
+    mergedMesh.castShadow = sampleMesh.castShadow;
+    mergedMesh.receiveShadow = sampleMesh.receiveShadow;
+    mergedMesh.renderOrder = sampleMesh.renderOrder || 0;
+    mergedMesh.name = 'merged_static_batch';
+    if (propBoxes && propBoxes.length > 0) {
+      mergedMesh.userData.propBoxes = propBoxes;
+    }
+    rootGroup.add(mergedMesh);
+    mergedCount += 1;
+  }
+
+  for (let i = 0; i < replacedGeos.length; i += 1) {
+    if (!keptGeos.has(replacedGeos[i])) {
+      replacedGeos[i].dispose();
+    }
+  }
+
+  // Pass 3: Prune empty intermediate Group wrappers bottom-up
+  const pruneEmpty = (node) => {
+    if (!node.children) return;
+    for (let i = node.children.length - 1; i >= 0; i -= 1) {
+      const ch = node.children[i];
+      pruneEmpty(ch);
+      if (
+        ch.type === 'Group' &&
+        ch.children.length === 0 &&
+        (!excludeSet || !excludeSet.has(ch)) &&
+        Object.keys(ch.userData || {}).length === 0
+      ) {
+        node.remove(ch);
+      }
+    }
+  };
+  pruneEmpty(rootGroup);
+
+  return { instancedCount, mergedCount, removedCount };
+}

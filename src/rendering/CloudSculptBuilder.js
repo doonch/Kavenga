@@ -801,6 +801,45 @@ const CLOUD_VERTEX_SHADER = /* glsl */ `
   }
 `;
 
+// ---------------------------------------------------------------------------
+// Shared Tileable 128x128 3D-Noise DataTexture (1-tap hardware trilinear noise)
+// ---------------------------------------------------------------------------
+
+let sharedCloudNoiseTex = null;
+
+function getSharedCloudNoiseTexture() {
+  if (sharedCloudNoiseTex) return sharedCloudNoiseTex;
+  const size = 128;
+  const baseR = new Uint8Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      baseR[y * size + x] = Math.floor(hash3i(x, y, 73) * 255.0);
+    }
+  }
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    const sy = (y + 17) & 127;
+    for (let x = 0; x < size; x += 1) {
+      const sx = (x + 37) & 127;
+      const idx = y * size + x;
+      const dst = idx * 4;
+      data[dst] = baseR[idx];
+      data[dst + 1] = baseR[sy * size + sx];
+      data[dst + 2] = 0;
+      data[dst + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  sharedCloudNoiseTex = tex;
+  return tex;
+}
+
 const CLOUD_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uSunDir;
   uniform float uDaylight;
@@ -809,40 +848,30 @@ const CLOUD_FRAGMENT_SHADER = /* glsl */ `
   uniform float uLapaGlow;
   uniform float uDetailScale;
   uniform float uTime;
+  uniform sampler2D uNoiseTex;
 
   varying vec3 vLocalPos;
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
   varying vec4 vMeta;
 
-  float hash31(vec3 p) {
-    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yxz + 33.33);
-    return fract((p.x + p.y) * p.z);
+  // Fast 1-tap hardware-interpolated 3D value noise using dual-slice tileable RGBA LUT
+  float noise3(vec3 x) {
+    vec3 p = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 uv = (p.xy + vec2(37.0, 17.0) * p.z) + f.xy;
+    vec2 rg = texture2D(uNoiseTex, (uv + 0.5) / 128.0).rg;
+    return mix(rg.x, rg.y, f.z);
   }
 
-  float noise3(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-
-    float n000 = hash31(i);
-    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-
-    vec4 nx0 = mix(vec4(n000, n010, n001, n011), vec4(n100, n110, n101, n111), f.x);
-    vec2 nxy = mix(nx0.xy, nx0.zw, f.y);
-    return mix(nxy.x, nxy.y, f.z);
+  float billow1(vec3 p) {
+    return 1.0 - abs(noise3(p) * 2.0 - 1.0);
   }
 
   float fbmBillow(vec3 p) {
-    float b1 = 1.0 - abs(noise3(p) * 2.0 - 1.0);
-    float b2 = 1.0 - abs(noise3(p * 2.13 + vec3(7.3, 3.1, 11.7)) * 2.0 - 1.0);
+    float b1 = billow1(p);
+    float b2 = billow1(p * 2.13 + vec3(7.3, 3.1, 11.7));
     float n3 = noise3(p * 4.45 - vec3(2.9, 8.5, 5.1));
     return 0.56 * b1 + 0.29 * b2 + 0.15 * n3;
   }
@@ -859,14 +888,18 @@ const CLOUD_FRAGMENT_SHADER = /* glsl */ `
     float coreDepth = vMeta.z;
     float bellyMask = vMeta.w;
 
-    // Multi-scale 3D cottony micro-billow detail & normal perturbation
+    // Multi-scale 3D cottony micro-billow detail & fast 1-octave normal perturbation (6 taps total vs 96 hashes)
     vec3 sampleP = vLocalPos * uDetailScale + vec3(uTime * 0.012, 0.0, uTime * 0.008);
     float eps = 0.35;
-    float fCenter = fbmBillow(sampleP);
-    float fDx = fbmBillow(sampleP + vec3(eps, 0.0, 0.0)) - fCenter;
-    float fDy = fbmBillow(sampleP + vec3(0.0, eps, 0.0)) - fCenter;
-    float fDz = fbmBillow(sampleP + vec3(0.0, 0.0, eps)) - fCenter;
-    vec3 detailGrad = vec3(fDx, fDy, fDz) / eps;
+    float fBase = billow1(sampleP);
+    float fCenter =
+      0.56 * fBase +
+      0.29 * billow1(sampleP * 2.13 + vec3(7.3, 3.1, 11.7)) +
+      0.15 * noise3(sampleP * 4.45 - vec3(2.9, 8.5, 5.1));
+    float fDx = billow1(sampleP + vec3(eps, 0.0, 0.0)) - fBase;
+    float fDy = billow1(sampleP + vec3(0.0, eps, 0.0)) - fBase;
+    float fDz = billow1(sampleP + vec3(0.0, 0.0, eps)) - fBase;
+    vec3 detailGrad = vec3(fDx, fDy, fDz) * (0.82 / eps);
 
     // Transform local detail gradient lightly into world normal perturbation
     vec3 nPerturbed = normalize(geomN - detailGrad * (0.26 + 0.16 * height01));
@@ -976,6 +1009,7 @@ export function createCloudMaterial({
       uLapaGlow: { value: isLapa ? 1.0 : 0.0 },
       uDetailScale: { value: spec.detailScale },
       uTime: { value: 0.0 },
+      uNoiseTex: { value: getSharedCloudNoiseTexture() },
     },
     transparent: true,
     depthWrite: opacity > 0.45,
@@ -1024,6 +1058,7 @@ export function createSculptedCloudMesh(archetypeKey, options = {}) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = 2;
   mesh.userData.cloudArchetype = key;
+  mesh.userData.sharedGeometries = true;
   return { mesh, material: mat, archetypeKey: key, spec: ARCHETYPE_SPECS[key] };
 }
 

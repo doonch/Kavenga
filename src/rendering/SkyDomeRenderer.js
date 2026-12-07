@@ -487,12 +487,27 @@ export class SkyDomeRenderer {
       }
     }
 
-    // Weather transition smoothing
+    // Weather transition smoothing & CPU occlusion cache state
     this.curCurtain = 0.0;
     this.curOvercast = 0.0;
     this.curSeaFog = 0.0;
     this._projVec = new THREE.Vector3();
     this._probeDir = { x: 0.0, y: 1.0, z: 0.0 };
+    this._activeStarIds = new Set();
+    this._ambientClearances = new Float32Array(this.ambientStars.length);
+    this._ambientClearances.fill(1.0);
+    this._ambientAltDegs = new Float32Array(this.ambientStars.length);
+    this._ambientExtinctions = new Float32Array(this.ambientStars.length);
+    this._ambientDirX = new Float32Array(this.ambientStars.length);
+    this._ambientDirY = new Float32Array(this.ambientStars.length);
+    this._ambientDirZ = new Float32Array(this.ambientStars.length);
+    this._ambientSliceCursor = 0;
+    this._lastAmbientPosHeading = NaN;
+    this._lastAmbientPosLst = NaN;
+    this._lastAmbientPosLat = NaN;
+    this._lastAmbientOccHeading = NaN;
+    this._lastOccWeatherSum = -1.0;
+    this._ambientStarsDirty = true;
   }
 
   _buildConstellationCutouts() {
@@ -558,6 +573,7 @@ export class SkyDomeRenderer {
         .filter((s) => s.constellation === cid && s.id !== 'steadfast_peg')
         .map((s) => s.id);
 
+      const cutoutIdx = Object.keys(this.constellationCutouts).length;
       this.constellationCutouts[cid] = {
         id: cid,
         spec,
@@ -567,6 +583,13 @@ export class SkyDomeRenderer {
         uniforms,
         mesh,
         memberStarIds,
+        lastPosHeading: NaN,
+        lastPosLst: NaN,
+        lastPosLat: NaN,
+        lastOccSec: -10.0 - cutoutIdx * 0.012,
+        lastOccHeading: NaN,
+        lastOccWeatherSum: -1.0,
+        anyVisibleVertex: false,
       };
     }
 
@@ -648,51 +671,101 @@ export class SkyDomeRenderer {
     const halfSpan = spec.halfSpan;
     const radius = STAR_RADIUS + 4.0;
     const stride = gridN + 1;
-    let anyVisibleVertex = false;
+    const weatherSum = this.curCurtain + this.curOvercast + this.curSeaFog;
 
-    for (let iy = 0; iy <= gridN; iy += 1) {
-      const v = ((iy / gridN) * 2.0 - 1.0) * halfSpan;
-      for (let ix = 0; ix <= gridN; ix += 1) {
-        const u = ((ix / gridN) * 2.0 - 1.0) * halfSpan;
-        const idx = iy * stride + ix;
+    const headingDeltaPos = Number.isFinite(cutout.lastPosHeading)
+      ? Math.abs(((headingDeg - cutout.lastPosHeading + 540.0) % 360.0) - 180.0)
+      : 999.0;
+    const needPosUpdate =
+      headingDeltaPos > 0.008 ||
+      !Number.isFinite(cutout.lastPosLst) ||
+      Math.abs(lstDeg - cutout.lastPosLst) > 0.015 ||
+      !Number.isFinite(cutout.lastPosLat) ||
+      Math.abs(latDeg - cutout.lastPosLat) > 0.015;
 
-        const rx = mx + u * ux + v * vx;
-        const ry = my + u * uy + v * vy;
-        const rz = mz + u * uz + v * vz;
-        const rLen = Math.hypot(rx, ry, rz) || 1.0;
-        const dx = rx / rLen;
-        const dy = ry / rLen;
-        const dz = rz / rLen;
+    const headingDeltaOcc = Number.isFinite(cutout.lastOccHeading)
+      ? Math.abs(((headingDeg - cutout.lastOccHeading + 540.0) % 360.0) - 180.0)
+      : 999.0;
+    const needOccUpdate =
+      elapsedSec - cutout.lastOccSec >= 0.085 ||
+      headingDeltaOcc > 1.8 ||
+      Math.abs(weatherSum - cutout.lastOccWeatherSum) > 0.03;
 
-        positions[idx * 3] = dx * radius;
-        positions[idx * 3 + 1] = dy * radius;
-        positions[idx * 3 + 2] = dz * radius;
+    if (needPosUpdate || needOccUpdate) {
+      let anyVisibleVertex = false;
+      const invR = 1.0 / radius;
 
-        if (dy <= 0.002) {
-          clearances[idx] = 0.0;
-          continue;
+      for (let iy = 0; iy <= gridN; iy += 1) {
+        const v = ((iy / gridN) * 2.0 - 1.0) * halfSpan;
+        for (let ix = 0; ix <= gridN; ix += 1) {
+          const u = ((ix / gridN) * 2.0 - 1.0) * halfSpan;
+          const idx = iy * stride + ix;
+
+          let dx;
+          let dy;
+          let dz;
+          if (needPosUpdate) {
+            const rx = mx + u * ux + v * vx;
+            const ry = my + u * uy + v * vy;
+            const rz = mz + u * uz + v * vz;
+            const rLen = Math.hypot(rx, ry, rz) || 1.0;
+            dx = rx / rLen;
+            dy = ry / rLen;
+            dz = rz / rLen;
+
+            positions[idx * 3] = dx * radius;
+            positions[idx * 3 + 1] = dy * radius;
+            positions[idx * 3 + 2] = dz * radius;
+          } else {
+            dx = positions[idx * 3] * invR;
+            dy = positions[idx * 3 + 1] * invR;
+            dz = positions[idx * 3 + 2] * invR;
+          }
+
+          if (needOccUpdate) {
+            if (dy <= 0.002) {
+              clearances[idx] = 0.0;
+              continue;
+            }
+
+            this._probeDir.x = dx;
+            this._probeDir.y = dy;
+            this._probeDir.z = dz;
+            const clearance = this._skyClearanceForDir(
+              this._probeDir,
+              camOrigin,
+              cloudOccluder,
+              elapsedSec
+            );
+            const horizonFade = smoothstepJs(0.004, 0.065, dy);
+            const cloudFade = smoothstepJs(0.12, 0.52, clearance);
+            const vAlpha = horizonFade * cloudFade;
+            clearances[idx] = vAlpha;
+            if (vAlpha > 0.02) {
+              anyVisibleVertex = true;
+            }
+          } else if (clearances[idx] > 0.02) {
+            anyVisibleVertex = true;
+          }
         }
+      }
 
-        this._probeDir.x = dx;
-        this._probeDir.y = dy;
-        this._probeDir.z = dz;
-        const clearance = this._skyClearanceForDir(
-          this._probeDir,
-          camOrigin,
-          cloudOccluder,
-          elapsedSec
-        );
-        const horizonFade = smoothstepJs(0.004, 0.065, dy);
-        const cloudFade = smoothstepJs(0.12, 0.52, clearance);
-        const vAlpha = horizonFade * cloudFade;
-        clearances[idx] = vAlpha;
-        if (vAlpha > 0.02) {
-          anyVisibleVertex = true;
-        }
+      if (needPosUpdate) {
+        cutout.lastPosHeading = headingDeg;
+        cutout.lastPosLst = lstDeg;
+        cutout.lastPosLat = latDeg;
+        mesh.geometry.attributes.position.needsUpdate = true;
+      }
+      if (needOccUpdate) {
+        cutout.lastOccSec = elapsedSec;
+        cutout.lastOccHeading = headingDeg;
+        cutout.lastOccWeatherSum = weatherSum;
+        cutout.anyVisibleVertex = anyVisibleVertex;
+        mesh.geometry.attributes.aClearance.needsUpdate = true;
       }
     }
 
-    if (!anyVisibleVertex) {
+    if (!cutout.anyVisibleVertex) {
       mesh.visible = false;
       return;
     }
@@ -703,8 +776,6 @@ export class SkyDomeRenderer {
       starVis *
       (1.0 - 0.85 * this.curSeaFog) *
       fadeMultiplier;
-    mesh.geometry.attributes.position.needsUpdate = true;
-    mesh.geometry.attributes.aClearance.needsUpdate = true;
   }
 
   _generateAmbientStars(count) {
@@ -908,8 +979,30 @@ export class SkyDomeRenderer {
       .set(galVec.x, galVec.y, galVec.z)
       .normalize();
 
+    // Early out in full daylight when no stars, lines, cutouts, or sky labels can appear
+    const starVis = sun.starVisibility;
+    if (starVis <= 0.005) {
+      this.starPoints.visible = false;
+      this.constellationLines.visible = false;
+      this.focusLines.visible = false;
+      for (const cutout of Object.values(this.constellationCutouts)) {
+        cutout.mesh.visible = false;
+      }
+      if (this.labelLayerEl) {
+        for (const st of this.navStarList) {
+          const el = this.starLabelEls[st.id];
+          if (el && el.style.display !== 'none') {
+            el.style.display = 'none';
+          }
+        }
+      }
+      return;
+    }
+    this.starPoints.visible = true;
+
     // Determine active guidance stars for Easy-mode shimmer & Vigil tutorial focus
-    const activeStarIds = new Set();
+    const activeStarIds = this._activeStarIds;
+    activeStarIds.clear();
     if (vigilOverrides) {
       if (vigilOverrides.shimmerStarIds) {
         for (const id of vigilOverrides.shimmerStarIds) activeStarIds.add(id);
@@ -933,7 +1026,6 @@ export class SkyDomeRenderer {
       : showsSkyAnnotations(difficulty);
 
     // Update Named Navigation Stars (occluded by both 3D clouds & weather cloud patches)
-    const starVis = sun.starVisibility;
     const navWorldVecs = {};
 
     this.navStarList.forEach((st, idx) => {
@@ -970,36 +1062,93 @@ export class SkyDomeRenderer {
           : 0.0;
     });
 
-    // Update 480 Ambient Stars at the active latitude (occluded by 3D clouds & weather patches)
+    // Update 480 Ambient Stars at the active latitude (staggered 15 Hz cloud occlusion + cached positions)
     const navOffset = this.navStarList.length;
-    for (let i = 0; i < this.ambientStars.length; i += 1) {
+    const ambCount = this.ambientStars.length;
+    const weatherSum = this.curCurtain + this.curOvercast + this.curSeaFog;
+
+    const ambPosHeadingDelta = Number.isFinite(this._lastAmbientPosHeading)
+      ? Math.abs(((headingDeg - this._lastAmbientPosHeading + 540.0) % 360.0) - 180.0)
+      : 999.0;
+    const needAmbPos =
+      this._ambientStarsDirty ||
+      ambPosHeadingDelta > 0.008 ||
+      !Number.isFinite(this._lastAmbientPosLst) ||
+      Math.abs(sun.lstDeg - this._lastAmbientPosLst) > 0.015 ||
+      !Number.isFinite(this._lastAmbientPosLat) ||
+      Math.abs(latDeg - this._lastAmbientPosLat) > 0.015;
+
+    const ambOccHeadingDelta = Number.isFinite(this._lastAmbientOccHeading)
+      ? Math.abs(((headingDeg - this._lastAmbientOccHeading + 540.0) % 360.0) - 180.0)
+      : 999.0;
+    const refreshAllAmbOcc =
+      this._ambientStarsDirty ||
+      ambOccHeadingDelta > 2.2 ||
+      Math.abs(weatherSum - this._lastOccWeatherSum) > 0.03;
+
+    // Stagger ambient cloud raymarching: 1/4 of ambient stars per frame (~15 Hz full sweep at 60 FPS)
+    const sliceLen = Math.ceil(ambCount / 4);
+    const sliceStart = refreshAllAmbOcc ? 0 : this._ambientSliceCursor;
+    const sliceEnd = refreshAllAmbOcc
+      ? ambCount
+      : Math.min(ambCount, sliceStart + sliceLen);
+
+    for (let i = 0; i < ambCount; i += 1) {
       const amb = this.ambientStars[i];
       const idx = navOffset + i;
-      const st = computeStarAltAz(amb.raDeg, amb.decDeg, sun.lstDeg, latDeg);
-      const dir = altAzToDirectionVec3(st.altDeg, st.azDeg, headingDeg);
 
-      this.starPositions[idx * 3] = dir.x * STAR_RADIUS;
-      this.starPositions[idx * 3 + 1] = dir.y * STAR_RADIUS;
-      this.starPositions[idx * 3 + 2] = dir.z * STAR_RADIUS;
+      if (needAmbPos) {
+        const st = computeStarAltAz(amb.raDeg, amb.decDeg, sun.lstDeg, latDeg);
+        const dir = altAzToDirectionVec3(st.altDeg, st.azDeg, headingDeg);
+        this._ambientAltDegs[i] = st.altDeg;
+        this._ambientExtinctions[i] = st.extinctionFactor;
+        this._ambientDirX[i] = dir.x;
+        this._ambientDirY[i] = dir.y;
+        this._ambientDirZ[i] = dir.z;
+        this.starPositions[idx * 3] = dir.x * STAR_RADIUS;
+        this.starPositions[idx * 3 + 1] = dir.y * STAR_RADIUS;
+        this.starPositions[idx * 3 + 2] = dir.z * STAR_RADIUS;
+      }
 
-      if (starVis <= 0.005 || st.altDeg <= -0.5) {
+      if (this._ambientAltDegs[i] <= -0.5) {
         this.starAlphas[idx] = 0.0;
         this.starShimmers[idx] = 0.0;
         continue;
       }
 
-      const skyClearance = this._skyClearanceForDir(
-        dir,
-        camOrigin,
-        cloudOccluder,
-        elapsedSec
-      );
+      if (refreshAllAmbOcc || (i >= sliceStart && i < sliceEnd)) {
+        this._probeDir.x = this._ambientDirX[i];
+        this._probeDir.y = this._ambientDirY[i];
+        this._probeDir.z = this._ambientDirZ[i];
+        this._ambientClearances[i] = this._skyClearanceForDir(
+          this._probeDir,
+          camOrigin,
+          cloudOccluder,
+          elapsedSec
+        );
+      }
+
+      const skyClearance = this._ambientClearances[i];
       const cleanClearance =
         skyClearance < 0.08 ? 0.0 : smoothstepJs(0.08, 0.45, skyClearance) * skyClearance;
       this.starAlphas[idx] =
-        st.extinctionFactor * starVis * amb.baseAlpha * cleanClearance;
+        this._ambientExtinctions[i] * starVis * amb.baseAlpha * cleanClearance;
       this.starShimmers[idx] = 0.0;
     }
+
+    if (needAmbPos) {
+      this._lastAmbientPosHeading = headingDeg;
+      this._lastAmbientPosLst = sun.lstDeg;
+      this._lastAmbientPosLat = latDeg;
+    }
+    if (refreshAllAmbOcc) {
+      this._lastAmbientOccHeading = headingDeg;
+      this._lastOccWeatherSum = weatherSum;
+      this._ambientSliceCursor = 0;
+    } else {
+      this._ambientSliceCursor = sliceEnd >= ambCount ? 0 : sliceEnd;
+    }
+    this._ambientStarsDirty = false;
 
     this.starPoints.geometry.attributes.position.needsUpdate = true;
     this.starPoints.geometry.attributes.aAlpha.needsUpdate = true;
@@ -1149,13 +1298,13 @@ export class SkyDomeRenderer {
             showLabels ||
             (revealStarIds && revealStarIds.has(st.id)));
         if (!allowThisLabel || !info || info.altDeg < 1.2 || starVis < 0.16) {
-          el.style.display = 'none';
+          if (el.style.display !== 'none') el.style.display = 'none';
           continue;
         }
 
         // Check both the star's line of sight AND the label offset slightly above the star (sy - 16px)
         if (info.skyClearance < 0.34) {
-          el.style.display = 'none';
+          if (el.style.display !== 'none') el.style.display = 'none';
           continue;
         }
 

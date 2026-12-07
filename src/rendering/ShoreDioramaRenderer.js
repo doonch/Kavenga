@@ -29,10 +29,15 @@ import {
 import {
   applyDetailedIslandAlpha,
   createDetailedIslandAssembly,
+  disposeIslandAssembly,
   getIslandApproachOrientationRad,
   getIslandShoreRadiusM,
   hasDetailedIslandModel,
 } from './IslandTerrainBuilder.js';
+import {
+  applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
+} from './ProceduralTextures.js';
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -90,8 +95,10 @@ export class ShoreDioramaRenderer {
     this.root.add(this.shoreBirdGroup);
     this.shoreBirds = [];
 
-    // Cached canonical assemblies & 2D thumbnails keyed by islandId
+    // Bounded LRU cache of canonical assemblies & 2D thumbnails keyed by islandId
     this._assemblyCache = {};
+    this._assemblyCacheOrder = [];
+    this._maxCachedAssemblies = 3;
     this._thumbnailCache = {};
     this._thumbShared = null;
     this._thumbRigs = {};
@@ -250,16 +257,20 @@ export class ShoreDioramaRenderer {
 
   _buildObservatoryRingGroup() {
     const grp = new THREE.Group();
-    const coralMat = new THREE.MeshStandardMaterial({
-      color: 0xe6d4ae,
-      roughness: 0.92,
-      metalness: 0.02,
-    });
-    const basaltMat = new THREE.MeshStandardMaterial({
-      color: 0x353941,
-      roughness: 0.88,
-      metalness: 0.05,
-    });
+    const coralMat = applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0xe6d4ae,
+        roughness: 0.92,
+        metalness: 0.02,
+      })
+    );
+    const basaltMat = applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x353941,
+        roughness: 0.88,
+        metalness: 0.05,
+      })
+    );
     const grooveMat = new THREE.MeshBasicMaterial({
       color: 0x9b8259,
       side: THREE.DoubleSide,
@@ -419,6 +430,27 @@ export class ShoreDioramaRenderer {
       asm.group.rotation.y = getIslandApproachOrientationRad(islandId);
       applyDetailedIslandAlpha(asm, 1.0);
       this._assemblyCache[islandId] = asm;
+    }
+    const existingIdx = this._assemblyCacheOrder.indexOf(islandId);
+    if (existingIdx !== -1) {
+      this._assemblyCacheOrder.splice(existingIdx, 1);
+    }
+    this._assemblyCacheOrder.push(islandId);
+
+    while (this._assemblyCacheOrder.length > this._maxCachedAssemblies) {
+      let evicted = false;
+      for (let i = 0; i < this._assemblyCacheOrder.length - 1; i += 1) {
+        const candId = this._assemblyCacheOrder[i];
+        const candAsm = this._assemblyCache[candId];
+        if (candId !== this.currentIslandId && candAsm !== this._activeAssembly) {
+          this._assemblyCacheOrder.splice(i, 1);
+          delete this._assemblyCache[candId];
+          disposeIslandAssembly(candAsm);
+          evicted = true;
+          break;
+        }
+      }
+      if (!evicted) break;
     }
     return this._assemblyCache[islandId];
   }

@@ -25,6 +25,7 @@ import {
   createSculptedCargoBundleGroup,
   createSculptedRationBasketGroup,
 } from './VakaCargoPropsBuilder.js';
+import { optimizeStaticAssemblyMeshes } from './IslandSculptToolkit.js';
 
 export class VakaRenderer {
   constructor(scene) {
@@ -98,6 +99,47 @@ export class VakaRenderer {
     this._buildSteeringSweep();
     this._buildDeckReadinessProps();
     this._buildPlayerHelmStation();
+    this._optimizeStaticHullAndDeck();
+  }
+
+  _optimizeStaticHullAndDeck() {
+    const excludeSet = new Set([
+      ...this.tier2Gunwales,
+      ...Object.values(this.lashingMeshes).map((item) => item.mesh),
+      this.pouShadowBand,
+      this.sailPivot,
+      this.secondMastGroup,
+      this.sweepPivot,
+      this.pahuDrum,
+      ...this.rationBaskets,
+      ...this.cargoBundles,
+      ...Object.values(this.crewMeshes),
+      this.playerHelmGroup,
+    ].filter(Boolean));
+
+    optimizeStaticAssemblyMeshes(this.root, {
+      skipTerrainMesh: false,
+      excludeSet,
+      recordPropBoxes: false,
+    });
+    if (this.sailPivot) {
+      optimizeStaticAssemblyMeshes(this.sailPivot, {
+        skipTerrainMesh: false,
+        recordPropBoxes: false,
+      });
+    }
+    if (this.secondSailPivot) {
+      optimizeStaticAssemblyMeshes(this.secondSailPivot, {
+        skipTerrainMesh: false,
+        recordPropBoxes: false,
+      });
+    }
+    if (this.sweepPivot) {
+      optimizeStaticAssemblyMeshes(this.sweepPivot, {
+        skipTerrainMesh: false,
+        recordPropBoxes: false,
+      });
+    }
   }
 
   /**
@@ -1062,6 +1104,7 @@ export class VakaRenderer {
     this.sunLight.position.set(sunDir.x * 18.0, sunDir.y * 18.0, sunDir.z * 18.0);
     this.sunLight.target.position.set(0, 0.8, -0.2);
     this.sunLight.intensity = 1.65 * sun.daylightFactor;
+    this.sunLight.castShadow = sun.daylightFactor > 0.025;
     this.hemiLight.intensity = 0.26 + 0.68 * sun.daylightFactor;
 
     const shadow = oceanSim.deckShadow;

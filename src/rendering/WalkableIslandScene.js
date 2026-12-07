@@ -32,6 +32,11 @@ import {
   createDetailedIslandAssembly,
   getIslandApproachOrientationRad,
 } from './IslandTerrainBuilder.js';
+import { optimizeStaticAssemblyMeshes } from './IslandSculptToolkit.js';
+import {
+  applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
+} from './ProceduralTextures.js';
 import {
   createCarvedStandingStoneGroup,
   createKukuiTorchGroup,
@@ -113,6 +118,8 @@ export class WalkableIslandScene {
     this.marchingClouds = [];
     this._marchWindYawRad = 0.52;
     this.builtIslandId = null;
+    this._shoreSunDir = new THREE.Vector3(0.4, 0.72, -0.55).normalize();
+    this._projTmp = new THREE.Vector3();
 
     this._buildPlayerGroup();
     this._bindCameraPointerOrbit();
@@ -314,9 +321,17 @@ export class WalkableIslandScene {
     asm.group.rotation.y = getIslandApproachOrientationRad(resolvedId);
     asm.group.scale.setScalar(scale);
     asm.group.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.receiveShadow = true;
+      if (!obj.isMesh || !obj.material) return;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (
+        obj.userData?.isSurfEffect ||
+        mat?.isShaderMaterial ||
+        mat?.isMeshBasicMaterial ||
+        mat?.transparent
+      ) {
+        return;
       }
+      obj.receiveShadow = true;
     });
     this.root.add(asm.group);
 
@@ -324,6 +339,7 @@ export class WalkableIslandScene {
     this._bakeHeightGridFromCanonicalAssembly(asm.group);
 
     // 3. Crown island with its stationary peak cumulus 30m above the island's true high point
+    let peakCloudMesh = null;
     if (islDef?.hasPeakCloud) {
       const peakSculpt = createSculptedCloudMesh('peak', { opacity: 0.95 });
       peakSculpt.mesh.position.set(
@@ -333,6 +349,7 @@ export class WalkableIslandScene {
       );
       peakSculpt.mesh.scale.setScalar(1.2);
       this.peakCloudMat = peakSculpt.material;
+      peakCloudMesh = peakSculpt.mesh;
       this.root.add(peakSculpt.mesh);
     }
 
@@ -341,6 +358,26 @@ export class WalkableIslandScene {
 
     // 4. Add subtle diegetic POI threshold rings, teaching sand circle, NPCs & lagoon terns
     this._buildPoiMarkersAndAshoreProps(resolvedId);
+
+    // 5. Batch static ashore props (summit stone steps, kerbs, torch poles, standing stones, huts/frames)
+    const walkExclude = new Set(
+      [
+        this.playerGroup,
+        asm.group,
+        peakCloudMesh,
+        ...this.marchingClouds.map((mc) => mc.mesh),
+        ...this.npcEntries.map((npc) => npc.rig?.root),
+        ...this.lagoonTerns.map((lt) => lt.entry?.root),
+        ...this.torchFlames.map((tf) => tf.mesh),
+        ...Object.values(this.poiVisuals).map((pv) => pv.group),
+      ].filter(Boolean)
+    );
+    optimizeStaticAssemblyMeshes(this.root, {
+      skipTerrainMesh: false,
+      excludeSet: walkExclude,
+      recordPropBoxes: false,
+    });
+
     this._buildPoiWorldLabels();
   }
 
@@ -653,14 +690,18 @@ export class WalkableIslandScene {
       color: 0x5c381c,
       roughness: 0.9,
     });
-    const basaltMat = new THREE.MeshStandardMaterial({
-      color: 0x3c3936,
-      roughness: 0.92,
-    });
-    const coralStoneMat = new THREE.MeshStandardMaterial({
-      color: 0xe6decb,
-      roughness: 0.84,
-    });
+    const basaltMat = applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x3c3936,
+        roughness: 0.92,
+      })
+    );
+    const coralStoneMat = applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0xe6decb,
+        roughness: 0.84,
+      })
+    );
     const reedMat = new THREE.MeshStandardMaterial({
       color: 0xa6804e,
       roughness: 0.85,
@@ -1965,6 +2006,7 @@ export class WalkableIslandScene {
         this.playerPos.z + sz * 24.0
       );
       this.vakaRenderer.sunLight.intensity = 1.68 * sun.daylightFactor;
+      this.vakaRenderer.sunLight.castShadow = sun.daylightFactor > 0.025;
       this.vakaRenderer.hemiLight.intensity = 0.42 + 0.56 * sun.daylightFactor;
     }
 
@@ -1995,7 +2037,7 @@ export class WalkableIslandScene {
     if (this.detailedAssembly?.update) {
       const sun = oceanSim?.sunState;
       this.detailedAssembly.update(elapsedSec, {
-        sunDir: new THREE.Vector3(0.4, 0.72, -0.55).normalize(),
+        sunDir: this._shoreSunDir,
         daylight: sun?.daylightFactor ?? 0.92,
         twilight: sun?.twilightFactor ?? 0.14,
         alpha: 1.0,
@@ -2005,7 +2047,7 @@ export class WalkableIslandScene {
 
     if (this.peakCloudMat && oceanSim?.sunState) {
       updateCloudMaterialUniforms(this.peakCloudMat, {
-        sunDir: new THREE.Vector3(0.4, 0.72, -0.55).normalize(),
+        sunDir: this._shoreSunDir,
         daylight: oceanSim.sunState.daylightFactor,
         twilight: oceanSim.sunState.twilightFactor,
         opacity: 0.95,
@@ -2055,7 +2097,7 @@ export class WalkableIslandScene {
     }
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const proj = new THREE.Vector3();
+    const proj = this._projTmp;
 
     for (const poi of this.spec.pois) {
       const el = this.poiBadgeEls[poi.id];
@@ -2127,7 +2169,7 @@ export class WalkableIslandScene {
   _updateMarchingClouds(dt, elapsedSec, oceanSim) {
     if (!this.marchingClouds.length) return;
     const sun = oceanSim?.sunState;
-    const sunDir = new THREE.Vector3(0.4, 0.72, -0.55).normalize();
+    const sunDir = this._shoreSunDir;
     const daylight = sun?.daylightFactor ?? 0.92;
     const twilight = sun?.twilightFactor ?? 0.14;
 

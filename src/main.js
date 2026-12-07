@@ -2031,6 +2031,8 @@ class KavengaApp {
 
       this.vakaRenderer.sunLight.intensity =
         1.65 * this.oceanSim.sunState.daylightFactor;
+      this.vakaRenderer.sunLight.castShadow =
+        this.oceanSim.sunState.daylightFactor > 0.025;
       this.vakaRenderer.hemiLight.intensity =
         0.2 + 0.68 * this.oceanSim.sunState.daylightFactor;
 

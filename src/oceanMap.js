@@ -650,7 +650,11 @@ class KnownOceanMapApp {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isCompactPhoneScreen =
+      Math.min(window.screen?.width || 1000, window.screen?.height || 1000) <=
+      500;
+    const maxDpr = isCompactPhoneScreen ? 1.25 : 1.5;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(w, h);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;

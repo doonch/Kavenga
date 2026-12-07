@@ -5318,3 +5318,53 @@ textarea,
     max-height: min(74dvh, 330px);
   }
 }
+
+/* Mobile & tablet GPU compositor optimization:
+ * Avoid per-frame Gaussian backdrop-filter readbacks over the live 60 FPS WebGL canvas
+ * on touch devices (iPadOS / iOS / Android), compensating with richer dark tint opacity. */
+@media (hover: none), (pointer: coarse) {
+  .hud-voyage-badge,
+  .hud-icon-btn,
+  .hud-chant-banner,
+  .hud-trim-bar,
+  .landfall-overlay,
+  .landfall-overlay .landfall-card,
+  .shore-orbit-bar,
+  .shore-objectives-modal-card,
+  .island-hub-shell,
+  .vigil-top-bar,
+  .vigil-controls-card,
+  .walkable-island-btn,
+  .walkable-mode-wrap,
+  .walkable-reopen-pill,
+  .walkable-poi-popup,
+  .island-settings-btn,
+  .elder-vigil-prompt-backdrop,
+  .shore-objectives-card,
+  .celebration-banner,
+  .onboarding-card,
+  .walkable-thumbstick-ring {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .hud-voyage-badge,
+  .hud-icon-btn,
+  .hud-chant-banner,
+  .hud-trim-bar,
+  .shore-orbit-bar,
+  .walkable-island-btn,
+  .walkable-mode-wrap,
+  .island-settings-btn,
+  .shore-objectives-card,
+  .vigil-top-bar {
+    background: rgba(8, 18, 30, 0.88);
+  }
+
+  .island-hub-shell,
+  .vigil-controls-card,
+  .walkable-poi-popup,
+  .landfall-overlay .landfall-card {
+    background: rgba(10, 22, 36, 0.94);
+  }
+}

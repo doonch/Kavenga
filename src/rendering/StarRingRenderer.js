@@ -13,6 +13,10 @@
 import * as THREE from 'three';
 import { HORIZON_HOUSES } from '../data/constellationsData.js';
 import { altAzToDirectionVec3 } from '../simulation/celestialSim.js';
+import {
+  applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
+} from './ProceduralTextures.js';
 
 const STONE_RADIUS = 11.4;
 
@@ -37,11 +41,13 @@ export class StarRingRenderer {
   }
 
   _buildTerraceAndReef() {
-    const reefMat = new THREE.MeshStandardMaterial({
-      color: 0x151b22,
-      roughness: 0.94,
-      metalness: 0.04,
-    });
+    const reefMat = applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x151b22,
+        roughness: 0.94,
+        metalness: 0.04,
+      })
+    );
     const reefApron = new THREE.Mesh(
       new THREE.CylinderGeometry(15.6, 18.4, 0.55, 48),
       reefMat
@@ -66,11 +72,14 @@ export class StarRingRenderer {
     }
 
     // Packed dark volcanic-sand & coral-gravel terrace floor
-    const terraceMat = new THREE.MeshStandardMaterial({
-      color: 0x23201d,
-      roughness: 0.92,
-      metalness: 0.03,
-    });
+    const terraceMat = applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x23201d,
+        roughness: 0.92,
+        metalness: 0.03,
+      }),
+      { bumpScale: 0.28 }
+    );
     const terrace = new THREE.Mesh(
       new THREE.CylinderGeometry(12.6, 13.5, 0.42, 48),
       terraceMat
@@ -80,10 +89,12 @@ export class StarRingRenderer {
     this.group.add(terrace);
 
     // Fitted basalt curb ring
-    const curbMat = new THREE.MeshStandardMaterial({
-      color: 0x37332e,
-      roughness: 0.85,
-    });
+    const curbMat = applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x37332e,
+        roughness: 0.85,
+      })
+    );
     const curbRing = new THREE.Mesh(
       new THREE.TorusGeometry(12.05, 0.24, 10, 64),
       curbMat
@@ -93,10 +104,12 @@ export class StarRingRenderer {
     this.group.add(curbRing);
 
     // Central Wayfinder's Standing Stone Medallion & 12 shell-lime sight rays
-    const medallionMat = new THREE.MeshStandardMaterial({
-      color: 0x2f2c28,
-      roughness: 0.78,
-    });
+    const medallionMat = applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x2f2c28,
+        roughness: 0.78,
+      })
+    );
     const medallion = new THREE.Mesh(
       new THREE.CylinderGeometry(1.55, 1.72, 0.1, 36),
       medallionMat
@@ -137,17 +150,22 @@ export class StarRingRenderer {
   }
 
   _buildHorizonStones() {
-    const basaltBaseMat = new THREE.MeshStandardMaterial({
-      color: 0x3a3632,
-      roughness: 0.84,
-      metalness: 0.06,
-    });
-    const coralInlayBaseMat = new THREE.MeshStandardMaterial({
-      color: 0xe6cfa4,
-      emissive: 0x4a3516,
-      emissiveIntensity: 0.28,
-      roughness: 0.58,
-    });
+    const basaltBaseMat = applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x3a3632,
+        roughness: 0.84,
+        metalness: 0.06,
+      })
+    );
+    const coralInlayBaseMat = applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0xe6cfa4,
+        emissive: 0x4a3516,
+        emissiveIntensity: 0.28,
+        roughness: 0.58,
+      }),
+      { bumpScale: 0.14 }
+    );
 
     for (const house of HORIZON_HOUSES) {
       const isPivot = house.side.startsWith('pivot');

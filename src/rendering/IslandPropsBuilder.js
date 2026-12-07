@@ -9,6 +9,7 @@ import {
   createGiantPearlShellGroup,
   createGiantPearlValveGeometry,
 } from './IslandSculptToolkit.js';
+import { applyBasaltMaterialTextures } from './ProceduralTextures.js';
 
 export function makeStoneRockGeometry(radius = 0.35, seed = 0) {
   const geo = new THREE.IcosahedronGeometry(radius, 1);
@@ -287,7 +288,9 @@ export function createSailDyeVatsCluster(
 ) {
   const grp = new THREE.Group();
   const basaltMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b3938, roughness: 0.9 })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x3b3938, roughness: 0.9 })
+    )
   );
   const paddleMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x734a27, roughness: 0.82 })

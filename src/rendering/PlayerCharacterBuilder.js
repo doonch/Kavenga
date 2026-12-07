@@ -1856,6 +1856,27 @@ export function createPlayerCharacterRig(difficulty = Difficulty.EASY) {
     updateKahuTapaCloak(rig, 0.0, { windStrength: 0.5, walkAmount: 0.0, steerNorm: 0.0 });
   }
 
+  optimizeArticulatedCharacterRig(
+    rig,
+    [
+      root,
+      pelvisGroup,
+      torsoGroup,
+      headGroup,
+      arms.left.shoulderPivot,
+      arms.left.elbowPivot,
+      arms.right.shoulderPivot,
+      arms.right.elbowPivot,
+      legs.left.hipPivot,
+      legs.left.kneePivot,
+      legs.left.footGrp,
+      legs.right.hipPivot,
+      legs.right.kneePivot,
+      legs.right.footGrp,
+    ],
+    cloakData ? [cloakData.mesh, cloakData.pivot] : []
+  );
+
   return rig;
 }
 
@@ -2369,7 +2390,7 @@ export function createElderFemaleRig({ variant = 'kupuna_heiau' } = {}) {
     headGroup.add(flower);
   }
 
-  return {
+  const rig = {
     root,
     difficulty: spec.id,
     spec,
@@ -2381,6 +2402,321 @@ export function createElderFemaleRig({ variant = 'kupuna_heiau' } = {}) {
     cloakData: null,
     cloakMesh: null,
   };
+
+  optimizeArticulatedCharacterRig(rig, [
+    root,
+    pelvisGroup,
+    torsoGroup,
+    headGroup,
+    arms.left.shoulderPivot,
+    arms.left.elbowPivot,
+    arms.right.shoulderPivot,
+    arms.right.elbowPivot,
+    legs.left.hipPivot,
+    legs.left.kneePivot,
+    legs.left.footGrp,
+    legs.right.hipPivot,
+    legs.right.kneePivot,
+    legs.right.footGrp,
+  ]);
+
+  return rig;
+}
+
+/**
+ * Merges rigid static sub-meshes within each articulated character joint (`animatedPivots`)
+ * by baking untextured `MeshStandardMaterial` colors into linear vertex colors and sharing
+ * quantized PBR materials across the rig.
+ *
+ * Preserves exact joint animation hierarchy, dynamic meshes (e.g., billowing cloak),
+ * castShadow flags, backface culling (`side`), emissive tints, and `setPlayerCharacterOpacity`.
+ */
+export function optimizeArticulatedCharacterRig(
+  rig,
+  animatedPivots = [],
+  dynamicNodes = []
+) {
+  if (!rig?.root || animatedPivots.length === 0) return;
+
+  const pivotSet = new Set(animatedPivots.filter(Boolean));
+  const dynamicSet = new Set(dynamicNodes.filter(Boolean));
+
+  rig.root.updateMatrixWorld(true);
+
+  const sharedMats = new Map();
+  const getSharedBucketMaterial = (tierKey, side, flatShading, emissiveHex, emissiveIntensity) => {
+    const mKey = `${tierKey}|${side}|${flatShading ? 1 : 0}|${emissiveHex}|${emissiveIntensity.toFixed(2)}`;
+    let mat = sharedMats.get(mKey);
+    if (!mat) {
+      let roughness = 0.76;
+      let metalness = 0.02;
+      if (tierKey === 'glossy') {
+        roughness = 0.24;
+        metalness = 0.18;
+      } else if (tierKey === 'satin') {
+        roughness = 0.54;
+        metalness = 0.04;
+      }
+      mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness,
+        metalness,
+        side,
+        flatShading,
+        emissive: emissiveHex,
+        emissiveIntensity,
+      });
+      sharedMats.set(mKey, mat);
+    }
+    return mat;
+  };
+
+  const vPos = new THREE.Vector3();
+  const vNrm = new THREE.Vector3();
+  const nrmMat = new THREE.Matrix3();
+  const invPivot = new THREE.Matrix4();
+  const keptGeos = new Set();
+  const replacedGeos = [];
+  const replacedMats = new Set();
+
+  for (const pivot of pivotSet) {
+    invPivot.copy(pivot.matrixWorld).invert();
+    const owned = [];
+
+    const walkOwned = (node) => {
+      if (!node || dynamicSet.has(node)) return;
+      if (node !== pivot && pivotSet.has(node)) return;
+
+      if (node.isMesh) {
+        const g = node.geometry;
+        const m = node.material;
+        const canBake =
+          node.visible &&
+          !node.isInstancedMesh &&
+          !node.isSkinnedMesh &&
+          g &&
+          g.getAttribute('position') &&
+          m &&
+          !Array.isArray(m) &&
+          m.isMeshStandardMaterial &&
+          !m.map &&
+          !m.transparent;
+
+        if (canBake) {
+          const relMatrix = new THREE.Matrix4().multiplyMatrices(
+            invPivot,
+            node.matrixWorld
+          );
+          owned.push({ mesh: node, geo: g, mat: m, relMatrix });
+        } else if (g) {
+          keptGeos.add(g);
+        }
+      }
+
+      if (node.children) {
+        for (let i = 0; i < node.children.length; i += 1) {
+          walkOwned(node.children[i]);
+        }
+      }
+    };
+
+    walkOwned(pivot);
+    if (owned.length === 0) continue;
+
+    // Group owned rigid meshes by quantized PBR tier + side + flatShading + emissive
+    const buckets = new Map();
+    for (let i = 0; i < owned.length; i += 1) {
+      const item = owned[i];
+      const m = item.mat;
+      const r = m.roughness ?? 0.75;
+      const met = m.metalness ?? 0.02;
+      const tier =
+        r < 0.42 || met > 0.14 ? 'glossy' : r < 0.62 ? 'satin' : 'matte';
+      const emissiveHex = m.emissive ? m.emissive.getHex() : 0x000000;
+      const emissiveInt = emissiveHex !== 0 ? (m.emissiveIntensity ?? 1.0) : 0.0;
+      const side = m.side ?? THREE.FrontSide;
+      const flat = Boolean(m.flatShading);
+      const key = `${tier}|${side}|${flat ? 1 : 0}|${emissiveHex}|${emissiveInt.toFixed(2)}`;
+      let list = buckets.get(key);
+      if (!list) {
+        list = { tier, side, flat, emissiveHex, emissiveInt, items: [] };
+        buckets.set(key, list);
+      }
+      list.items.push(item);
+    }
+
+    for (const bucket of buckets.values()) {
+      const items = bucket.items;
+      if (items.length < 2) {
+        keptGeos.add(items[0].geo);
+        continue;
+      }
+
+      let totalVerts = 0;
+      let totalIndices = 0;
+      let anyCastShadow = false;
+      let anyReceiveShadow = false;
+
+      for (let i = 0; i < items.length; i += 1) {
+        const g = items[i].geo;
+        const pAttr = g.getAttribute('position');
+        if (!g.getAttribute('normal')) g.computeVertexNormals();
+        totalVerts += pAttr.count;
+        totalIndices += g.index ? g.index.count : pAttr.count;
+        if (items[i].mesh.castShadow) anyCastShadow = true;
+        if (items[i].mesh.receiveShadow) anyReceiveShadow = true;
+      }
+
+      const outPos = new Float32Array(totalVerts * 3);
+      const outNrm = new Float32Array(totalVerts * 3);
+      const outCol = new Float32Array(totalVerts * 3);
+      const outIdx =
+        totalVerts > 65535
+          ? new Uint32Array(totalIndices)
+          : new Uint16Array(totalIndices);
+
+      let vOffset = 0;
+      let iOffset = 0;
+
+      for (let b = 0; b < items.length; b += 1) {
+        const { mesh, geo, mat, relMatrix } = items[b];
+        const pAttr = geo.getAttribute('position');
+        const nAttr = geo.getAttribute('normal');
+        const cAttr = mat.vertexColors ? geo.getAttribute('color') : null;
+        const vCount = pAttr.count;
+
+        const mr = mat.color ? mat.color.r : 1.0;
+        const mg = mat.color ? mat.color.g : 1.0;
+        const mb = mat.color ? mat.color.b : 1.0;
+
+        nrmMat.getNormalMatrix(relMatrix);
+        const flipWinding = relMatrix.determinant() < 0;
+
+        for (let i = 0; i < vCount; i += 1) {
+          vPos.fromBufferAttribute(pAttr, i).applyMatrix4(relMatrix);
+          const dst3 = (vOffset + i) * 3;
+          outPos[dst3] = vPos.x;
+          outPos[dst3 + 1] = vPos.y;
+          outPos[dst3 + 2] = vPos.z;
+
+          vNrm.fromBufferAttribute(nAttr, i).applyMatrix3(nrmMat).normalize();
+          outNrm[dst3] = vNrm.x;
+          outNrm[dst3 + 1] = vNrm.y;
+          outNrm[dst3 + 2] = vNrm.z;
+
+          if (cAttr) {
+            outCol[dst3] = cAttr.getX(i) * mr;
+            outCol[dst3 + 1] = cAttr.getY(i) * mg;
+            outCol[dst3 + 2] = cAttr.getZ(i) * mb;
+          } else {
+            outCol[dst3] = mr;
+            outCol[dst3 + 1] = mg;
+            outCol[dst3 + 2] = mb;
+          }
+        }
+
+        if (geo.index) {
+          const srcIdx = geo.index.array;
+          for (let t = 0; t + 2 < srcIdx.length; t += 3) {
+            if (flipWinding) {
+              outIdx[iOffset] = srcIdx[t] + vOffset;
+              outIdx[iOffset + 1] = srcIdx[t + 2] + vOffset;
+              outIdx[iOffset + 2] = srcIdx[t + 1] + vOffset;
+            } else {
+              outIdx[iOffset] = srcIdx[t] + vOffset;
+              outIdx[iOffset + 1] = srcIdx[t + 1] + vOffset;
+              outIdx[iOffset + 2] = srcIdx[t + 2] + vOffset;
+            }
+            iOffset += 3;
+          }
+        } else {
+          for (let t = 0; t + 2 < vCount; t += 3) {
+            if (flipWinding) {
+              outIdx[iOffset] = vOffset + t;
+              outIdx[iOffset + 1] = vOffset + t + 2;
+              outIdx[iOffset + 2] = vOffset + t + 1;
+            } else {
+              outIdx[iOffset] = vOffset + t;
+              outIdx[iOffset + 1] = vOffset + t + 1;
+              outIdx[iOffset + 2] = vOffset + t + 2;
+            }
+            iOffset += 3;
+          }
+        }
+
+        vOffset += vCount;
+        // Preserve any non-merged child objects nested inside this mesh before detaching it
+        while (mesh.children && mesh.children.length > 0) {
+          pivot.attach(mesh.children[0]);
+        }
+        mesh.parent?.remove(mesh);
+        replacedGeos.push(geo);
+        replacedMats.add(mat);
+      }
+
+      const mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+      mergedGeo.setAttribute('normal', new THREE.BufferAttribute(outNrm, 3));
+      mergedGeo.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
+      mergedGeo.setIndex(new THREE.BufferAttribute(outIdx, 1));
+      mergedGeo.computeBoundingBox();
+      mergedGeo.computeBoundingSphere();
+
+      const sharedMat = getSharedBucketMaterial(
+        bucket.tier,
+        bucket.side,
+        bucket.flat,
+        bucket.emissiveHex,
+        bucket.emissiveInt
+      );
+      const mergedMesh = new THREE.Mesh(mergedGeo, sharedMat);
+      mergedMesh.castShadow = anyCastShadow;
+      mergedMesh.receiveShadow = anyReceiveShadow;
+      mergedMesh.name = 'char_rig_batch';
+      pivot.add(mergedMesh);
+    }
+  }
+
+  // Prune empty non-pivot intermediate Group wrappers
+  const pruneEmpty = (node) => {
+    if (!node.children) return;
+    for (let i = node.children.length - 1; i >= 0; i -= 1) {
+      const ch = node.children[i];
+      pruneEmpty(ch);
+      if (
+        ch.type === 'Group' &&
+        ch.children.length === 0 &&
+        !pivotSet.has(ch) &&
+        !dynamicSet.has(ch)
+      ) {
+        node.remove(ch);
+      }
+    }
+  };
+  pruneEmpty(rig.root);
+
+  // Dispose only replaced geometries & materials no longer referenced anywhere in the rig
+  const activeMats = new Set();
+  rig.root.traverse((obj) => {
+    if (obj.isMesh && obj.material) {
+      if (Array.isArray(obj.material)) {
+        for (const m of obj.material) if (m) activeMats.add(m);
+      } else {
+        activeMats.add(obj.material);
+      }
+    }
+  });
+  for (let i = 0; i < replacedGeos.length; i += 1) {
+    if (!keptGeos.has(replacedGeos[i])) {
+      replacedGeos[i].dispose();
+    }
+  }
+  for (const m of replacedMats) {
+    if (!activeMats.has(m)) {
+      m.dispose();
+    }
+  }
 }
 
 /**

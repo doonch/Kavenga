@@ -144,12 +144,50 @@ function extractPropBoxes(assemblyGroup, terrainMesh) {
   const boxes = [];
   const tempBox = new THREE.Box3();
   const size = new THREE.Vector3();
+  const instMat = new THREE.Matrix4();
+  const worldMat = new THREE.Matrix4();
 
   assemblyGroup.updateMatrixWorld(true);
   assemblyGroup.traverse((obj) => {
     if (!obj.isMesh || obj === terrainMesh) return;
     if (obj.material?.depthWrite === false) return; // skip water/foam sheets
+    if (Array.isArray(obj.userData?.propBoxes)) {
+      for (const b of obj.userData.propBoxes) {
+        tempBox.min.set(b.minX, b.minY, b.minZ);
+        tempBox.max.set(b.maxX, b.maxY, b.maxZ);
+        tempBox.applyMatrix4(obj.matrixWorld);
+        boxes.push({
+          minX: tempBox.min.x,
+          maxX: tempBox.max.x,
+          minY: tempBox.min.y,
+          maxY: tempBox.max.y,
+          minZ: tempBox.min.z,
+          maxZ: tempBox.max.z,
+          name: b.name || 'prop',
+        });
+      }
+      return;
+    }
     if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    if (obj.isInstancedMesh) {
+      for (let i = 0; i < obj.count; i += 1) {
+        obj.getMatrixAt(i, instMat);
+        worldMat.multiplyMatrices(obj.matrixWorld, instMat);
+        tempBox.copy(obj.geometry.boundingBox).applyMatrix4(worldMat);
+        tempBox.getSize(size);
+        if (size.y < 6.0 && Math.max(size.x, size.z) > 18.0) continue;
+        boxes.push({
+          minX: tempBox.min.x,
+          maxX: tempBox.max.x,
+          minY: tempBox.min.y,
+          maxY: tempBox.max.y,
+          minZ: tempBox.min.z,
+          maxZ: tempBox.max.z,
+          name: obj.name || 'prop',
+        });
+      }
+      return;
+    }
     tempBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
     tempBox.getSize(size);
     // Skip huge lagoon discs / barrier reef & surf collars spanning > 18m horizontally

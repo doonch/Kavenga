@@ -1711,6 +1711,7 @@ function buildHawaiiAssembly() {
       const puff = createSculptedCloudMesh(variantKey, { opacity: 0.56 });
       puff.mesh.castShadow = false;
       puff.mesh.receiveShadow = false;
+      puff.mesh.userData.dynamicMesh = true;
       trackMat(puff.material, 0.56);
       group.add(puff.mesh);
       steamPuffs.push({

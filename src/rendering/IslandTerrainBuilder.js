@@ -22,6 +22,10 @@ import { createAct3IslandAssembly } from './IslandAct3Builder.js';
 import { createRapaNuiIslandAssembly } from './IslandRapaNuiBuilder.js';
 import { enhanceIslandAssemblyWithLivingSurf } from './IslandSurfBuilder.js';
 import {
+  applyCoralSandMaterialTextures,
+  enhanceTerrainMaterialWithSandAndBasalt,
+} from './ProceduralTextures.js';
+import {
   addBroadleafTrees,
   addCoconutGroves,
   addCoastalScrub,
@@ -37,6 +41,7 @@ import {
   createMaterialTracker,
   createOrganicLagoonGeometry,
   createOrganicMotuGeometry,
+  optimizeStaticAssemblyMeshes,
 } from './IslandSculptToolkit.js';
 import {
   createCarvedStandingStoneGroup,
@@ -806,10 +811,39 @@ export function createDetailedIslandAssembly(islandId) {
   if (!asm) return asm;
   const islDef = ISLANDS[islandId];
   const basinDef = islDef ? OCEAN_BASINS[islDef.basinId] : null;
-  return enhanceIslandAssemblyWithLivingSurf(asm, {
+  const enhanced = enhanceIslandAssemblyWithLivingSurf(asm, {
     approachRotY: getIslandApproachOrientationRad(islandId),
     defaultSwellFromAz: basinDef?.defaultSwellFromAz ?? 135.0,
   });
+
+  // Enhance the canonical island terrain mesh with seamless procedural coral-sand & basalt PBR detail
+  let terrainMesh = null;
+  let maxVerts = 0;
+  enhanced.group.traverse((obj) => {
+    if (
+      obj.isMesh &&
+      !obj.isInstancedMesh &&
+      obj.geometry?.index &&
+      obj.geometry?.getAttribute('color') &&
+      !obj.userData?.isSurfEffect
+    ) {
+      const cnt = obj.geometry.getAttribute('position')?.count || 0;
+      if (cnt > maxVerts) {
+        maxVerts = cnt;
+        terrainMesh = obj;
+      }
+    }
+  });
+  if (terrainMesh?.material) {
+    enhanceTerrainMaterialWithSandAndBasalt(terrainMesh.material);
+  }
+
+  optimizeStaticAssemblyMeshes(enhanced.group, {
+    skipTerrainMesh: true,
+    recordPropBoxes: true,
+  });
+  applyDetailedIslandAlpha(enhanced, 1.0);
+  return enhanced;
 }
 
 function _buildDetailedIslandAssemblyCore(islandId) {
@@ -846,12 +880,14 @@ function _buildDetailedIslandAssemblyCore(islandId) {
   lagoonSurfaceMat.userData.baseOpacity = 0.52;
 
   const reefSandMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xe3d3a8,
-      roughness: 0.88,
-      transparent: true,
-      opacity: 1.0,
-    })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0xe3d3a8,
+        roughness: 0.88,
+        transparent: true,
+        opacity: 1.0,
+      })
+    )
   );
 
   const surfFoamMat = trackMat(
@@ -2019,9 +2055,60 @@ export function applyDetailedIslandAlpha(assembly, alpha) {
         mat.depthWrite = mat.uniforms.uOpacity.value > 0.45;
       }
     } else {
-      mat.opacity = base * a;
-      if (mat.userData?.baseOpacity === undefined) {
-        mat.depthWrite = a > 0.35;
+      const finalOpacity = base * a;
+      mat.opacity = finalOpacity;
+      const intrinsicallyTransparent =
+        mat.userData?.baseOpacity !== undefined &&
+        mat.userData.baseOpacity < 0.999;
+      const shouldBeTransparent =
+        intrinsicallyTransparent || finalOpacity < 0.999;
+      if (mat.transparent !== shouldBeTransparent) {
+        mat.transparent = shouldBeTransparent;
+        mat.needsUpdate = true;
+      }
+      if (!intrinsicallyTransparent) {
+        mat.depthWrite = shouldBeTransparent ? a > 0.35 : true;
+      }
+    }
+  }
+}
+
+/**
+ * Safely disposes an island assembly's owned GPU buffers & materials while
+ * preserving globally cached shared geometries (such as sculpted cloud meshes).
+ */
+export function disposeIslandAssembly(assembly) {
+  if (!assembly?.group) return;
+  const disposedGeos = new Set();
+  const disposedMats = new Set();
+  assembly.group.traverse((obj) => {
+    if (
+      obj.geometry &&
+      !obj.userData?.sharedGeometries &&
+      !disposedGeos.has(obj.geometry)
+    ) {
+      disposedGeos.add(obj.geometry);
+      obj.geometry.dispose?.();
+    }
+    const mats = Array.isArray(obj.material)
+      ? obj.material
+      : obj.material
+        ? [obj.material]
+        : [];
+    for (let i = 0; i < mats.length; i += 1) {
+      const m = mats[i];
+      if (m && !disposedMats.has(m)) {
+        disposedMats.add(m);
+        m.dispose?.();
+      }
+    }
+  });
+  if (Array.isArray(assembly.materials)) {
+    for (let i = 0; i < assembly.materials.length; i += 1) {
+      const m = assembly.materials[i];
+      if (m && !disposedMats.has(m)) {
+        disposedMats.add(m);
+        m.dispose?.();
       }
     }
   }

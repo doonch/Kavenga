@@ -21,6 +21,7 @@ import {
   createLoftedBodyPartGeometry,
   createPareuSkirtMesh,
   createTorsoCrossbodyBandMesh,
+  optimizeArticulatedCharacterRig,
 } from './PlayerCharacterBuilder.js';
 
 export const CREW_DESIGN_SPECS = Object.freeze({
@@ -989,11 +990,25 @@ export function createCrewCharacterRig(crewId = 'tama') {
     props = outfitTama(base, mats);
   }
 
-  return {
+  const rig = {
     ...base,
     crewId: spec.id,
     props,
   };
+
+  optimizeArticulatedCharacterRig(rig, [
+    base.root,
+    base.pelvisGroup,
+    base.torsoGroup,
+    base.headGroup,
+    base.arms.left.shoulderPivot,
+    base.arms.left.elbowPivot,
+    base.arms.right.shoulderPivot,
+    base.arms.right.elbowPivot,
+    props?.ponytailGroup || null,
+  ]);
+
+  return rig;
 }
 
 /**

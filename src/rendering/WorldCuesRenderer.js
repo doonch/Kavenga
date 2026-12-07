@@ -25,6 +25,7 @@ import { createSculptedPalmFrondGeometry } from './IslandSculptToolkit.js';
 import {
   applyDetailedIslandAlpha,
   createDetailedIslandAssembly,
+  disposeIslandAssembly,
   getIslandApproachOrientationRad,
   getIslandShoreRadiusM,
   hasDetailedIslandModel,
@@ -83,6 +84,8 @@ export class WorldCuesRenderer {
     this.fishAlpha = 0.0;
     this.frondAlpha = 0.0;
     this.detailedIslandPool = {};
+    this._detailedIslandOrder = [];
+    this._maxCachedIslands = 4;
     this._activeCloudOccluders = [];
     this._occluderPool = [];
     this._tradeVariantBag = [];
@@ -2260,6 +2263,31 @@ export class WorldCuesRenderer {
       const built = createDetailedIslandAssembly(islandId);
       built.group.rotation.y = getIslandApproachOrientationRad(islandId);
       this.detailedIslandPool[islandId] = built;
+    }
+    const existingIdx = this._detailedIslandOrder.indexOf(islandId);
+    if (existingIdx !== -1) {
+      this._detailedIslandOrder.splice(existingIdx, 1);
+    }
+    this._detailedIslandOrder.push(islandId);
+
+    // Bounded LRU eviction: never evict an island currently attached to an active beacon slot
+    while (this._detailedIslandOrder.length > this._maxCachedIslands) {
+      let evicted = false;
+      for (let i = 0; i < this._detailedIslandOrder.length - 1; i += 1) {
+        const candId = this._detailedIslandOrder[i];
+        const candAsm = this.detailedIslandPool[candId];
+        const inUse = this.islandSlots.some(
+          (slot) => slot.detailedAssembly === candAsm
+        );
+        if (!inUse) {
+          this._detailedIslandOrder.splice(i, 1);
+          delete this.detailedIslandPool[candId];
+          disposeIslandAssembly(candAsm);
+          evicted = true;
+          break;
+        }
+      }
+      if (!evicted) break;
     }
     return this.detailedIslandPool[islandId];
   }
