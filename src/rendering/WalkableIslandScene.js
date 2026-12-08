@@ -36,7 +36,9 @@ import { optimizeStaticAssemblyMeshes } from './IslandSculptToolkit.js';
 import {
   applyBasaltMaterialTextures,
   applyCoralSandMaterialTextures,
+  updateSharedFoliageWindTime,
 } from './ProceduralTextures.js';
+import { buildWalkableIslandLife } from './WalkableIslandLifeBuilder.js';
 import {
   createCarvedStandingStoneGroup,
   createKukuiTorchGroup,
@@ -118,6 +120,8 @@ export class WalkableIslandScene {
     this.marchingClouds = [];
     this._marchWindYawRad = 0.52;
     this.builtIslandId = null;
+    this.islandLife = null;
+    this._trailSamples = [];
     this._shoreSunDir = new THREE.Vector3(0.4, 0.72, -0.55).normalize();
     this._projTmp = new THREE.Vector3();
 
@@ -126,6 +130,10 @@ export class WalkableIslandScene {
   }
 
   _clearCurrentIslandContent() {
+    if (this.islandLife) {
+      this.islandLife.dispose?.();
+      this.islandLife = null;
+    }
     for (let i = this.root.children.length - 1; i >= 0; i -= 1) {
       const child = this.root.children[i];
       if (child !== this.playerGroup) {
@@ -156,6 +164,7 @@ export class WalkableIslandScene {
     this.marchingClouds = [];
     this.dyeBannerMat = null;
     this.detailedAssembly = null;
+    this._trailSamples = [];
   }
 
   _bakeHeightGridFromCanonicalAssembly(assemblyGroup) {
@@ -359,11 +368,25 @@ export class WalkableIslandScene {
     // 4. Add subtle diegetic POI threshold rings, teaching sand circle, NPCs & lagoon terns
     this._buildPoiMarkersAndAshoreProps(resolvedId);
 
+    // 4b. Mount Walk-Only Living Island Layer (Phases 1-3: instanced flora, village huts, GPU wildlife)
+    this.islandLife = buildWalkableIslandLife({
+      islandId: resolvedId,
+      islDef,
+      spec: this.spec,
+      detailedAssembly: asm,
+      getGroundHeight: (x, z) => this.getGroundHeight(x, z),
+      obstacles: this.obstacles,
+      birdPerchSpots: this.birdPerchSpots,
+      trailSamples: this._trailSamples,
+    });
+    this.root.add(this.islandLife.group);
+
     // 5. Batch static ashore props (summit stone steps, kerbs, torch poles, standing stones, huts/frames)
     const walkExclude = new Set(
       [
         this.playerGroup,
         asm.group,
+        this.islandLife.group,
         peakCloudMesh,
         ...this.marchingClouds.map((mc) => mc.mesh),
         ...this.npcEntries.map((npc) => npc.rig?.root),
@@ -629,6 +652,7 @@ export class WalkableIslandScene {
         const sz = p.z + nz * stagger;
         const sy = this.getGroundHeight(sx, sz);
         if (sy < 0.15) continue;
+        this._trailSamples.push({ x: sx, z: sz });
 
         // Estimate local forward slope so stepping stone hugs the hillside
         const fDist = 0.65;
@@ -952,144 +976,16 @@ export class WalkableIslandScene {
       }
     }
 
-    // Sculpted Birds wheeling above the shore & cove (with land/stand/takeoff lifecycle)
-    // On Manuae spawn 9 red Kura birds; on Kiritimati 12 mixed seabirds; on Rapa Nui 7 Sooty Terns (Manutara)
-    // wheeling above 'Orongo cliff rim, Motu Kao Kao & Motu Nui!
+    // Perch spots used by GPU-flapping instanced seabird flocks (WalkableIslandLifeBuilder)
     const isManuaeKura =
       this.builtIslandId === 'manuae' || islDef?.birdSpecies === 'red_kura';
     const isKiritimatiFlock = this.builtIslandId === 'kiritimati';
-    const isRapaNuiSooty = this.builtIslandId === 'rapa_nui';
     const useLargeRookery = isManuaeKura || isKiritimatiFlock;
-    const birdCount = isKiritimatiFlock
-      ? 12
-      : isManuaeKura
-        ? 9
-        : isRapaNuiSooty
-          ? 7
-          : 3;
-    const birdScale = isManuaeKura
-      ? 1.45
-      : isKiritimatiFlock
-        ? 1.32
-        : isRapaNuiSooty
-          ? 1.4
-          : 1.25;
     this.birdPerchSpots = this._findPerchSpots(
       useLargeRookery ? 16 : 6,
       useLargeRookery ? { minZ: -64.0, maxZ: 92.0, minX: -86.0, maxX: 86.0 } : null
     );
     if (this.worldCues) {
-      const rapaOrbits = [
-        { cx: -124.0, cz: 39.0, radius: 18.0, altY: 28.5, speed: 0.34 }, // Motu Kao Kao & 'Orongo cliff
-        { cx: -140.0, cz: 41.5, radius: 22.0, altY: 24.0, speed: 0.29 }, // Motu Nui rookery
-        { cx: -114.0, cz: 42.0, radius: 14.0, altY: 31.5, speed: 0.38 }, // Above 'Orongo Tangata Manu rim
-        { cx: -136.0, cz: 38.0, radius: 24.0, altY: 21.5, speed: 0.31 }, // Motu Iti / Motu Nui channel
-        { cx: -102.0, cz: 26.0, radius: 19.0, altY: 27.5, speed: 0.33 }, // Over Rano Kau reed caldera
-        { cx: -8.0, cz: 38.0, radius: 20.0, altY: 18.0, speed: 0.32 },   // Southern bay surf
-        { cx: 14.0, cz: 48.0, radius: 18.0, altY: 16.5, speed: 0.35 },   // Ahu Tongariki approach
-      ];
-      for (let i = 0; i < birdCount; i += 1) {
-        const species = isKiritimatiFlock
-          ? i % 3 === 0
-            ? 'red_kura'
-            : i % 3 === 1
-              ? 'white_tern'
-              : 'brown_booby'
-          : isManuaeKura
-            ? 'red_kura'
-            : isRapaNuiSooty
-              ? 'sooty_tern'
-              : i === 1
-                ? 'brown_booby'
-                : 'white_tern';
-        const entry = this.worldCues.createSeabird(species, { opaque: true });
-        entry.root.userData.sharedGeometries = true;
-        entry.root.scale.setScalar(birdScale);
-        this.root.add(entry.root);
-
-        const slot = i % 3;
-        const band = Math.floor(i / 3);
-        const rOrbit = isRapaNuiSooty ? rapaOrbits[i % rapaOrbits.length] : null;
-        const cx = rOrbit
-          ? rOrbit.cx
-          : useLargeRookery
-            ? -18.0 + slot * 24.0 + (band - 1) * 6.0
-            : -4.0 + i * 14.0;
-        const cz = rOrbit
-          ? rOrbit.cz
-          : useLargeRookery
-            ? this.spec.mooredCanoe.z - 14.0 - band * 32.0 - slot * 5.0
-            : this.spec.mooredCanoe.z - 4.0 - i * 5.0;
-        const radius = rOrbit
-          ? rOrbit.radius
-          : useLargeRookery
-            ? 16.0 + slot * 5.0 + band * 3.0
-            : 14.0 + i * 4.5;
-        const altY = rOrbit
-          ? rOrbit.altY
-          : useLargeRookery
-            ? 4.6 + (i % 4) * 1.35
-            : 14.5 + i * 2.4;
-        const speed = rOrbit
-          ? rOrbit.speed
-          : useLargeRookery
-            ? 0.32 + (i % 5) * 0.045
-            : 0.34 + i * 0.05;
-        const orbitAngle = useLargeRookery || isRapaNuiSooty
-          ? i * ((Math.PI * 2.0) / birdCount)
-          : i * 2.1;
-
-        let initState = 'flying';
-        let initPerch = null;
-        let initYaw = orbitAngle;
-        let stateTimer = useLargeRookery ? 1.5 + (i % 5) * 2.2 : 3.5 + i * 4.5;
-
-        // Seed up to 4 birds already perched/standing on sandy flats & rookery sandbars!
-        if (useLargeRookery && i < 4 && this.birdPerchSpots.length > 0) {
-          const openSpot = this.birdPerchSpots.find(
-            (s) =>
-              !s.occupiedBy &&
-              Math.hypot(s.x - this.spec.initialSpawn.x, s.z - this.spec.initialSpawn.z) > 6.5
-          );
-          if (openSpot) {
-            openSpot.occupiedBy = true;
-            initState = 'standing';
-            initPerch = openSpot;
-            initYaw = (i * 1.9) % (Math.PI * 2.0);
-            stateTimer = 5.0 + i * 2.4;
-            entry.root.position.set(
-              openSpot.x,
-              openSpot.y + (entry.standFootHeight ?? 0.13) * birdScale,
-              openSpot.z
-            );
-            entry.root.rotation.set(0.0, initYaw, 0.0);
-          }
-        }
-
-        const birdRecord = {
-          entry,
-          group: entry.root,
-          scale: birdScale,
-          cx,
-          cz,
-          radius,
-          altY,
-          speed,
-          phase: i * 1.45,
-          orbitAngle,
-          state: initState,
-          stateTimer,
-          stateProgress: 0.0,
-          stateDur: 1.0,
-          perchSpot: initPerch,
-          currentYaw: initYaw,
-        };
-        if (initPerch) {
-          initPerch.occupiedBy = birdRecord;
-        }
-        this.lagoonTerns.push(birdRecord);
-      }
-
       // On strictly Kaua'i and Rapa Nui, spawn 2 pelagic Ka'upu (Black-footed Albatross)
       // riding cliff & ocean updrafts in long dynamic-soaring banks without landing.
       if (this.builtIslandId === 'kauai' || this.builtIslandId === 'rapa_nui') {
@@ -2033,6 +1929,10 @@ export class WalkableIslandScene {
     }
 
     this._updateLagoonBirds(dt, elapsedSec);
+    updateSharedFoliageWindTime(elapsedSec);
+    if (this.islandLife) {
+      this.islandLife.update(dt, elapsedSec, this.playerPos);
+    }
 
     if (this.detailedAssembly?.update) {
       const sun = oceanSim?.sunState;

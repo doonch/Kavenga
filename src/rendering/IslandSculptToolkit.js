@@ -8,6 +8,13 @@ import {
   buildCircularBreakingSurfGeometry,
   createBreakingSurfShaderMaterial,
 } from './IslandSurfBuilder.js';
+import {
+  applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
+  applyThatchMaterialTextures,
+  applyTimberMaterialTextures,
+  applyWovenPandanusMaterialTextures,
+} from './ProceduralTextures.js';
 
 export function clamp01(v) {
   return Math.max(0.0, Math.min(1.0, v));
@@ -966,28 +973,37 @@ export function addRegionalHuts(group, trackMat, huts, style = 'society') {
   const isAtoll = style === 'atoll';
 
   const plinthMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: isMarquesan || isHawaiian ? 0x3b3835 : isAtoll ? 0xded6c1 : 0x8b7e6a,
-      roughness: 0.92,
-    })
+    (isAtoll ? applyCoralSandMaterialTextures : applyBasaltMaterialTextures)(
+      new THREE.MeshStandardMaterial({
+        color: isMarquesan || isHawaiian ? 0x3b3835 : isAtoll ? 0xded6c1 : 0x8b7e6a,
+        roughness: 0.92,
+      }),
+      { bumpScale: 0.28 }
+    )
   );
   const wallMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: isMarquesan ? 0x6b472a : isHawaiian ? 0x8f7248 : 0x967247,
-      roughness: 0.86,
-    })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: isMarquesan ? 0x6b472a : isHawaiian ? 0x8f7248 : 0x967247,
+        roughness: 0.86,
+      })
+    )
   );
   const roofMatA = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: isHawaiian ? 0xb89658 : isMarquesan ? 0xa97e46 : 0xc69a5b,
-      roughness: 0.88,
-    })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: isHawaiian ? 0xb89658 : isMarquesan ? 0xa97e46 : 0xc69a5b,
+        roughness: 0.88,
+      })
+    )
   );
   const roofMatB = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: isHawaiian ? 0xa38249 : 0xb28850,
-      roughness: 0.9,
-    })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: isHawaiian ? 0xa38249 : 0xb28850,
+        roughness: 0.9,
+      })
+    )
   );
 
   const plinthH = isMarquesan ? 0.95 : 0.32;
@@ -1001,7 +1017,9 @@ export function addRegionalHuts(group, trackMat, huts, style = 'society') {
   const eaveGeo = new THREE.CylinderGeometry(2.38, 2.66, 0.24, 4);
   const ridgeGeo = new THREE.BoxGeometry(0.16, 0.16, 3.85);
   const postMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.86 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.86 })
+    )
   );
   const doorMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1e1610, roughness: 0.95 })

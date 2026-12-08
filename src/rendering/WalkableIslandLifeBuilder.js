@@ -1,0 +1,2099 @@
+/**
+ * Walk-Only Living Island Layer for `WalkableIslandScene` (Phases 1, 2 & 3).
+ *
+ * Mounts exclusively in Walk Shore mode (zero cost in `map.html`, Shore Diorama, or
+ * Open-Sea Sailing) using `THREE.InstancedMesh` + GPU vertex-shader animation:
+ *  - Phase 1: Lush instanced vegetation (sword-ferns, tropical/steppe grass tufts,
+ *             banana/taro clusters, flowering hibiscus/tiare shrubs) with GPU wind sway.
+ *  - Phase 2: Regional walk-only village expansion (textured huts, woven lauhala mats,
+ *             fish-drying racks, umu fire rings) on all 15 inhabited islands.
+ *  - Phase 3: GPU-animated instanced wildlife (seabird flocks with soar/perch lifecycle,
+ *             lagoon reef fish schools, green sea turtles, scurrying beach crabs,
+ *             fluttering butterflies, and inhabited village chickens & pigs).
+ */
+
+import * as THREE from 'three';
+import {
+  applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
+  applyThatchMaterialTextures,
+  applyTimberMaterialTextures,
+  applyWovenPandanusMaterialTextures,
+  enhanceFoliageMaterialWithWind,
+} from './ProceduralTextures.js';
+
+// ---------------------------------------------------------------------------
+// Deterministic Seeded PRNG & Small Math Utilities
+// ---------------------------------------------------------------------------
+
+function hashString(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function makeRng(seed) {
+  let s = (seed || 1) >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296.0;
+  };
+}
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function mergeSimpleGeometries(items) {
+  // items: [{ geo, matrix, colorRgb }]
+  let totalVerts = 0;
+  let totalIdx = 0;
+  let hasColor = false;
+  for (const it of items) {
+    const p = it.geo.getAttribute('position');
+    if (!it.geo.getAttribute('normal')) it.geo.computeVertexNormals();
+    totalVerts += p.count;
+    totalIdx += it.geo.index ? it.geo.index.count : p.count;
+    if (it.colorRgb || it.geo.getAttribute('color')) hasColor = true;
+  }
+
+  const outPos = new Float32Array(totalVerts * 3);
+  const outNrm = new Float32Array(totalVerts * 3);
+  const outUv = new Float32Array(totalVerts * 2);
+  const outCol = hasColor ? new Float32Array(totalVerts * 3) : null;
+  const outIdx =
+    totalVerts > 65535
+      ? new Uint32Array(totalIdx)
+      : new Uint16Array(totalIdx);
+
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const nMat = new THREE.Matrix3();
+  const tmpCol = new THREE.Color();
+  let vOff = 0;
+  let iOff = 0;
+
+  for (const it of items) {
+    const { geo, matrix, colorRgb } = it;
+    const pAttr = geo.getAttribute('position');
+    const nAttr = geo.getAttribute('normal');
+    const uvAttr = geo.getAttribute('uv');
+    const cAttr = geo.getAttribute('color');
+    const count = pAttr.count;
+
+    if (matrix) nMat.getNormalMatrix(matrix);
+    const flip = matrix ? matrix.determinant() < 0 : false;
+    let cr = 1.0;
+    let cg = 1.0;
+    let cb = 1.0;
+    if (colorRgb !== undefined && colorRgb !== null) {
+      if (typeof colorRgb === 'number') {
+        tmpCol.setHex(colorRgb);
+        cr = tmpCol.r;
+        cg = tmpCol.g;
+        cb = tmpCol.b;
+      } else {
+        cr = colorRgb[0];
+        cg = colorRgb[1];
+        cb = colorRgb[2];
+      }
+    }
+
+    for (let i = 0; i < count; i += 1) {
+      v.fromBufferAttribute(pAttr, i);
+      if (matrix) v.applyMatrix4(matrix);
+      const d3 = (vOff + i) * 3;
+      outPos[d3] = v.x;
+      outPos[d3 + 1] = v.y;
+      outPos[d3 + 2] = v.z;
+
+      n.fromBufferAttribute(nAttr, i);
+      if (matrix) n.applyMatrix3(nMat).normalize();
+      outNrm[d3] = n.x;
+      outNrm[d3 + 1] = n.y;
+      outNrm[d3 + 2] = n.z;
+
+      const d2 = (vOff + i) * 2;
+      if (uvAttr) {
+        outUv[d2] = uvAttr.getX(i);
+        outUv[d2 + 1] = uvAttr.getY(i);
+      }
+
+      if (outCol) {
+        if (cAttr) {
+          outCol[d3] = cAttr.getX(i) * cr;
+          outCol[d3 + 1] = cAttr.getY(i) * cg;
+          outCol[d3 + 2] = cAttr.getZ(i) * cb;
+        } else {
+          outCol[d3] = cr;
+          outCol[d3 + 1] = cg;
+          outCol[d3 + 2] = cb;
+        }
+      }
+    }
+
+    if (geo.index) {
+      const idx = geo.index.array;
+      for (let t = 0; t + 2 < idx.length; t += 3) {
+        if (flip) {
+          outIdx[iOff] = idx[t] + vOff;
+          outIdx[iOff + 1] = idx[t + 2] + vOff;
+          outIdx[iOff + 2] = idx[t + 1] + vOff;
+        } else {
+          outIdx[iOff] = idx[t] + vOff;
+          outIdx[iOff + 1] = idx[t + 1] + vOff;
+          outIdx[iOff + 2] = idx[t + 2] + vOff;
+        }
+        iOff += 3;
+      }
+    } else {
+      for (let t = 0; t + 2 < count; t += 3) {
+        if (flip) {
+          outIdx[iOff] = vOff + t;
+          outIdx[iOff + 1] = vOff + t + 2;
+          outIdx[iOff + 2] = vOff + t + 1;
+        } else {
+          outIdx[iOff] = vOff + t;
+          outIdx[iOff + 1] = vOff + t + 1;
+          outIdx[iOff + 2] = vOff + t + 2;
+        }
+        iOff += 3;
+      }
+    }
+    vOff += count;
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(outNrm, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+  if (outCol) {
+    merged.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
+  }
+  merged.setIndex(new THREE.BufferAttribute(outIdx, 1));
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  return merged;
+}
+
+// ---------------------------------------------------------------------------
+// Shared Cached Prototype Geometries (Zero Duplication Across Island Loads!)
+// ---------------------------------------------------------------------------
+
+let sharedGeos = null;
+
+function createArchedBladeGeo(width, length, droop, segsY = 4) {
+  const g = new THREE.PlaneGeometry(width, length, 2, segsY);
+  g.translate(0, length * 0.5, 0);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const t = clamp(y / length, 0.0, 1.0);
+    // Taper to pointed leaf tip, V-fold cross section, graceful outward arch
+    const widthCurve = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.92 + 0.12);
+    const nx = x * Math.max(0.06, widthCurve);
+    const archZ = t * t * droop;
+    const vFoldY = Math.abs(nx) * 0.22;
+    const ny = y * (1.0 - 0.14 * t * t) - vFoldY;
+    pos.setXYZ(i, nx, Math.max(0.0, ny), archZ);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+function getSharedLifeGeometries() {
+  if (sharedGeos) return sharedGeos;
+
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const p = new THREE.Vector3();
+  const s = new THREE.Vector3(1, 1, 1);
+
+  // 1. Sword-Fern Rosette (8 arching pinnate-profile fronds)
+  const fernFrond = createArchedBladeGeo(0.28, 1.05, 0.56, 4);
+  const fernParts = [];
+  for (let i = 0; i < 8; i += 1) {
+    const yaw = (i / 8) * Math.PI * 2.0 + (i % 2) * 0.18;
+    const tilt = i % 2 === 0 ? 0.55 : 0.34;
+    const sc = i % 2 === 0 ? 1.0 : 0.78;
+    e.set(tilt, yaw, 0, 'YXZ');
+    q.setFromEuler(e);
+    p.set(0, 0.02, 0);
+    s.set(sc, sc, sc);
+    const mat = new THREE.Matrix4().compose(p, q, s);
+    fernParts.push({ geo: fernFrond, matrix: mat });
+  }
+  const fernGeo = mergeSimpleGeometries(fernParts);
+  fernFrond.dispose();
+
+  // 2. Tropical Grass / Coastal Tussock Clump (7 flared blades)
+  const grassBlade = createArchedBladeGeo(0.11, 0.68, 0.34, 3);
+  const grassParts = [];
+  for (let i = 0; i < 7; i += 1) {
+    const yaw = (i / 7) * Math.PI * 2.0 + (i % 3) * 0.21;
+    const tilt = 0.22 + (i % 3) * 0.16;
+    const sc = 0.78 + (i % 3) * 0.16;
+    e.set(tilt, yaw, 0, 'YXZ');
+    q.setFromEuler(e);
+    p.set(Math.cos(yaw) * 0.07, 0.0, Math.sin(yaw) * 0.07);
+    s.set(sc, sc, sc);
+    grassParts.push({ geo: grassBlade, matrix: new THREE.Matrix4().compose(p, q, s) });
+  }
+  const grassGeo = mergeSimpleGeometries(grassParts);
+  grassBlade.dispose();
+
+  // 3. Banana / Taro Broadleaf Paddle Cluster (5 broad arching leaves + short stalks)
+  const bananaLeaf = createArchedBladeGeo(0.56, 1.85, 0.88, 4);
+  const bananaParts = [];
+  for (let i = 0; i < 5; i += 1) {
+    const yaw = (i / 5) * Math.PI * 2.0 + 0.2;
+    const tilt = 0.28 + (i % 2) * 0.2;
+    const sc = 0.84 + (i % 3) * 0.12;
+    e.set(tilt, yaw, 0, 'YXZ');
+    q.setFromEuler(e);
+    p.set(Math.cos(yaw) * 0.06, 0.04, Math.sin(yaw) * 0.06);
+    s.set(sc, sc, sc);
+    bananaParts.push({ geo: bananaLeaf, matrix: new THREE.Matrix4().compose(p, q, s) });
+  }
+  const bananaGeo = mergeSimpleGeometries(bananaParts);
+  bananaLeaf.dispose();
+
+  // 4. Hibiscus / Tiare Flowering Shrub (3-lobe leafy bush + 6 blossom clusters)
+  const bushLobe = new THREE.IcosahedronGeometry(0.54, 1);
+  const bPos = bushLobe.attributes.position;
+  for (let i = 0; i < bPos.count; i += 1) {
+    const x = bPos.getX(i);
+    const y = bPos.getY(i);
+    const z = bPos.getZ(i);
+    const d = 0.88 + 0.2 * Math.sin(x * 5.1 + z * 3.7) * Math.cos(y * 4.3);
+    bPos.setXYZ(i, x * d, y * d * 0.78, z * d);
+  }
+  bushLobe.computeVertexNormals();
+  const shrubParts = [
+    [0.0, 0.42, 0.0, 1.05],
+    [0.4, 0.32, 0.22, 0.74],
+    [-0.36, 0.34, -0.24, 0.78],
+  ].map(([lx, ly, lz, lsc]) => {
+    m.compose(
+      new THREE.Vector3(lx, ly, lz),
+      new THREE.Quaternion(),
+      new THREE.Vector3(lsc, lsc, lsc)
+    );
+    return { geo: bushLobe, matrix: m.clone() };
+  });
+  const shrubGeo = mergeSimpleGeometries(shrubParts);
+  bushLobe.dispose();
+
+  const blossomSingle = new THREE.DodecahedronGeometry(0.11, 0);
+  const blossomParts = [
+    [0.24, 0.76, 0.28],
+    [-0.32, 0.68, 0.18],
+    [0.44, 0.56, -0.14],
+    [-0.14, 0.82, -0.28],
+    [0.06, 0.64, 0.46],
+    [-0.46, 0.52, -0.24],
+  ].map(([bx, by, bz]) => {
+    m.compose(
+      new THREE.Vector3(bx, by, bz),
+      new THREE.Quaternion(),
+      new THREE.Vector3(1.1, 0.65, 1.1)
+    );
+    return { geo: blossomSingle, matrix: m.clone() };
+  });
+  const blossomGeo = mergeSimpleGeometries(blossomParts);
+  blossomSingle.dispose();
+
+  // 5. Walk-Only Village Expansion Shared Prop Geometries
+  const matGeo = new THREE.BoxGeometry(2.35, 0.035, 1.65);
+  matGeo.translate(0, 0.02, 0);
+
+  // Fish-drying / net timber rack (2 A-frame end posts + crossbar + hanging fish/net strip)
+  const rackPost = new THREE.CylinderGeometry(0.055, 0.07, 1.78, 6);
+  const rackBar = new THREE.CylinderGeometry(0.045, 0.045, 2.45, 6);
+  rackBar.rotateZ(Math.PI * 0.5);
+  const rackParts = [
+    { geo: rackPost, matrix: new THREE.Matrix4().makeTranslation(-1.05, 0.86, 0) },
+    { geo: rackPost, matrix: new THREE.Matrix4().makeTranslation(1.05, 0.86, 0) },
+    { geo: rackBar, matrix: new THREE.Matrix4().makeTranslation(0, 1.56, 0) },
+    { geo: rackBar, matrix: new THREE.Matrix4().makeTranslation(0, 0.96, 0) },
+  ];
+  const dryingRackGeo = mergeSimpleGeometries(rackParts);
+  rackPost.dispose();
+  rackBar.dispose();
+
+  // Stone Umu cooking fire-pit ring (10 basalt cobblestones)
+  const stoneUnit = new THREE.DodecahedronGeometry(0.24, 0);
+  const umuParts = [];
+  for (let i = 0; i < 10; i += 1) {
+    const a = (i / 10) * Math.PI * 2.0;
+    const rad = 0.72 + (i % 2) * 0.05;
+    e.set(0.2, a, 0.15, 'YXZ');
+    q.setFromEuler(e);
+    p.set(Math.cos(a) * rad, 0.14, Math.sin(a) * rad);
+    s.set(1.15, 0.72, 0.95);
+    umuParts.push({ geo: stoneUnit, matrix: new THREE.Matrix4().compose(p, q, s) });
+  }
+  const umuRingGeo = mergeSimpleGeometries(umuParts);
+  stoneUnit.dispose();
+
+  // 6. GPU-Flapping Sculpted Seabird Prototype (wings extend along +-X; facing -Z)
+  // Wing vertices have |x| > 0.16 so vertex shader cleanly bends wings while keeping body rigid!
+  const birdGeoBySpecies = {};
+  const speciesPalettes = {
+    white_tern: { body: 0xf6f9fc, wingTip: 0xe4eef7, beak: 0x24313f, belly: 0xedf4fa },
+    brown_booby: { body: 0x4c3726, wingTip: 0x2f2116, beak: 0xc9b458, belly: 0xf3f5f7 },
+    red_kura: { body: 0xcf2b22, wingTip: 0x991914, beak: 0xe8b63a, belly: 0xe64632 },
+    sooty_tern: { body: 0x1d232b, wingTip: 0x12161c, beak: 0x1a1c20, belly: 0xf4f7fb },
+  };
+  for (const [spKey, pal] of Object.entries(speciesPalettes)) {
+    const parts = [];
+    // Streamlined fuselage body along Z
+    const body = new THREE.SphereGeometry(0.14, 8, 6);
+    body.scale(0.82, 0.68, 2.35);
+    parts.push({ geo: body, matrix: new THREE.Matrix4(), colorRgb: pal.body });
+
+    // Pale chest/belly keel
+    const belly = new THREE.SphereGeometry(0.11, 7, 5);
+    belly.scale(0.84, 0.55, 1.85);
+    parts.push({
+      geo: belly,
+      matrix: new THREE.Matrix4().makeTranslation(0, -0.045, -0.02),
+      colorRgb: pal.belly,
+    });
+
+    // Tapered beak (-Z)
+    const beak = new THREE.ConeGeometry(0.032, 0.22, 5);
+    beak.rotateX(-Math.PI * 0.5);
+    parts.push({
+      geo: beak,
+      matrix: new THREE.Matrix4().makeTranslation(0, 0.015, -0.38),
+      colorRgb: pal.beak,
+    });
+
+    // Forked tail (+Z)
+    const tail = new THREE.ConeGeometry(0.14, 0.34, 4);
+    tail.scale(1.2, 0.18, 1.0);
+    tail.rotateX(Math.PI * 0.5);
+    parts.push({
+      geo: tail,
+      matrix: new THREE.Matrix4().makeTranslation(0, 0.01, 0.38),
+      colorRgb: pal.body,
+    });
+
+    // Swept inner + outer wings along +-X (multi-segment plane for smooth GPU arc!)
+    for (const side of [-1, 1]) {
+      const wing = new THREE.BoxGeometry(0.76, 0.024, 0.24, 4, 1, 1);
+      const wPos = wing.attributes.position;
+      for (let i = 0; i < wPos.count; i += 1) {
+        const lx = wPos.getX(i); // -0.38 .. +0.38
+        const ly = wPos.getY(i);
+        const lz = wPos.getZ(i);
+        const spanT = (lx + 0.38) / 0.76; // 0 = shoulder, 1 = wingtip
+        const wx = side * (0.09 + spanT * 0.78);
+        const sweepZ = spanT * 0.16 + spanT * spanT * 0.08;
+        const chordScale = 1.0 - spanT * 0.62;
+        const dihedralY = Math.sin(spanT * Math.PI * 0.85) * 0.05;
+        wPos.setXYZ(i, wx, ly * (1.0 - 0.5 * spanT) + dihedralY, lz * chordScale + sweepZ);
+      }
+      wing.computeVertexNormals();
+      parts.push({ geo: wing, matrix: new THREE.Matrix4(), colorRgb: pal.wingTip });
+    }
+
+    birdGeoBySpecies[spKey] = mergeSimpleGeometries(parts);
+    for (const pt of parts) pt.geo.dispose();
+  }
+
+  // 7. Shallow Lagoon Tropical Reef Fish Prototype (facing -Z, tail at +Z)
+  const fishBody = new THREE.SphereGeometry(0.11, 8, 6);
+  fishBody.scale(0.38, 0.85, 2.1);
+  const fishTail = new THREE.ConeGeometry(0.095, 0.16, 4);
+  fishTail.scale(0.22, 1.2, 1.0);
+  fishTail.rotateX(-Math.PI * 0.5);
+  const fishDorsal = new THREE.ConeGeometry(0.05, 0.14, 4);
+  fishDorsal.scale(0.25, 1.0, 1.6);
+  const fishGeo = mergeSimpleGeometries([
+    { geo: fishBody, matrix: new THREE.Matrix4(), colorRgb: 0xffffff },
+    { geo: fishTail, matrix: new THREE.Matrix4().makeTranslation(0, 0, 0.24), colorRgb: 0xffe478 },
+    { geo: fishDorsal, matrix: new THREE.Matrix4().makeTranslation(0, 0.09, 0.02), colorRgb: 0xfff0aa },
+  ]);
+  fishBody.dispose();
+  fishTail.dispose();
+  fishDorsal.dispose();
+
+  // 8. Gliding Green Sea Turtle (Honu) Prototype (facing -Z, flippers along +-X)
+  const shell = new THREE.SphereGeometry(0.46, 10, 7);
+  shell.scale(0.88, 0.34, 1.18);
+  const turtleHead = new THREE.SphereGeometry(0.14, 7, 6);
+  turtleHead.scale(0.85, 0.72, 1.25);
+  const flipperF = new THREE.BoxGeometry(0.48, 0.045, 0.18, 3, 1, 1);
+  const flipperR = new THREE.BoxGeometry(0.26, 0.038, 0.13, 2, 1, 1);
+  const turtleParts = [
+    { geo: shell, matrix: new THREE.Matrix4(), colorRgb: 0x3b593c },
+    { geo: turtleHead, matrix: new THREE.Matrix4().makeTranslation(0, 0.02, -0.58), colorRgb: 0x5c7348 },
+    {
+      geo: flipperF,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(-0.46, -0.02, -0.22),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, -0.08)),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0x516842,
+    },
+    {
+      geo: flipperF,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(0.46, -0.02, -0.22),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.35, 0.08)),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0x516842,
+    },
+    {
+      geo: flipperR,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(-0.28, -0.03, 0.44),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.4, 0)),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0x4b613d,
+    },
+    {
+      geo: flipperR,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(0.28, -0.03, 0.44),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0)),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0x4b613d,
+    },
+  ];
+  const turtleGeo = mergeSimpleGeometries(turtleParts);
+  shell.dispose();
+  turtleHead.dispose();
+  flipperF.dispose();
+  flipperR.dispose();
+
+  // 9. Scurrying Beach Crab Prototype
+  const crabShell = new THREE.SphereGeometry(0.11, 7, 5);
+  crabShell.scale(1.25, 0.52, 0.92);
+  const crabLeg = new THREE.BoxGeometry(0.16, 0.022, 0.024);
+  const crabClaw = new THREE.SphereGeometry(0.05, 6, 5);
+  const crabParts = [
+    { geo: crabShell, matrix: new THREE.Matrix4().makeTranslation(0, 0.06, 0), colorRgb: 0xd95f36 },
+    { geo: crabClaw, matrix: new THREE.Matrix4().makeTranslation(-0.13, 0.07, -0.09), colorRgb: 0xe67a45 },
+    { geo: crabClaw, matrix: new THREE.Matrix4().makeTranslation(0.13, 0.07, -0.09), colorRgb: 0xe67a45 },
+  ];
+  for (const side of [-1, 1]) {
+    for (let l = 0; l < 3; l += 1) {
+      crabParts.push({
+        geo: crabLeg,
+        matrix: new THREE.Matrix4().compose(
+          new THREE.Vector3(side * 0.14, 0.04, -0.04 + l * 0.055),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, side * (0.2 - l * 0.2), side * -0.35)),
+          new THREE.Vector3(1, 1, 1)
+        ),
+        colorRgb: 0xb84624,
+      });
+    }
+  }
+  const crabGeo = mergeSimpleGeometries(crabParts);
+  crabShell.dispose();
+  crabLeg.dispose();
+  crabClaw.dispose();
+
+  // 10. Fluttering Tropical Butterfly Prototype (wings along +-X)
+  const bfWing = new THREE.PlaneGeometry(0.16, 0.14, 2, 1);
+  bfWing.rotateX(-Math.PI * 0.5);
+  const bfGeo = mergeSimpleGeometries([
+    { geo: bfWing, matrix: new THREE.Matrix4().makeTranslation(-0.085, 0, 0), colorRgb: 0xffffff },
+    { geo: bfWing, matrix: new THREE.Matrix4().makeTranslation(0.085, 0, 0), colorRgb: 0xffffff },
+  ]);
+  bfWing.dispose();
+
+  // 11. Village Polynesian Junglefowl Chicken (Moa) Prototype (facing -Z)
+  const chkBody = new THREE.SphereGeometry(0.15, 7, 6);
+  chkBody.scale(0.76, 0.86, 1.22);
+  const chkHead = new THREE.SphereGeometry(0.075, 6, 5);
+  const chkComb = new THREE.BoxGeometry(0.025, 0.05, 0.07);
+  const chkTail = new THREE.ConeGeometry(0.08, 0.24, 5);
+  chkTail.rotateX(0.65);
+  const chkLeg = new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4);
+  const chickenGeo = mergeSimpleGeometries([
+    { geo: chkBody, matrix: new THREE.Matrix4().makeTranslation(0, 0.22, 0), colorRgb: 0xb85b28 },
+    { geo: chkHead, matrix: new THREE.Matrix4().makeTranslation(0, 0.36, -0.15), colorRgb: 0xd99034 },
+    { geo: chkComb, matrix: new THREE.Matrix4().makeTranslation(0, 0.43, -0.15), colorRgb: 0xc92a22 },
+    { geo: chkTail, matrix: new THREE.Matrix4().makeTranslation(0, 0.34, 0.17), colorRgb: 0x1e2c2a },
+    { geo: chkLeg, matrix: new THREE.Matrix4().makeTranslation(-0.045, 0.08, 0), colorRgb: 0xd1a243 },
+    { geo: chkLeg, matrix: new THREE.Matrix4().makeTranslation(0.045, 0.08, 0), colorRgb: 0xd1a243 },
+  ]);
+  chkBody.dispose();
+  chkHead.dispose();
+  chkComb.dispose();
+  chkTail.dispose();
+  chkLeg.dispose();
+
+  // 12. Polynesian Village Pig (Pua'a) Prototype (facing -Z)
+  const pigBody = new THREE.SphereGeometry(0.28, 8, 6);
+  pigBody.scale(0.84, 0.82, 1.38);
+  const pigHead = new THREE.SphereGeometry(0.17, 7, 6);
+  pigHead.scale(0.9, 0.85, 1.1);
+  const pigSnout = new THREE.CylinderGeometry(0.065, 0.075, 0.12, 7);
+  pigSnout.rotateX(Math.PI * 0.5);
+  const pigLeg = new THREE.CylinderGeometry(0.042, 0.032, 0.24, 5);
+  const pigGeo = mergeSimpleGeometries([
+    { geo: pigBody, matrix: new THREE.Matrix4().makeTranslation(0, 0.34, 0), colorRgb: 0x3a302b },
+    { geo: pigHead, matrix: new THREE.Matrix4().makeTranslation(0, 0.38, -0.36), colorRgb: 0x3f342e },
+    { geo: pigSnout, matrix: new THREE.Matrix4().makeTranslation(0, 0.33, -0.52), colorRgb: 0x6e544a },
+    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(-0.14, 0.12, -0.2), colorRgb: 0x2b2420 },
+    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(0.14, 0.12, -0.2), colorRgb: 0x2b2420 },
+    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(-0.14, 0.12, 0.2), colorRgb: 0x2b2420 },
+    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(0.14, 0.12, 0.2), colorRgb: 0x2b2420 },
+  ]);
+  pigBody.dispose();
+  pigHead.dispose();
+  pigSnout.dispose();
+  pigLeg.dispose();
+
+  // Regional hut part prototypes (cached once!)
+  const hutStyles = {};
+  for (const style of ['society', 'atoll', 'marquesan', 'hawaiian']) {
+    const isMarq = style === 'marquesan';
+    const isHaw = style === 'hawaiian';
+    const isAtoll = style === 'atoll';
+    const plinthH = isMarq ? 0.92 : isHaw ? 0.42 : 0.34;
+    const wallH = isHaw ? 0.78 : isAtoll ? 1.18 : 1.35;
+    const roofH = isMarq ? 2.45 : isHaw ? 2.38 : 1.85;
+
+    const plinthGeo = new THREE.BoxGeometry(3.35, plinthH + 1.1, 4.25);
+    plinthGeo.translate(0, plinthH * 0.5 - 0.55, 0);
+
+    const wallGeo = new THREE.BoxGeometry(2.48, wallH, 3.22);
+    wallGeo.translate(0, plinthH + wallH * 0.5, 0);
+
+    const postSingle = new THREE.CylinderGeometry(0.068, 0.082, wallH + 0.22, 6);
+    const postItems = [
+      [-1.34, -1.72],
+      [1.34, -1.72],
+      [-1.34, 0.0],
+      [1.34, 0.0],
+      [-1.34, 1.72],
+      [1.34, 1.72],
+    ].map(([px, pz]) => ({
+      geo: postSingle,
+      matrix: new THREE.Matrix4().makeTranslation(px, plinthH + (wallH + 0.22) * 0.5, pz),
+    }));
+    const postsGeo = mergeSimpleGeometries(postItems);
+    postSingle.dispose();
+
+    const roofCone = new THREE.ConeGeometry(2.62, roofH, 4);
+    roofCone.rotateY(Math.PI * 0.25);
+    roofCone.scale(0.95, 1.0, 1.24);
+    roofCone.translate(0, plinthH + wallH + roofH * 0.46, 0);
+
+    const ridge = new THREE.BoxGeometry(0.18, 0.18, 3.4);
+    ridge.translate(0, plinthH + wallH + roofH * 0.92, 0);
+    const roofGeo = mergeSimpleGeometries([
+      { geo: roofCone, matrix: new THREE.Matrix4() },
+      { geo: ridge, matrix: new THREE.Matrix4() },
+    ]);
+    roofCone.dispose();
+    ridge.dispose();
+
+    hutStyles[style] = { plinthGeo, postsGeo, wallGeo, roofGeo };
+  }
+
+  sharedGeos = {
+    fernGeo,
+    grassGeo,
+    bananaGeo,
+    shrubGeo,
+    blossomGeo,
+    matGeo,
+    dryingRackGeo,
+    umuRingGeo,
+    birdGeoBySpecies,
+    fishGeo,
+    turtleGeo,
+    crabGeo,
+    bfGeo,
+    chickenGeo,
+    pigGeo,
+    hutStyles,
+  };
+  return sharedGeos;
+}
+
+// ---------------------------------------------------------------------------
+// GPU Vertex-Shader Wildlife Materials (Flap / Swim / Flutter / Bob)
+// ---------------------------------------------------------------------------
+
+function createGpuAnimatedWildlifeMaterial({
+  mode, // 'bird' | 'fish' | 'turtle' | 'butterfly' | 'bob'
+  timeUniform,
+  roughness = 0.72,
+  side = THREE.FrontSide,
+}) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness,
+    metalness: 0.04,
+    side,
+  });
+  mat.customProgramCacheKey = () => `kavenga_wildlife_${mode}_v1`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWildTime = timeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform float uWildTime;
+        attribute vec3 aAnim;
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        {
+          float phase = aAnim.x;
+          float freq = aAnim.y;
+          float amp = aAnim.z;
+          ${
+            mode === 'bird'
+              ? /* glsl */ `
+          float wingSpan = max(0.0, abs(position.x) - 0.14);
+          if (wingSpan > 0.001 && amp > 0.001) {
+            float beat = sin(uWildTime * freq + phase);
+            float bend = beat * amp * wingSpan * 0.92;
+            transformed.y += bend;
+            transformed.x -= sign(position.x) * abs(bend) * 0.22;
+          }
+          `
+              : mode === 'fish'
+                ? /* glsl */ `
+          float tailMask = clamp((position.z + 0.12) / 0.42, 0.0, 1.0);
+          transformed.x += sin(uWildTime * freq + phase - position.z * 9.5) * amp * tailMask * tailMask;
+          `
+                : mode === 'turtle'
+                  ? /* glsl */ `
+          float flipSpan = max(0.0, abs(position.x) - 0.24);
+          if (flipSpan > 0.001) {
+            float stroke = sin(uWildTime * freq + phase);
+            transformed.y += stroke * amp * flipSpan;
+            transformed.z += cos(uWildTime * freq + phase) * amp * flipSpan * 0.45;
+          }
+          `
+                  : mode === 'butterfly'
+                    ? /* glsl */ `
+          float bfSpan = abs(position.x);
+          float flap = sin(uWildTime * freq + phase) * amp;
+          transformed.y += sin(flap) * bfSpan;
+          transformed.x = sign(position.x) * cos(flap) * bfSpan;
+          `
+                    : /* glsl */ `
+          // Gentle head-peck / foraging bob on ground animals
+          float headMask = clamp((-position.z - 0.06) / 0.35, 0.0, 1.0);
+          float peck = max(0.0, sin(uWildTime * freq + phase));
+          transformed.y -= peck * peck * amp * headMask;
+          `
+          }
+        }
+        `
+      );
+  };
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// Island Regional Style & Biome Classifier
+// ---------------------------------------------------------------------------
+
+function resolveIslandBiomeProfile(islandId, islDef) {
+  const isAtoll = islDef?.archetype === 'coral_atoll';
+  const isRapaNui = islandId === 'rapa_nui';
+  const basin = islDef?.basinId || 'act1_raiatea';
+  let hutStyle = 'society';
+  if (isAtoll) hutStyle = 'atoll';
+  else if (basin === 'act2_nuku_hiva') hutStyle = 'marquesan';
+  else if (basin === 'act3_mist_isles') hutStyle = 'hawaiian';
+
+  return {
+    inhabited: Boolean(islDef?.inhabited),
+    isAtoll,
+    isRapaNui,
+    hutStyle,
+    lush: !isAtoll && !isRapaNui,
+    grassColors: isRapaNui
+      ? [0x9e9548, 0xb2a14c, 0x80873c, 0xc0aa58]
+      : isAtoll
+        ? [0x6e8c3e, 0x849e48, 0x5c7c34, 0x9ca652]
+        : [0x3c7d2c, 0x4f9134, 0x2f6c25, 0x629e3b],
+    fernColors: isRapaNui
+      ? [0x587634, 0x68843c, 0x48662c]
+      : [0x2c7829, 0x3b8c32, 0x236624, 0x4a9b38],
+    blossomColors:
+      hutStyle === 'hawaiian'
+        ? [0xd92525, 0xf24438, 0xf5b731, 0xf7f2e8]
+        : hutStyle === 'marquesan'
+          ? [0xf4f0e4, 0xe84b3c, 0xf0a630, 0xeb6786]
+          : [0xf7f5ed, 0xe83b5c, 0xf57438, 0xf6c942],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Main Builder: Builds Phases 1, 2 & 3 Walk-Only Layer for Any Island
+// ---------------------------------------------------------------------------
+
+export function buildWalkableIslandLife({
+  islandId,
+  islDef,
+  spec,
+  detailedAssembly,
+  getGroundHeight,
+  obstacles,
+  birdPerchSpots = [],
+  trailSamples = [],
+}) {
+  const rng = makeRng(hashString(`kavenga_life_${islandId}`));
+  const geos = getSharedLifeGeometries();
+  const biome = resolveIslandBiomeProfile(islandId, islDef);
+
+  const group = new THREE.Group();
+  group.name = `walkable_life_${islandId}`;
+  // All geometries come from cached sharedGeos — prevent WalkableIslandScene from disposing them!
+  group.userData.sharedGeometries = true;
+
+  const wildTimeUniform = { value: 0.0 };
+  const ownedMaterials = [];
+  const trackOwnedMat = (mat) => {
+    ownedMaterials.push(mat);
+    return mat;
+  };
+
+  // --- Spatial Clearance Helper (never blocks spawns, POIs, trails, or canonical props!) ---
+  const blockedCircles = [];
+  const addBlocked = (x, z, r) => blockedCircles.push({ x, z, r });
+
+  if (spec?.initialSpawn) addBlocked(spec.initialSpawn.x, spec.initialSpawn.z, 8.2);
+  if (spec?.vigilExitSpawn) addBlocked(spec.vigilExitSpawn.x, spec.vigilExitSpawn.z, 7.6);
+  if (spec?.mooredCanoe) addBlocked(spec.mooredCanoe.x, spec.mooredCanoe.z, 8.5);
+  if (Array.isArray(spec?.pois)) {
+    for (const poi of spec.pois) {
+      const r =
+        poi.kind === 'circle'
+          ? 11.8
+          : Math.max(6.8, (poi.triggerRadiusM || 3.5) + 3.0);
+      addBlocked(poi.x, poi.z, r);
+    }
+  }
+  if (Array.isArray(spec?.extraNpcs)) {
+    for (const npc of spec.extraNpcs) addBlocked(npc.x, npc.z, 2.8);
+  }
+  if (Array.isArray(obstacles)) {
+    for (const ob of obstacles) addBlocked(ob.x, ob.z, (ob.r || 1.0) + 1.2);
+  }
+  for (const pt of trailSamples) {
+    addBlocked(pt.x, pt.z, 3.0);
+  }
+
+  // Collect canonical prop bounding boxes in WalkableIslandScene space
+  const propBoxes = [];
+  if (detailedAssembly?.group) {
+    detailedAssembly.group.updateMatrixWorld(true);
+    let terrainMesh = null;
+    let maxVerts = 0;
+    detailedAssembly.group.traverse((obj) => {
+      if (
+        obj.isMesh &&
+        !obj.isInstancedMesh &&
+        obj.geometry?.index &&
+        obj.geometry?.getAttribute('color') &&
+        !obj.userData?.isSurfEffect
+      ) {
+        const c = obj.geometry.getAttribute('position')?.count || 0;
+        if (c > maxVerts) {
+          maxVerts = c;
+          terrainMesh = obj;
+        }
+      }
+    });
+
+    const tBox = new THREE.Box3();
+    const tSize = new THREE.Vector3();
+    const iMat = new THREE.Matrix4();
+    const wMat = new THREE.Matrix4();
+    detailedAssembly.group.traverse((obj) => {
+      if (!obj.isMesh || obj === terrainMesh) return;
+      if (obj.material?.depthWrite === false || obj.userData?.isSurfEffect) return;
+      if (Array.isArray(obj.userData?.propBoxes)) {
+        for (const b of obj.userData.propBoxes) {
+          tBox.min.set(b.minX, b.minY, b.minZ);
+          tBox.max.set(b.maxX, b.maxY, b.maxZ);
+          tBox.applyMatrix4(obj.matrixWorld);
+          propBoxes.push({
+            minX: tBox.min.x,
+            maxX: tBox.max.x,
+            minZ: tBox.min.z,
+            maxZ: tBox.max.z,
+          });
+        }
+        return;
+      }
+      if (!obj.geometry?.boundingBox) obj.geometry?.computeBoundingBox();
+      if (!obj.geometry?.boundingBox) return;
+      if (obj.isInstancedMesh) {
+        for (let i = 0; i < obj.count; i += 1) {
+          obj.getMatrixAt(i, iMat);
+          wMat.multiplyMatrices(obj.matrixWorld, iMat);
+          tBox.copy(obj.geometry.boundingBox).applyMatrix4(wMat);
+          tBox.getSize(tSize);
+          if (tSize.y < 6.0 && Math.max(tSize.x, tSize.z) > 18.0) continue;
+          propBoxes.push({
+            minX: tBox.min.x,
+            maxX: tBox.max.x,
+            minZ: tBox.min.z,
+            maxZ: tBox.max.z,
+          });
+        }
+      } else {
+        tBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+        tBox.getSize(tSize);
+        if (tSize.y < 6.0 && Math.max(tSize.x, tSize.z) > 18.0) return;
+        propBoxes.push({
+          minX: tBox.min.x,
+          maxX: tBox.max.x,
+          minZ: tBox.min.z,
+          maxZ: tBox.max.z,
+        });
+      }
+    });
+  }
+
+  const getSlope = (x, z) => {
+    const hx = getGroundHeight(x + 0.9, z) - getGroundHeight(x - 0.9, z);
+    const hz = getGroundHeight(x, z + 0.9) - getGroundHeight(x, z - 0.9);
+    return Math.hypot(hx, hz) / 1.8;
+  };
+
+  const isClear = (x, z, radius = 1.0, checkCanonProps = true) => {
+    for (let i = 0; i < blockedCircles.length; i += 1) {
+      const c = blockedCircles[i];
+      const dx = x - c.x;
+      const dz = z - c.z;
+      const rr = c.r + radius;
+      if (dx * dx + dz * dz < rr * rr) return false;
+    }
+    if (checkCanonProps) {
+      for (let i = 0; i < propBoxes.length; i += 1) {
+        const b = propBoxes[i];
+        if (
+          x + radius > b.minX &&
+          x - radius < b.maxX &&
+          z + radius > b.minZ &&
+          z - radius < b.maxZ
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  const gridHalf = (spec?.gridHalfSpan || 136) - 10.0;
+  const maxSampleR = Math.min(gridHalf, 118.0);
+  const dummyMat = new THREE.Matrix4();
+  const dummyPos = new THREE.Vector3();
+  const dummyQuat = new THREE.Quaternion();
+  const dummyEuler = new THREE.Euler();
+  const dummyScale = new THREE.Vector3();
+  const tmpColor = new THREE.Color();
+
+  // =========================================================================
+  // PHASE 2 (placed first so Phase 1 flora & Phase 3 wildlife respect new huts!)
+  // Regional Walk-Only Village Expansion on all 15 Inhabited Islands
+  // =========================================================================
+  const villageAnchors = [];
+  const placedHutCenters = [];
+
+  if (biome.inhabited) {
+    const hutPoi = spec?.pois?.find((p) => p.kind === 'hut');
+    const elderPoi = spec?.pois?.find((p) => p.kind === 'elder');
+    const canoePoi = spec?.pois?.find((p) => p.kind === 'canoe');
+    if (hutPoi) villageAnchors.push({ x: hutPoi.x, z: hutPoi.z });
+    if (elderPoi) villageAnchors.push({ x: elderPoi.x, z: elderPoi.z });
+    if (villageAnchors.length === 0 && spec?.initialSpawn) {
+      villageAnchors.push({ x: spec.initialSpawn.x, z: spec.initialSpawn.z });
+    }
+
+    const targetHuts = biome.isAtoll ? 4 : 5;
+    const hutPlacements = [];
+
+    for (let attempt = 0; attempt < 420 && hutPlacements.length < targetHuts; attempt += 1) {
+      let hx;
+      let hz;
+      const anchor = villageAnchors[attempt % villageAnchors.length];
+      if (attempt < 280) {
+        const ang = rng() * Math.PI * 2.0;
+        const dist = 8.5 + rng() * 48.0;
+        hx = anchor.x + Math.cos(ang) * dist;
+        hz = anchor.z + Math.sin(ang) * dist;
+      } else {
+        // Fallback pass: dry coastal flats anywhere around the shoreline
+        const r = 12.0 + rng() * (maxSampleR - 18.0);
+        const th = rng() * Math.PI * 2.0;
+        hx = Math.cos(th) * r;
+        hz = Math.sin(th) * r;
+      }
+      if (Math.hypot(hx, hz) > maxSampleR - 6.0) continue;
+
+      const hy = getGroundHeight(hx, hz);
+      if (hy < 0.65 || hy > 18.0) continue;
+      if (getSlope(hx, hz) > 0.34) continue;
+
+      // Verify all 4 footprint corners sit cleanly on ground (extended plinth skirt prevents floating)
+      const c0 = getGroundHeight(hx - 1.7, hz - 2.0);
+      const c1 = getGroundHeight(hx + 1.7, hz - 2.0);
+      const c2 = getGroundHeight(hx - 1.7, hz + 2.0);
+      const c3 = getGroundHeight(hx + 1.7, hz + 2.0);
+      const minC = Math.min(c0, c1, c2, c3);
+      const maxC = Math.max(c0, c1, c2, c3);
+      if (minC < 0.35 || maxC - minC > 1.05) continue;
+
+      if (!isClear(hx, hz, 3.0, true)) continue;
+
+      // Face roughly toward the village anchor / shoreline
+      const yaw =
+        Math.atan2(anchor.x - hx, anchor.z - hz) + (rng() - 0.5) * 0.55;
+      const sc = 0.88 + rng() * 0.22;
+      hutPlacements.push({ x: hx, y: (minC + hy) * 0.5, z: hz, yaw, sc });
+      placedHutCenters.push({ x: hx, y: hy, z: hz, yaw });
+      addBlocked(hx, hz, 4.4);
+      obstacles?.push({ x: hx, z: hz, r: 2.5 * sc });
+    }
+
+    if (hutPlacements.length > 0) {
+      const styleGeos = geos.hutStyles[biome.hutStyle] || geos.hutStyles.society;
+      const isMarq = biome.hutStyle === 'marquesan';
+      const isHaw = biome.hutStyle === 'hawaiian';
+      const isAtoll = biome.hutStyle === 'atoll';
+
+      const plinthMat = trackOwnedMat(
+        (isAtoll ? applyCoralSandMaterialTextures : applyBasaltMaterialTextures)(
+          new THREE.MeshStandardMaterial({
+            color: isMarq || isHaw ? 0x3b3835 : isAtoll ? 0xded6c1 : 0x8b7e6a,
+            roughness: 0.92,
+          }),
+          { bumpScale: 0.28 }
+        )
+      );
+      const postMat = trackOwnedMat(
+        applyTimberMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.86 })
+        )
+      );
+      const wallMat = trackOwnedMat(
+        applyWovenPandanusMaterialTextures(
+          new THREE.MeshStandardMaterial({
+            color: isMarq ? 0x6f4a2c : isHaw ? 0x91734a : 0x9b774c,
+            roughness: 0.86,
+          })
+        )
+      );
+      const roofMat = trackOwnedMat(
+        applyThatchMaterialTextures(
+          new THREE.MeshStandardMaterial({
+            color: isHaw ? 0xb89658 : isMarq ? 0xa97e46 : 0xc69a5b,
+            roughness: 0.88,
+          })
+        )
+      );
+
+      const nH = hutPlacements.length;
+      const plinthInst = new THREE.InstancedMesh(styleGeos.plinthGeo, plinthMat, nH);
+      const postsInst = new THREE.InstancedMesh(styleGeos.postsGeo, postMat, nH);
+      const wallInst = new THREE.InstancedMesh(styleGeos.wallGeo, wallMat, nH);
+      const roofInst = new THREE.InstancedMesh(styleGeos.roofGeo, roofMat, nH);
+
+      plinthInst.receiveShadow = true;
+      wallInst.receiveShadow = true;
+      roofInst.receiveShadow = true;
+
+      for (let i = 0; i < nH; i += 1) {
+        const h = hutPlacements[i];
+        dummyPos.set(h.x, h.y, h.z);
+        dummyEuler.set(0, h.yaw, 0);
+        dummyQuat.setFromEuler(dummyEuler);
+        dummyScale.setScalar(h.sc);
+        dummyMat.compose(dummyPos, dummyQuat, dummyScale);
+
+        plinthInst.setMatrixAt(i, dummyMat);
+        postsInst.setMatrixAt(i, dummyMat);
+        wallInst.setMatrixAt(i, dummyMat);
+        roofInst.setMatrixAt(i, dummyMat);
+
+        // Subtle roof thatch sun-bleach variation per hut
+        const shade = 0.92 + rng() * 0.16;
+        roofInst.setColorAt(i, tmpColor.setRGB(shade, shade * 0.98, shade * 0.94));
+      }
+      for (const inst of [plinthInst, postsInst, wallInst, roofInst]) {
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingBox?.();
+        inst.computeBoundingSphere?.();
+        group.add(inst);
+      }
+
+      // Courtyard woven lauhala mats outside hut doorways
+      const matPlacements = [];
+      for (const h of hutPlacements) {
+        const mx = h.x + Math.sin(h.yaw) * 3.1;
+        const mz = h.z + Math.cos(h.yaw) * 3.1;
+        const my = getGroundHeight(mx, mz);
+        if (my > 0.5 && getSlope(mx, mz) < 0.24) {
+          matPlacements.push({ x: mx, y: my + 0.02, z: mz, yaw: h.yaw });
+        }
+      }
+      if (matPlacements.length > 0) {
+        const lauhalaMat = trackOwnedMat(
+          applyWovenPandanusMaterialTextures(
+            new THREE.MeshStandardMaterial({ color: 0xd8be88, roughness: 0.86 })
+          )
+        );
+        const matInst = new THREE.InstancedMesh(geos.matGeo, lauhalaMat, matPlacements.length);
+        matInst.receiveShadow = true;
+        for (let i = 0; i < matPlacements.length; i += 1) {
+          const mp = matPlacements[i];
+          dummyMat.compose(
+            dummyPos.set(mp.x, mp.y, mp.z),
+            dummyQuat.setFromEuler(dummyEuler.set(0, mp.yaw, 0)),
+            dummyScale.set(1, 1, 1)
+          );
+          matInst.setMatrixAt(i, dummyMat);
+        }
+        matInst.instanceMatrix.needsUpdate = true;
+        matInst.computeBoundingBox?.();
+        matInst.computeBoundingSphere?.();
+        group.add(matInst);
+      }
+
+      // Fish-drying timber racks near landing cove & umu stone fire rings near huts
+      const rackPlacements = [];
+      const rackAnchor = canoePoi || villageAnchors[0];
+      for (let a = 0; a < 90 && rackPlacements.length < 3; a += 1) {
+        const ang = rng() * Math.PI * 2.0;
+        const dist = 8.0 + rng() * 20.0;
+        const rx = rackAnchor.x + Math.cos(ang) * dist;
+        const rz = rackAnchor.z + Math.sin(ang) * dist;
+        const ry = getGroundHeight(rx, rz);
+        if (ry < 0.45 || ry > 4.5 || getSlope(rx, rz) > 0.22) continue;
+        if (!isClear(rx, rz, 2.2, true)) continue;
+        rackPlacements.push({ x: rx, y: ry, z: rz, yaw: rng() * Math.PI });
+        addBlocked(rx, rz, 2.4);
+        obstacles?.push({ x: rx, z: rz, r: 1.35 });
+      }
+      if (rackPlacements.length > 0) {
+        const rackInst = new THREE.InstancedMesh(geos.dryingRackGeo, postMat, rackPlacements.length);
+        for (let i = 0; i < rackPlacements.length; i += 1) {
+          const rp = rackPlacements[i];
+          dummyMat.compose(
+            dummyPos.set(rp.x, rp.y, rp.z),
+            dummyQuat.setFromEuler(dummyEuler.set(0, rp.yaw, 0)),
+            dummyScale.set(1, 1, 1)
+          );
+          rackInst.setMatrixAt(i, dummyMat);
+        }
+        rackInst.instanceMatrix.needsUpdate = true;
+        rackInst.computeBoundingBox?.();
+        rackInst.computeBoundingSphere?.();
+        group.add(rackInst);
+      }
+
+      const umuPlacements = [];
+      for (let i = 0; i < Math.min(3, hutPlacements.length); i += 1) {
+        const h = hutPlacements[i];
+        const ux = h.x + Math.cos(h.yaw) * 3.6;
+        const uz = h.z - Math.sin(h.yaw) * 3.6;
+        const uy = getGroundHeight(ux, uz);
+        if (uy > 0.5 && getSlope(ux, uz) < 0.24 && isClear(ux, uz, 1.5, true)) {
+          umuPlacements.push({ x: ux, y: uy, z: uz });
+          addBlocked(ux, uz, 1.6);
+          obstacles?.push({ x: ux, z: uz, r: 0.95 });
+        }
+      }
+      if (umuPlacements.length > 0) {
+        const umuMat = trackOwnedMat(
+          applyBasaltMaterialTextures(
+            new THREE.MeshStandardMaterial({ color: 0x353230, roughness: 0.92 })
+          )
+        );
+        const umuInst = new THREE.InstancedMesh(geos.umuRingGeo, umuMat, umuPlacements.length);
+        for (let i = 0; i < umuPlacements.length; i += 1) {
+          const up = umuPlacements[i];
+          dummyMat.compose(
+            dummyPos.set(up.x, up.y, up.z),
+            dummyQuat.setFromEuler(dummyEuler.set(0, rng() * Math.PI * 2, 0)),
+            dummyScale.set(1, 1, 1)
+          );
+          umuInst.setMatrixAt(i, dummyMat);
+        }
+        umuInst.instanceMatrix.needsUpdate = true;
+        umuInst.computeBoundingBox?.();
+        umuInst.computeBoundingSphere?.();
+        group.add(umuInst);
+      }
+    }
+  }
+
+  // =========================================================================
+  // PHASE 1: Lush Instanced Vegetation with GPU Vertex-Shader Breeze Sway
+  // =========================================================================
+  const fernPts = [];
+  const grassPts = [];
+  const bananaPts = [];
+  const shrubPts = [];
+
+  const targetGrass = biome.isRapaNui ? 190 : biome.isAtoll ? 120 : 165;
+  const targetFerns = biome.isAtoll ? 26 : biome.isRapaNui ? 34 : 85;
+  const targetBananas = biome.lush ? 32 : 0;
+  const targetShrubs = biome.isRapaNui ? 14 : biome.isAtoll ? 22 : 34;
+
+  // 1a. Grass & Coastal/Steppe Tussocks
+  for (let a = 0; a < targetGrass * 5 && grassPts.length < targetGrass; a += 1) {
+    const r = Math.sqrt(rng()) * maxSampleR;
+    const th = rng() * Math.PI * 2.0;
+    const gx = Math.cos(th) * r;
+    const gz = Math.sin(th) * r;
+    const gy = getGroundHeight(gx, gz);
+    if (gy < (biome.isAtoll ? 0.6 : 1.0) || gy > 46.0) continue;
+    if (getSlope(gx, gz) > 0.65) continue;
+    if (!isClear(gx, gz, 0.7, false)) continue;
+    grassPts.push({
+      x: gx,
+      y: gy - 0.04,
+      z: gz,
+      yaw: rng() * Math.PI * 2.0,
+      sc: 0.72 + rng() * 0.68,
+    });
+  }
+
+  // 1b. Coastal Sword-Ferns
+  for (let a = 0; a < targetFerns * 6 && fernPts.length < targetFerns; a += 1) {
+    const r = Math.sqrt(rng()) * maxSampleR;
+    const th = rng() * Math.PI * 2.0;
+    const fx = Math.cos(th) * r;
+    const fz = Math.sin(th) * r;
+    const fy = getGroundHeight(fx, fz);
+    if (fy < (biome.isAtoll ? 1.1 : 1.8) || fy > 38.0) continue;
+    if (getSlope(fx, fz) > 0.58) continue;
+    if (!isClear(fx, fz, 1.0, false)) continue;
+    fernPts.push({
+      x: fx,
+      y: fy - 0.05,
+      z: fz,
+      yaw: rng() * Math.PI * 2.0,
+      sc: 0.75 + rng() * 0.62,
+    });
+  }
+
+  // 1c. Banana / Taro Broadleaf Clusters (fertile volcanic slopes & near villages)
+  for (let a = 0; a < targetBananas * 8 && bananaPts.length < targetBananas; a += 1) {
+    const nearVillage = villageAnchors.length > 0 && a % 2 === 0;
+    let bx;
+    let bz;
+    if (nearVillage) {
+      const anc = villageAnchors[a % villageAnchors.length];
+      const ang = rng() * Math.PI * 2.0;
+      const dist = 7.0 + rng() * 32.0;
+      bx = anc.x + Math.cos(ang) * dist;
+      bz = anc.z + Math.sin(ang) * dist;
+    } else {
+      const r = Math.sqrt(rng()) * (maxSampleR * 0.82);
+      const th = rng() * Math.PI * 2.0;
+      bx = Math.cos(th) * r;
+      bz = Math.sin(th) * r;
+    }
+    const by = getGroundHeight(bx, bz);
+    if (by < 1.5 || by > 24.0 || getSlope(bx, bz) > 0.42) continue;
+    if (!isClear(bx, bz, 1.5, true)) continue;
+    bananaPts.push({
+      x: bx,
+      y: by - 0.08,
+      z: bz,
+      yaw: rng() * Math.PI * 2.0,
+      sc: 0.8 + rng() * 0.55,
+    });
+    addBlocked(bx, bz, 1.4);
+  }
+
+  // 1d. Flowering Hibiscus / Tiare Shrubs
+  for (let a = 0; a < targetShrubs * 7 && shrubPts.length < targetShrubs; a += 1) {
+    const r = Math.sqrt(rng()) * maxSampleR;
+    const th = rng() * Math.PI * 2.0;
+    const sx = Math.cos(th) * r;
+    const sz = Math.sin(th) * r;
+    const sy = getGroundHeight(sx, sz);
+    if (sy < 1.2 || sy > 28.0 || getSlope(sx, sz) > 0.48) continue;
+    if (!isClear(sx, sz, 1.4, true)) continue;
+    shrubPts.push({
+      x: sx,
+      y: sy - 0.06,
+      z: sz,
+      yaw: rng() * Math.PI * 2.0,
+      sc: 0.72 + rng() * 0.55,
+    });
+    addBlocked(sx, sz, 1.2);
+  }
+
+  const buildWindInstancedFlora = (geo, pts, paletteHexes, matOpts, windOpts) => {
+    if (pts.length === 0) return null;
+    const mat = trackOwnedMat(
+      enhanceFoliageMaterialWithWind(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: matOpts.roughness ?? 0.78,
+          side: matOpts.side ?? THREE.DoubleSide,
+        }),
+        windOpts
+      )
+    );
+    const inst = new THREE.InstancedMesh(geo, mat, pts.length);
+    for (let i = 0; i < pts.length; i += 1) {
+      const pt = pts[i];
+      dummyMat.compose(
+        dummyPos.set(pt.x, pt.y, pt.z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, pt.yaw, 0)),
+        dummyScale.setScalar(pt.sc)
+      );
+      inst.setMatrixAt(i, dummyMat);
+      const hex = paletteHexes[i % paletteHexes.length];
+      tmpColor.setHex(hex);
+      const vShift = 0.9 + rng() * 0.2;
+      tmpColor.multiplyScalar(vShift);
+      inst.setColorAt(i, tmpColor);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    inst.computeBoundingBox?.();
+    inst.computeBoundingSphere?.();
+    group.add(inst);
+    return inst;
+  };
+
+  buildWindInstancedFlora(
+    geos.grassGeo,
+    grassPts,
+    biome.grassColors,
+    { roughness: 0.84, side: THREE.DoubleSide },
+    { swayAmp: 0.075, swayFreq: 2.1, maxHeight: 0.7 }
+  );
+  buildWindInstancedFlora(
+    geos.fernGeo,
+    fernPts,
+    biome.fernColors,
+    { roughness: 0.74, side: THREE.DoubleSide },
+    { swayAmp: 0.085, swayFreq: 1.7, maxHeight: 1.05 }
+  );
+  buildWindInstancedFlora(
+    geos.bananaGeo,
+    bananaPts,
+    [0x2e7a28, 0x3f8f32, 0x286b22, 0x4c9a36],
+    { roughness: 0.66, side: THREE.DoubleSide },
+    { swayAmp: 0.11, swayFreq: 1.45, maxHeight: 1.85 }
+  );
+  buildWindInstancedFlora(
+    geos.shrubGeo,
+    shrubPts,
+    [0x265e24, 0x326e2a, 0x1f5220],
+    { roughness: 0.8, side: THREE.FrontSide },
+    { swayAmp: 0.035, swayFreq: 1.6, maxHeight: 0.95 }
+  );
+  buildWindInstancedFlora(
+    geos.blossomGeo,
+    shrubPts,
+    biome.blossomColors,
+    { roughness: 0.6, side: THREE.FrontSide },
+    { swayAmp: 0.035, swayFreq: 1.6, maxHeight: 0.95 }
+  );
+
+  // =========================================================================
+  // PHASE 3: GPU-Animated Instanced Wildlife (Seabirds, Fish, Turtles, Crabs,
+  //          Butterflies, and Inhabited Village Chickens & Pigs)
+  // =========================================================================
+
+  // --- 3a. Instanced GPU-Flapping Seabird Flocks (replaces 12-mesh-per-bird loop!) ---
+  const isManuaeKura = islandId === 'manuae' || islDef?.birdSpecies === 'red_kura';
+  const isKiritimatiFlock = islandId === 'kiritimati';
+  const isRapaNuiSooty = islandId === 'rapa_nui';
+  const useLargeRookery = isManuaeKura || isKiritimatiFlock;
+  const totalBirds = isKiritimatiFlock
+    ? 22
+    : isManuaeKura
+      ? 18
+      : isRapaNuiSooty
+        ? 16
+        : 10;
+  const birdScale = isManuaeKura
+    ? 1.45
+    : isKiritimatiFlock
+      ? 1.32
+      : isRapaNuiSooty
+        ? 1.38
+        : 1.25;
+
+  const rapaOrbits = [
+    { cx: -124.0, cz: 39.0, radius: 18.0, altY: 28.5, speed: 0.34 },
+    { cx: -140.0, cz: 41.5, radius: 22.0, altY: 24.0, speed: 0.29 },
+    { cx: -114.0, cz: 42.0, radius: 14.0, altY: 31.5, speed: 0.38 },
+    { cx: -136.0, cz: 38.0, radius: 24.0, altY: 21.5, speed: 0.31 },
+    { cx: -102.0, cz: 26.0, radius: 19.0, altY: 27.5, speed: 0.33 },
+    { cx: -8.0, cz: 38.0, radius: 20.0, altY: 18.0, speed: 0.32 },
+    { cx: 14.0, cz: 48.0, radius: 18.0, altY: 16.5, speed: 0.35 },
+  ];
+
+  const birdsBySpecies = new Map();
+  const spawnX = spec?.initialSpawn?.x ?? 0;
+  const spawnZ = spec?.initialSpawn?.z ?? 45;
+  const canoeZ = spec?.mooredCanoe?.z ?? 65;
+
+  for (let i = 0; i < totalBirds; i += 1) {
+    const sp = isKiritimatiFlock
+      ? i % 3 === 0
+        ? 'red_kura'
+        : i % 3 === 1
+          ? 'white_tern'
+          : 'brown_booby'
+      : isManuaeKura
+        ? 'red_kura'
+        : isRapaNuiSooty
+          ? 'sooty_tern'
+          : i % 3 === 0
+            ? 'brown_booby'
+            : 'white_tern';
+    if (!birdsBySpecies.has(sp)) birdsBySpecies.set(sp, []);
+
+    const rOrbit = isRapaNuiSooty ? rapaOrbits[i % rapaOrbits.length] : null;
+    const slot = i % 4;
+    const band = Math.floor(i / 4);
+    const cx = rOrbit
+      ? rOrbit.cx + (rng() - 0.5) * 14.0
+      : useLargeRookery
+        ? -26.0 + slot * 18.0 + (band - 1) * 7.0
+        : -16.0 + (i % 5) * 11.0;
+    const cz = rOrbit
+      ? rOrbit.cz + (rng() - 0.5) * 14.0
+      : useLargeRookery
+        ? canoeZ - 14.0 - band * 24.0
+        : canoeZ - 8.0 - (i % 4) * 12.0;
+    const radius = rOrbit
+      ? rOrbit.radius + rng() * 6.0
+      : 14.0 + (i % 5) * 5.0;
+    const altY = rOrbit
+      ? rOrbit.altY + (rng() - 0.5) * 4.0
+      : useLargeRookery
+        ? 5.0 + (i % 5) * 1.8
+        : 12.0 + (i % 5) * 2.8;
+    const speed = (rOrbit ? rOrbit.speed : 0.28 + (i % 5) * 0.045) * (i % 2 === 0 ? 1 : -1);
+    const orbitAngle = (i / totalBirds) * Math.PI * 2.0 + rng() * 0.4;
+
+    // Seed up to 4 rookery birds already perched on open sandbars
+    let state = 'flying';
+    let perchSpot = null;
+    let px = cx + Math.cos(orbitAngle) * radius;
+    let py = altY;
+    let pz = cz + Math.sin(orbitAngle) * radius;
+    let yaw = 0;
+    let timer = 3.0 + rng() * 6.0;
+
+    if (useLargeRookery && i < 4 && birdPerchSpots.length > 0) {
+      const spot = birdPerchSpots.find(
+        (s) => !s.occupiedBy && Math.hypot(s.x - spawnX, s.z - spawnZ) > 7.0
+      );
+      if (spot) {
+        spot.occupiedBy = true;
+        state = 'standing';
+        perchSpot = spot;
+        px = spot.x;
+        py = spot.y + 0.12;
+        pz = spot.z;
+        yaw = rng() * Math.PI * 2.0;
+        timer = 5.0 + rng() * 5.0;
+      }
+    }
+
+    birdsBySpecies.get(sp).push({
+      cx,
+      cz,
+      radius,
+      altY,
+      speed,
+      orbitAngle,
+      phase: rng() * Math.PI * 2.0,
+      flapFreq: 7.4 + rng() * 2.2,
+      scale: birdScale * (0.9 + rng() * 0.22),
+      state,
+      perchSpot,
+      x: px,
+      y: py,
+      z: pz,
+      yaw,
+      roll: 0,
+      pitch: 0,
+      timer,
+      landT: 0,
+      startPos: new THREE.Vector3(),
+      flapAmp: state === 'standing' ? 0.0 : 0.65,
+    });
+  }
+
+  const birdGroups = [];
+  const birdMat = trackOwnedMat(
+    createGpuAnimatedWildlifeMaterial({
+      mode: 'bird',
+      timeUniform: wildTimeUniform,
+      roughness: 0.68,
+    })
+  );
+
+  for (const [spKey, list] of birdsBySpecies.entries()) {
+    const baseGeo = geos.birdGeoBySpecies[spKey] || geos.birdGeoBySpecies.white_tern;
+    // Clone geometry wrapper only (shares underlying position/normal/color/index buffers!)
+    const instGeo = baseGeo.clone();
+    const animArr = new Float32Array(list.length * 3);
+    for (let i = 0; i < list.length; i += 1) {
+      animArr[i * 3] = list[i].phase;
+      animArr[i * 3 + 1] = list[i].flapFreq;
+      animArr[i * 3 + 2] = list[i].flapAmp;
+    }
+    const animAttr = new THREE.InstancedBufferAttribute(animArr, 3);
+    instGeo.setAttribute('aAnim', animAttr);
+
+    const inst = new THREE.InstancedMesh(instGeo, birdMat, list.length);
+    inst.frustumCulled = false; // Birds orbit widely around the island
+    group.add(inst);
+    birdGroups.push({ inst, instGeo, animAttr, animArr, list });
+  }
+
+  // --- 3b. Shallow Lagoon Tropical Reef Fish Schools (1 InstancedMesh) ---
+  const lagoonAnchors = [];
+  for (let a = 0; a < 220 && lagoonAnchors.length < 4; a += 1) {
+    const r = 18.0 + rng() * (maxSampleR - 22.0);
+    const th = rng() * Math.PI * 2.0;
+    const lx = Math.cos(th) * r;
+    const lz = Math.sin(th) * r;
+    const ly = getGroundHeight(lx, lz);
+    if (ly < -0.22 && ly > -2.4) {
+      lagoonAnchors.push({ x: lx, z: lz, radius: 2.2 + rng() * 2.6 });
+    }
+  }
+  // Always ensure at least one school near the moored canoe cove shallows!
+  if (spec?.mooredCanoe) {
+    const cx = spec.mooredCanoe.x + 8.5;
+    const cz = spec.mooredCanoe.z - 2.0;
+    if (getGroundHeight(cx, cz) < -0.15) {
+      lagoonAnchors.unshift({ x: cx, z: cz, radius: 3.0 });
+    }
+  }
+
+  const fishEntries = [];
+  let fishInst = null;
+  let fishInstGeo = null;
+  if (lagoonAnchors.length > 0) {
+    const fishCount = biome.isAtoll ? 48 : 36;
+    const fishColors = [0x2ee0d0, 0xffd23f, 0x3b86ff, 0xff7b3b, 0x62f2b0];
+    fishInstGeo = geos.fishGeo.clone();
+    const animArr = new Float32Array(fishCount * 3);
+    const fishMat = trackOwnedMat(
+      createGpuAnimatedWildlifeMaterial({
+        mode: 'fish',
+        timeUniform: wildTimeUniform,
+        roughness: 0.32,
+      })
+    );
+    fishInst = new THREE.InstancedMesh(fishInstGeo, fishMat, fishCount);
+    fishInst.frustumCulled = false;
+
+    for (let i = 0; i < fishCount; i += 1) {
+      const school = lagoonAnchors[i % lagoonAnchors.length];
+      const ang = rng() * Math.PI * 2.0;
+      const rad = 0.6 + rng() * school.radius;
+      const depth = -0.22 - rng() * 0.24;
+      const spd = (0.45 + rng() * 0.35) * (i % 2 === 0 ? 1 : -1);
+      fishEntries.push({
+        cx: school.x,
+        cz: school.z,
+        rad,
+        ang,
+        depth,
+        spd,
+        sc: 0.75 + rng() * 0.55,
+      });
+      animArr[i * 3] = rng() * Math.PI * 2.0;
+      animArr[i * 3 + 1] = 10.5 + rng() * 3.5;
+      animArr[i * 3 + 2] = 0.085;
+      fishInst.setColorAt(i, tmpColor.setHex(fishColors[i % fishColors.length]));
+    }
+    fishInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+    if (fishInst.instanceColor) fishInst.instanceColor.needsUpdate = true;
+    group.add(fishInst);
+  }
+
+  // --- 3c. Gliding Green Sea Turtles (Honu) in Cove Shallows (1 InstancedMesh) ---
+  const turtleEntries = [];
+  let turtleInst = null;
+  let turtleInstGeo = null;
+  if (lagoonAnchors.length > 0) {
+    const turtleCount = biome.isAtoll ? 5 : 3;
+    turtleInstGeo = geos.turtleGeo.clone();
+    const animArr = new Float32Array(turtleCount * 3);
+    const turtleMat = trackOwnedMat(
+      createGpuAnimatedWildlifeMaterial({
+        mode: 'turtle',
+        timeUniform: wildTimeUniform,
+        roughness: 0.45,
+      })
+    );
+    turtleInst = new THREE.InstancedMesh(turtleInstGeo, turtleMat, turtleCount);
+    turtleInst.frustumCulled = false;
+
+    for (let i = 0; i < turtleCount; i += 1) {
+      const anc = lagoonAnchors[i % lagoonAnchors.length];
+      turtleEntries.push({
+        cx: anc.x,
+        cz: anc.z,
+        rad: 3.4 + rng() * 3.5,
+        ang: rng() * Math.PI * 2.0,
+        spd: (0.14 + rng() * 0.08) * (i % 2 === 0 ? 1 : -1),
+        depth: -0.26 - rng() * 0.18,
+        sc: 0.88 + rng() * 0.32,
+      });
+      animArr[i * 3] = rng() * Math.PI * 2.0;
+      animArr[i * 3 + 1] = 2.6 + rng() * 0.8;
+      animArr[i * 3 + 2] = 0.45;
+    }
+    turtleInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+    group.add(turtleInst);
+  }
+
+  // --- 3d. Scurrying Beach Crabs (1 InstancedMesh, proximity-reactive!) ---
+  const crabEntries = [];
+  let crabInst = null;
+  const targetCrabs = biome.isAtoll ? 22 : 16;
+  for (let a = 0; a < 360 && crabEntries.length < targetCrabs; a += 1) {
+    const r = 8.0 + rng() * (maxSampleR - 8.0);
+    const th = rng() * Math.PI * 2.0;
+    const cx = Math.cos(th) * r;
+    const cz = Math.sin(th) * r;
+    const cy = getGroundHeight(cx, cz);
+    if (cy < 0.12 || cy > 2.2 || getSlope(cx, cz) > 0.34) continue;
+    crabEntries.push({
+      homeX: cx,
+      homeZ: cz,
+      x: cx,
+      y: cy,
+      z: cz,
+      yaw: rng() * Math.PI * 2.0,
+      phase: rng() * Math.PI * 2.0,
+      sc: 0.85 + rng() * 0.45,
+      vx: 0,
+      vz: 0,
+    });
+  }
+  if (crabEntries.length > 0) {
+    const crabMat = trackOwnedMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.55,
+      })
+    );
+    crabInst = new THREE.InstancedMesh(geos.crabGeo, crabMat, crabEntries.length);
+    crabInst.frustumCulled = false;
+    for (let i = 0; i < crabEntries.length; i += 1) {
+      const c = crabEntries[i];
+      dummyMat.compose(
+        dummyPos.set(c.x, c.y + 0.01, c.z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, c.yaw, 0)),
+        dummyScale.setScalar(c.sc)
+      );
+      crabInst.setMatrixAt(i, dummyMat);
+    }
+    crabInst.instanceMatrix.needsUpdate = true;
+    group.add(crabInst);
+  }
+
+  // --- 3e. Fluttering Tropical Butterflies (1 InstancedMesh) ---
+  const bfEntries = [];
+  let bfInst = null;
+  let bfInstGeo = null;
+  if (!biome.isRapaNui && shrubPts.length > 0) {
+    const bfCount = Math.min(16, Math.max(8, shrubPts.length));
+    bfInstGeo = geos.bfGeo.clone();
+    const animArr = new Float32Array(bfCount * 3);
+    const bfColors = [0xffa62b, 0x45c4f5, 0xffe45e, 0xf7f5eb, 0xf26444];
+    const bfMat = trackOwnedMat(
+      createGpuAnimatedWildlifeMaterial({
+        mode: 'butterfly',
+        timeUniform: wildTimeUniform,
+        roughness: 0.5,
+        side: THREE.DoubleSide,
+      })
+    );
+    bfInst = new THREE.InstancedMesh(bfInstGeo, bfMat, bfCount);
+    bfInst.frustumCulled = false;
+
+    for (let i = 0; i < bfCount; i += 1) {
+      const host = shrubPts[i % shrubPts.length];
+      bfEntries.push({
+        cx: host.x,
+        cy: host.y + 1.15 + rng() * 0.75,
+        cz: host.z,
+        rad: 1.1 + rng() * 1.8,
+        ang: rng() * Math.PI * 2.0,
+        spd: (0.7 + rng() * 0.55) * (i % 2 === 0 ? 1 : -1),
+        phase: rng() * Math.PI * 2.0,
+        sc: 0.85 + rng() * 0.4,
+      });
+      animArr[i * 3] = rng() * Math.PI * 2.0;
+      animArr[i * 3 + 1] = 17.0 + rng() * 6.0;
+      animArr[i * 3 + 2] = 0.95;
+      bfInst.setColorAt(i, tmpColor.setHex(bfColors[i % bfColors.length]));
+    }
+    bfInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+    if (bfInst.instanceColor) bfInst.instanceColor.needsUpdate = true;
+    group.add(bfInst);
+  }
+
+  // --- 3f. Inhabited Village Animals: Chickens (Moa) & Pigs (Pua'a) (2 InstancedMesh) ---
+  const chickenEntries = [];
+  const pigEntries = [];
+  let chickenInst = null;
+  let chickenInstGeo = null;
+  let pigInst = null;
+  let pigInstGeo = null;
+
+  if (biome.inhabited && (placedHutCenters.length > 0 || villageAnchors.length > 0)) {
+    const animalAnchors =
+      placedHutCenters.length > 0 ? placedHutCenters : villageAnchors;
+
+    const chickenCount = biome.isAtoll ? 5 : 8;
+    for (let i = 0; i < chickenCount; i += 1) {
+      const anc = animalAnchors[i % animalAnchors.length];
+      const ang = rng() * Math.PI * 2.0;
+      const rad = 3.8 + rng() * 4.5;
+      const hx = anc.x + Math.cos(ang) * rad;
+      const hz = anc.z + Math.sin(ang) * rad;
+      const hy = getGroundHeight(hx, hz);
+      if (hy < 0.45 || getSlope(hx, hz) > 0.35) continue;
+      chickenEntries.push({
+        homeX: hx,
+        homeZ: hz,
+        x: hx,
+        y: hy,
+        z: hz,
+        yaw: rng() * Math.PI * 2.0,
+        targetX: hx,
+        targetZ: hz,
+        pauseTimer: rng() * 3.0,
+        sc: 0.92 + rng() * 0.22,
+      });
+    }
+
+    if (chickenEntries.length > 0) {
+      chickenInstGeo = geos.chickenGeo.clone();
+      const animArr = new Float32Array(chickenEntries.length * 3);
+      for (let i = 0; i < chickenEntries.length; i += 1) {
+        animArr[i * 3] = rng() * Math.PI * 2.0;
+        animArr[i * 3 + 1] = 3.6 + rng() * 1.4;
+        animArr[i * 3 + 2] = 0.11;
+      }
+      chickenInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+      const chickenMat = trackOwnedMat(
+        createGpuAnimatedWildlifeMaterial({
+          mode: 'bob',
+          timeUniform: wildTimeUniform,
+          roughness: 0.78,
+        })
+      );
+      chickenInst = new THREE.InstancedMesh(chickenInstGeo, chickenMat, chickenEntries.length);
+      chickenInst.frustumCulled = false;
+      for (let i = 0; i < chickenEntries.length; i += 1) {
+        const ch = chickenEntries[i];
+        dummyMat.compose(
+          dummyPos.set(ch.x, ch.y, ch.z),
+          dummyQuat.setFromEuler(dummyEuler.set(0, ch.yaw, 0)),
+          dummyScale.setScalar(ch.sc)
+        );
+        chickenInst.setMatrixAt(i, dummyMat);
+      }
+      chickenInst.instanceMatrix.needsUpdate = true;
+      group.add(chickenInst);
+    }
+
+    if (!biome.isAtoll) {
+      const pigCount = 3;
+      for (let i = 0; i < pigCount; i += 1) {
+        const anc = animalAnchors[(i + 1) % animalAnchors.length];
+        const ang = rng() * Math.PI * 2.0;
+        const rad = 4.6 + rng() * 5.0;
+        const px = anc.x + Math.cos(ang) * rad;
+        const pz = anc.z + Math.sin(ang) * rad;
+        const py = getGroundHeight(px, pz);
+        if (py < 0.5 || getSlope(px, pz) > 0.3) continue;
+        pigEntries.push({
+          homeX: px,
+          homeZ: pz,
+          x: px,
+          y: py,
+          z: pz,
+          yaw: rng() * Math.PI * 2.0,
+          targetX: px,
+          targetZ: pz,
+          pauseTimer: 1.0 + rng() * 3.5,
+          sc: 0.88 + rng() * 0.24,
+        });
+      }
+      if (pigEntries.length > 0) {
+        pigInstGeo = geos.pigGeo.clone();
+        const animArr = new Float32Array(pigEntries.length * 3);
+        for (let i = 0; i < pigEntries.length; i += 1) {
+          animArr[i * 3] = rng() * Math.PI * 2.0;
+          animArr[i * 3 + 1] = 2.2 + rng() * 0.8;
+          animArr[i * 3 + 2] = 0.08;
+        }
+        pigInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+        const pigMat = trackOwnedMat(
+          createGpuAnimatedWildlifeMaterial({
+            mode: 'bob',
+            timeUniform: wildTimeUniform,
+            roughness: 0.84,
+          })
+        );
+        pigInst = new THREE.InstancedMesh(pigInstGeo, pigMat, pigEntries.length);
+        pigInst.frustumCulled = false;
+        for (let i = 0; i < pigEntries.length; i += 1) {
+          const pg = pigEntries[i];
+          dummyMat.compose(
+            dummyPos.set(pg.x, pg.y, pg.z),
+            dummyQuat.setFromEuler(dummyEuler.set(0, pg.yaw, 0)),
+            dummyScale.setScalar(pg.sc)
+          );
+          pigInst.setMatrixAt(i, dummyMat);
+        }
+        pigInst.instanceMatrix.needsUpdate = true;
+        group.add(pigInst);
+      }
+    }
+  }
+
+  // =========================================================================
+  // Lightweight Per-Frame Update (GPU handles all flapping/swimming/swaying!)
+  // =========================================================================
+  let frameCounter = 0;
+
+  const update = (dt, elapsedSec, playerPos) => {
+    wildTimeUniform.value = elapsedSec;
+    frameCounter += 1;
+    const px = playerPos ? playerPos.x : 0;
+    const pz = playerPos ? playerPos.z : 0;
+
+    // 1. Seabird flocks (orbit + soar/perch/takeoff lifecycle)
+    for (let g = 0; g < birdGroups.length; g += 1) {
+      const bg = birdGroups[g];
+      const { inst, animAttr, animArr, list } = bg;
+      let animDirty = false;
+
+      for (let i = 0; i < list.length; i += 1) {
+        const b = list[i];
+        b.timer -= dt;
+
+        if (b.state === 'flying') {
+          b.orbitAngle += b.speed * dt;
+          const prevX = b.x;
+          const prevZ = b.z;
+          b.x = b.cx + Math.cos(b.orbitAngle) * b.radius;
+          b.y = b.altY + Math.sin(b.orbitAngle * 2.0 + b.phase) * 0.75;
+          b.z = b.cz + Math.sin(b.orbitAngle) * b.radius;
+          b.yaw = Math.atan2(prevX - b.x, prevZ - b.z);
+          b.roll = b.speed > 0 ? 0.22 : -0.22;
+          b.pitch = 0.0;
+
+          // Gentle glide vs active flap modulation
+          const wantFlap = Math.sin(elapsedSec * 0.55 + b.phase) > -0.25 ? 0.68 : 0.14;
+          if (Math.abs(b.flapAmp - wantFlap) > 0.04) {
+            b.flapAmp += (wantFlap - b.flapAmp) * Math.min(1.0, dt * 4.0);
+            animArr[i * 3 + 2] = b.flapAmp;
+            animDirty = true;
+          }
+
+          if (b.timer <= 0 && birdPerchSpots.length > 0 && !isRapaNuiSooty) {
+            const spot = birdPerchSpots.find(
+              (s) => !s.occupiedBy && Math.hypot(s.x - px, s.z - pz) > 8.0
+            );
+            if (spot) {
+              spot.occupiedBy = true;
+              b.perchSpot = spot;
+              b.state = 'landing';
+              b.landT = 0;
+              b.startPos.set(b.x, b.y, b.z);
+            } else {
+              b.timer = 4.0 + (i % 4) * 1.5;
+            }
+          }
+        } else if (b.state === 'landing') {
+          b.landT = Math.min(1.0, b.landT + dt * 0.36);
+          const u = b.landT * b.landT * (3.0 - 2.0 * b.landT);
+          const tx = b.perchSpot.x;
+          const ty = b.perchSpot.y + 0.12;
+          const tz = b.perchSpot.z;
+          b.x = b.startPos.x + (tx - b.startPos.x) * u;
+          b.y = b.startPos.y + (ty - b.startPos.y) * u + Math.sin(b.landT * Math.PI) * 1.2;
+          b.z = b.startPos.z + (tz - b.startPos.z) * u;
+          b.yaw = Math.atan2(b.startPos.x - tx, b.startPos.z - tz);
+          b.roll = 0;
+          b.pitch = -0.2 * (1.0 - b.landT);
+          b.flapAmp = 0.85 * (1.0 - b.landT * 0.85);
+          animArr[i * 3 + 2] = b.flapAmp;
+          animDirty = true;
+          if (b.landT >= 1.0) {
+            b.state = 'standing';
+            b.timer = 5.5 + (i % 5) * 1.8;
+            b.flapAmp = 0.0;
+            animArr[i * 3 + 2] = 0.0;
+          }
+        } else if (b.state === 'standing') {
+          b.roll = 0;
+          b.pitch = 0;
+          b.yaw += Math.sin(elapsedSec * 1.1 + b.phase) * dt * 0.25;
+          const playerNear = Math.hypot(b.x - px, b.z - pz) < 6.0;
+          if (b.timer <= 0 || playerNear) {
+            b.state = 'takeoff';
+            b.landT = 0;
+            b.startPos.set(b.x, b.y, b.z);
+            if (b.perchSpot) {
+              b.perchSpot.occupiedBy = false;
+              b.perchSpot = null;
+            }
+          }
+        } else if (b.state === 'takeoff') {
+          b.landT = Math.min(1.0, b.landT + dt * 0.45);
+          const u = b.landT * b.landT * (3.0 - 2.0 * b.landT);
+          const tx = b.cx + Math.cos(b.orbitAngle) * b.radius;
+          const ty = b.altY;
+          const tz = b.cz + Math.sin(b.orbitAngle) * b.radius;
+          b.x = b.startPos.x + (tx - b.startPos.x) * u;
+          b.y = b.startPos.y + (ty - b.startPos.y) * u;
+          b.z = b.startPos.z + (tz - b.startPos.z) * u;
+          b.yaw = Math.atan2(b.startPos.x - tx, b.startPos.z - tz);
+          b.pitch = 0.22 * (1.0 - u);
+          b.flapAmp = 0.9;
+          animArr[i * 3 + 2] = b.flapAmp;
+          animDirty = true;
+          if (b.landT >= 1.0) {
+            b.state = 'flying';
+            b.timer = 6.0 + (i % 5) * 2.0;
+          }
+        }
+
+        dummyMat.compose(
+          dummyPos.set(b.x, b.y, b.z),
+          dummyQuat.setFromEuler(dummyEuler.set(b.pitch, b.yaw, b.roll, 'YXZ')),
+          dummyScale.setScalar(b.scale)
+        );
+        inst.setMatrixAt(i, dummyMat);
+      }
+
+      inst.instanceMatrix.needsUpdate = true;
+      if (animDirty) animAttr.needsUpdate = true;
+    }
+
+    // 2. Lagoon Fish Schools (smooth circular swim)
+    if (fishInst && fishEntries.length > 0) {
+      for (let i = 0; i < fishEntries.length; i += 1) {
+        const f = fishEntries[i];
+        f.ang += f.spd * dt;
+        const fx = f.cx + Math.cos(f.ang) * f.rad;
+        const fz = f.cz + Math.sin(f.ang) * f.rad;
+        const fyaw = f.spd > 0 ? -f.ang : -f.ang + Math.PI;
+        dummyMat.compose(
+          dummyPos.set(fx, f.depth + Math.sin(elapsedSec * 1.8 + i) * 0.04, fz),
+          dummyQuat.setFromEuler(dummyEuler.set(0, fyaw, 0)),
+          dummyScale.setScalar(f.sc)
+        );
+        fishInst.setMatrixAt(i, dummyMat);
+      }
+      fishInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 3. Gliding Sea Turtles
+    if (turtleInst && turtleEntries.length > 0) {
+      for (let i = 0; i < turtleEntries.length; i += 1) {
+        const tu = turtleEntries[i];
+        tu.ang += tu.spd * dt;
+        const tx = tu.cx + Math.cos(tu.ang) * tu.rad;
+        const tz = tu.cz + Math.sin(tu.ang) * tu.rad;
+        const tyaw = tu.spd > 0 ? -tu.ang : -tu.ang + Math.PI;
+        dummyMat.compose(
+          dummyPos.set(tx, tu.depth + Math.sin(elapsedSec * 0.8 + i) * 0.05, tz),
+          dummyQuat.setFromEuler(dummyEuler.set(0, tyaw, 0)),
+          dummyScale.setScalar(tu.sc)
+        );
+        turtleInst.setMatrixAt(i, dummyMat);
+      }
+      turtleInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 4. Fluttering Butterflies
+    if (bfInst && bfEntries.length > 0) {
+      for (let i = 0; i < bfEntries.length; i += 1) {
+        const bf = bfEntries[i];
+        bf.ang += bf.spd * dt;
+        const bx = bf.cx + Math.cos(bf.ang) * bf.rad;
+        const bz = bf.cz + Math.sin(bf.ang * 1.3 + bf.phase) * bf.rad * 0.85;
+        const by = bf.cy + Math.sin(elapsedSec * 2.6 + bf.phase) * 0.28;
+        const byaw = -bf.ang + (bf.spd > 0 ? 0 : Math.PI);
+        dummyMat.compose(
+          dummyPos.set(bx, by, bz),
+          dummyQuat.setFromEuler(dummyEuler.set(0.12, byaw, 0)),
+          dummyScale.setScalar(bf.sc)
+        );
+        bfInst.setMatrixAt(i, dummyMat);
+      }
+      bfInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 5. Proximity-Gated Beach Crabs (only simulate within 32m of player!)
+    if (crabInst && crabEntries.length > 0) {
+      let anyCrabMoved = false;
+      for (let i = 0; i < crabEntries.length; i += 1) {
+        const c = crabEntries[i];
+        const dxP = c.x - px;
+        const dzP = c.z - pz;
+        const dPlayerSq = dxP * dxP + dzP * dzP;
+        if (dPlayerSq > 1024.0) continue; // > 32m away
+
+        if (dPlayerSq < 22.0 && dPlayerSq > 0.01) {
+          // Dart sideways away from approaching player
+          const invD = 1.0 / Math.sqrt(dPlayerSq);
+          c.vx = dxP * invD * 2.4;
+          c.vz = dzP * invD * 2.4;
+        } else {
+          // Gentle sideways wander around home beach patch
+          const toHomeX = c.homeX - c.x;
+          const toHomeZ = c.homeZ - c.z;
+          c.vx = (Math.sin(elapsedSec * 0.9 + c.phase) * 0.35 + toHomeX * 0.22);
+          c.vz = (Math.cos(elapsedSec * 0.8 + c.phase) * 0.35 + toHomeZ * 0.22);
+        }
+
+        const nx = c.x + c.vx * dt;
+        const nz = c.z + c.vz * dt;
+        const ny = getGroundHeight(nx, nz);
+        if (ny >= 0.08 && ny <= 1.6) {
+          c.x = nx;
+          c.z = nz;
+          c.y = ny;
+          c.yaw = Math.atan2(c.vx, c.vz) + Math.PI * 0.5;
+          dummyMat.compose(
+            dummyPos.set(c.x, c.y + 0.01, c.z),
+            dummyQuat.setFromEuler(dummyEuler.set(0, c.yaw, 0)),
+            dummyScale.setScalar(c.sc)
+          );
+          crabInst.setMatrixAt(i, dummyMat);
+          anyCrabMoved = true;
+        }
+      }
+      if (anyCrabMoved) crabInst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 6. Village Chickens & Pigs (update every 2nd frame for ultra-low CPU)
+    if ((frameCounter & 1) === 0) {
+      const stepDt = dt * 2.0;
+      const updateWanderers = (entries, inst, moveSpeed, maxRadius) => {
+        if (!inst || entries.length === 0) return;
+        let dirty = false;
+        for (let i = 0; i < entries.length; i += 1) {
+          const a = entries[i];
+          const dPSq = (a.x - px) * (a.x - px) + (a.z - pz) * (a.z - pz);
+          if (dPSq > 2500.0) continue; // > 50m away
+          a.pauseTimer -= stepDt;
+          const dx = a.targetX - a.x;
+          const dz = a.targetZ - a.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.25) {
+            if (a.pauseTimer <= 0) {
+              const ang = (elapsedSec * 1.7 + i * 2.31) % (Math.PI * 2.0);
+              const r = 1.2 + ((i * 37) % 10) * 0.1 * maxRadius;
+              const tx = a.homeX + Math.cos(ang) * r;
+              const tz = a.homeZ + Math.sin(ang) * r;
+              if (getGroundHeight(tx, tz) > 0.45 && getSlope(tx, tz) < 0.35) {
+                a.targetX = tx;
+                a.targetZ = tz;
+              }
+              a.pauseTimer = 2.5 + (i % 4) * 1.1;
+            }
+          } else {
+            const step = Math.min(dist, moveSpeed * stepDt);
+            const nx = a.x + (dx / dist) * step;
+            const nz = a.z + (dz / dist) * step;
+            const ny = getGroundHeight(nx, nz);
+            if (ny > 0.4) {
+              a.x = nx;
+              a.z = nz;
+              a.y = ny;
+              a.yaw = Math.atan2(-dx, -dz);
+              dummyMat.compose(
+                dummyPos.set(a.x, a.y, a.z),
+                dummyQuat.setFromEuler(dummyEuler.set(0, a.yaw, 0)),
+                dummyScale.setScalar(a.sc)
+              );
+              inst.setMatrixAt(i, dummyMat);
+              dirty = true;
+            } else {
+              a.targetX = a.homeX;
+              a.targetZ = a.homeZ;
+            }
+          }
+        }
+        if (dirty) inst.instanceMatrix.needsUpdate = true;
+      };
+
+      updateWanderers(chickenEntries, chickenInst, 0.72, 3.2);
+      updateWanderers(pigEntries, pigInst, 0.55, 3.6);
+    }
+  };
+
+  // Run one initial tick so all instanced matrices are placed before first render
+  update(0.016, 0.0, spec?.initialSpawn || null);
+
+  const dispose = () => {
+    for (const bg of birdGroups) bg.instGeo.dispose?.();
+    fishInstGeo?.dispose?.();
+    turtleInstGeo?.dispose?.();
+    bfInstGeo?.dispose?.();
+    chickenInstGeo?.dispose?.();
+    pigInstGeo?.dispose?.();
+    for (const m of ownedMaterials) m.dispose?.();
+  };
+
+  return {
+    group,
+    update,
+    dispose,
+    stats: {
+      huts: placedHutCenters.length,
+      flora: grassPts.length + fernPts.length + bananaPts.length + shrubPts.length,
+      birds: totalBirds,
+      fish: fishEntries.length,
+      turtles: turtleEntries.length,
+      crabs: crabEntries.length,
+      butterflies: bfEntries.length,
+      villageAnimals: chickenEntries.length + pigEntries.length,
+    },
+  };
+}

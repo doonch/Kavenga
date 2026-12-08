@@ -328,10 +328,102 @@ function buildPropPbrSet(size, fields, tintRgb = [1.0, 1.0, 1.0]) {
   };
 }
 
+function buildThatchFields(size) {
+  const albedo = new Float32Array(size * size);
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    // 6 overlapping horizontal thatch tiers
+    const tierFrac = (v * 6.0) % 1.0;
+    const tierShadow = Math.min(1.0, tierFrac / 0.18);
+    const tierRidge = 1.0 - tierFrac * 0.55;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      const idx = y * size + x;
+      const strawA = periodicNoise2D(u, v * 0.25, 64, 1103);
+      const strawB = periodicNoise2D(u, v * 0.5, 32, 1217);
+      const bundle = periodicNoise2D(u, v, 8, 1301);
+      const h = clamp01(0.42 * tierRidge + 0.34 * strawA + 0.16 * strawB + 0.08 * bundle);
+      const alb = clamp01(
+        (0.76 + 0.22 * tierShadow) *
+          (0.86 + 0.18 * (strawA - 0.5) + 0.12 * (strawB - 0.5) + 0.08 * (bundle - 0.5))
+      );
+      albedo[idx] = alb;
+      height[idx] = h;
+      rough[idx] = clamp01(0.88 + 0.08 * (1.0 - strawA));
+    }
+  }
+  return { albedo, height, rough };
+}
+
+function buildTimberFields(size) {
+  const albedo = new Float32Array(size * size);
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      const idx = y * size + x;
+      const warp = periodicNoise2D(u, v, 4, 1409) * 0.12;
+      const rings = 0.5 + 0.5 * Math.sin(((u * 12.0 + warp * 8.0) % 1.0) * Math.PI * 2.0);
+      const fiber = periodicNoise2D(u, v * 0.25, 64, 1511);
+      const plankSeam = Math.min(1.0, (((u * 4.0) % 1.0) / 0.05));
+      const h = clamp01(0.45 * rings + 0.35 * fiber + 0.2 * plankSeam);
+      const alb = clamp01((0.84 + 0.16 * plankSeam) * (0.82 + 0.18 * rings + 0.12 * (fiber - 0.5)));
+      albedo[idx] = alb;
+      height[idx] = h;
+      rough[idx] = clamp01(0.74 + 0.16 * (1.0 - rings));
+    }
+  }
+  return { albedo, height, rough };
+}
+
+function buildWovenPandanusFields(size) {
+  const albedo = new Float32Array(size * size);
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      const idx = y * size + x;
+      // Diagonal plaited lauhala herringbone weave (8x8 periodic)
+      const du = (u + v) * 8.0;
+      const dv = (u - v + 2.0) * 8.0;
+      const cu = Math.floor(du);
+      const cv = Math.floor(dv);
+      const fu = du - cu;
+      const fv = dv - cv;
+      const overA = ((cu + cv) & 1) === 0;
+      const stripArch = overA ? Math.sin(fu * Math.PI) : Math.sin(fv * Math.PI);
+      const crossGap = overA ? Math.sin(fv * Math.PI) : Math.sin(fu * Math.PI);
+      const fiber = periodicNoise2D(u, v, 32, 1607);
+      const h = clamp01(0.65 * stripArch + 0.2 * crossGap + 0.15 * fiber);
+      const alb = clamp01(0.78 + 0.22 * stripArch + 0.08 * (fiber - 0.5) + (overA ? 0.03 : -0.03));
+      albedo[idx] = alb;
+      height[idx] = h;
+      rough[idx] = clamp01(0.84 - 0.08 * stripArch);
+    }
+  }
+  return { albedo, height, rough };
+}
+
 const TEXTURE_SIZE = 256;
 let cachedFields = null;
 let cachedTerrainTextures = null;
 let cachedPropSets = null;
+let cachedVillagePropSets = null;
+
+// Shared wind uniform updated once per frame by WalkableIslandScene (0 CPU cost per plant)
+export const SHARED_FOLIAGE_WIND_UNIFORMS = {
+  uWindTime: { value: 0.0 },
+};
+
+export function updateSharedFoliageWindTime(elapsedSec) {
+  SHARED_FOLIAGE_WIND_UNIFORMS.uWindTime.value = elapsedSec;
+}
 
 function getSharedFields() {
   if (!cachedFields) {
@@ -361,6 +453,100 @@ export function getSurfacePropTextureSets() {
     basalt: buildPropPbrSet(TEXTURE_SIZE, basalt, [0.98, 0.99, 1.0]),
   };
   return cachedPropSets;
+}
+
+export function getVillagePropTextureSets() {
+  if (cachedVillagePropSets) return cachedVillagePropSets;
+  cachedVillagePropSets = {
+    thatch: buildPropPbrSet(TEXTURE_SIZE, buildThatchFields(TEXTURE_SIZE), [1.0, 0.98, 0.92]),
+    timber: buildPropPbrSet(TEXTURE_SIZE, buildTimberFields(TEXTURE_SIZE), [1.0, 0.97, 0.94]),
+    wovenPandanus: buildPropPbrSet(TEXTURE_SIZE, buildWovenPandanusFields(TEXTURE_SIZE), [1.0, 0.98, 0.93]),
+  };
+  return cachedVillagePropSets;
+}
+
+export function applyThatchMaterialTextures(mat, { bumpScale = 0.34 } = {}) {
+  if (!texturesEnabled || !mat || !mat.isMeshStandardMaterial) return mat;
+  const set = getVillagePropTextureSets().thatch;
+  mat.map = set.map;
+  mat.bumpMap = set.bumpMap;
+  mat.bumpScale = bumpScale;
+  mat.roughnessMap = set.roughnessMap;
+  mat.userData.hasProceduralTexture = 'thatch';
+  mat.needsUpdate = true;
+  return mat;
+}
+
+export function applyTimberMaterialTextures(mat, { bumpScale = 0.26 } = {}) {
+  if (!texturesEnabled || !mat || !mat.isMeshStandardMaterial) return mat;
+  const set = getVillagePropTextureSets().timber;
+  mat.map = set.map;
+  mat.bumpMap = set.bumpMap;
+  mat.bumpScale = bumpScale;
+  mat.roughnessMap = set.roughnessMap;
+  mat.userData.hasProceduralTexture = 'timber';
+  mat.needsUpdate = true;
+  return mat;
+}
+
+export function applyWovenPandanusMaterialTextures(mat, { bumpScale = 0.22 } = {}) {
+  if (!texturesEnabled || !mat || !mat.isMeshStandardMaterial) return mat;
+  const set = getVillagePropTextureSets().wovenPandanus;
+  mat.map = set.map;
+  mat.bumpMap = set.bumpMap;
+  mat.bumpScale = bumpScale;
+  mat.roughnessMap = set.roughnessMap;
+  mat.userData.hasProceduralTexture = 'wovenPandanus';
+  mat.needsUpdate = true;
+  return mat;
+}
+
+/**
+ * Adds zero-CPU-cost GPU trade-wind sway to instanced or static foliage materials.
+ * Uses instance world translation (when USE_INSTANCING is enabled) for per-plant phase.
+ */
+export function enhanceFoliageMaterialWithWind(
+  mat,
+  { swayAmp = 0.09, swayFreq = 1.85, maxHeight = 1.4 } = {}
+) {
+  if (!mat || !mat.isMeshStandardMaterial || mat.userData?.hasWindSway) {
+    return mat;
+  }
+  mat.userData.hasWindSway = true;
+  const cacheKey = `kavenga_foliage_wind_${swayAmp.toFixed(3)}_${swayFreq.toFixed(2)}_${maxHeight.toFixed(2)}`;
+  mat.customProgramCacheKey = () => cacheKey;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = SHARED_FOLIAGE_WIND_UNIFORMS.uWindTime;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform float uWindTime;
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        {
+          float kvH = clamp(position.y / ${maxHeight.toFixed(3)}, 0.0, 1.0);
+          float kvBend = kvH * kvH;
+          #ifdef USE_INSTANCING
+            float kvPhase = instanceMatrix[3].x * 0.27 + instanceMatrix[3].z * 0.31;
+          #else
+            float kvPhase = position.x * 0.27 + position.z * 0.31;
+          #endif
+          float kvGust = sin(uWindTime * ${swayFreq.toFixed(3)} + kvPhase)
+            + 0.35 * sin(uWindTime * ${(swayFreq * 1.93).toFixed(3)} + kvPhase * 1.7);
+          transformed.x += kvGust * ${swayAmp.toFixed(4)} * kvBend;
+          transformed.z += kvGust * ${(swayAmp * 0.55).toFixed(4)} * kvBend;
+        }
+        `
+      );
+  };
+  mat.needsUpdate = true;
+  return mat;
 }
 
 /**
