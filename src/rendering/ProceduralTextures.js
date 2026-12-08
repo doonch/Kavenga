@@ -255,6 +255,67 @@ function buildBasaltFields(size) {
   return { albedo, height, rough };
 }
 
+function buildGrassTurfFields(size) {
+  const albedo = new Float32Array(size * size);
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const tblClump = makeVoronoiTable(16, 1151);
+
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      const idx = y * size + x;
+
+      // Soft organic meadow patchiness so large grassy hills never look uniform
+      const patch = periodicFbm2D(u, v, 4, 3, 1201);
+
+      // Tight tufted grass clumps via domain-warped tileable Voronoi
+      const warpU = u + (periodicNoise2D(u, v, 8, 1237) - 0.5) * 0.045;
+      const warpV = v + (periodicNoise2D(u, v, 8, 1279) - 0.5) * 0.045;
+      const clumpEdge = sampleVoronoiEdge(warpU, warpV, tblClump);
+      const clump = clamp01(clumpEdge / 0.16);
+
+      // Multi-angle crisp grass-blade strands (integer period shears wrap seamlessly)
+      const uA = (u + v * 0.25) % 1.0;
+      const vB = (v + u * 0.25) % 1.0;
+      const uC = (u + v * 0.5) % 1.0;
+      const vC = (v - u * 0.25 + 1.0) % 1.0;
+      const bladeA = periodicNoise2D(uA, v, 64, 1301);
+      const bladeB = periodicNoise2D(u, vB, 64, 1367);
+      const bladeFine = periodicNoise2D(uC, vC, 128, 1423);
+      const blade = 0.40 * bladeA + 0.36 * bladeB + 0.24 * bladeFine;
+
+      const micro = hash2i(x, y, 1489);
+      const soilGap = clump < 0.28 && blade < 0.42 ? (0.28 - clump) / 0.28 : 0.0;
+      const tipGlint = blade > 0.68 ? (blade - 0.68) / 0.32 : 0.0;
+
+      const h = clamp01(
+        0.22 * patch + 0.28 * clump + 0.38 * blade + 0.12 * micro - 0.16 * soilGap
+      );
+      // Neutral-centered (~0.94 avg) so each island's biome grass hue stays authentic
+      const alb = clamp01(
+        0.78 +
+          0.14 * patch +
+          0.12 * clump +
+          0.16 * (blade - 0.5) +
+          0.10 * tipGlint -
+          0.18 * soilGap +
+          0.05 * (micro - 0.5)
+      );
+      // Matte shadowed soil crevices (~0.94) vs slightly waxy sunlit blade tips (~0.66)
+      const rgh = clamp01(
+        0.88 + 0.06 * soilGap - 0.18 * tipGlint - 0.05 * (blade - 0.5)
+      );
+
+      albedo[idx] = alb;
+      height[idx] = h;
+      rough[idx] = rgh;
+    }
+  }
+  return { albedo, height, rough };
+}
+
 function packTerrainTexture(size, fields, slopeStrength) {
   const { albedo, height, rough } = fields;
   const data = new Uint8Array(size * size * 4);
@@ -430,6 +491,7 @@ function getSharedFields() {
     cachedFields = {
       sand: buildCoralSandFields(TEXTURE_SIZE),
       basalt: buildBasaltFields(TEXTURE_SIZE),
+      grass: buildGrassTurfFields(TEXTURE_SIZE),
     };
   }
   return cachedFields;
@@ -437,10 +499,11 @@ function getSharedFields() {
 
 export function getTerrainPackedTextures() {
   if (cachedTerrainTextures) return cachedTerrainTextures;
-  const { sand, basalt } = getSharedFields();
+  const { sand, basalt, grass } = getSharedFields();
   cachedTerrainTextures = {
     sandPacked: packTerrainTexture(TEXTURE_SIZE, sand, 3.2),
     basaltPacked: packTerrainTexture(TEXTURE_SIZE, basalt, 5.2),
+    grassPacked: packTerrainTexture(TEXTURE_SIZE, grass, 4.6),
   };
   return cachedTerrainTextures;
 }
@@ -603,13 +666,14 @@ export function enhanceTerrainMaterialWithSandAndBasalt(terrainMat) {
     return terrainMat;
   }
 
-  const { sandPacked, basaltPacked } = getTerrainPackedTextures();
+  const { sandPacked, basaltPacked, grassPacked } = getTerrainPackedTextures();
   terrainMat.userData.hasTerrainDetailSplat = true;
-  terrainMat.customProgramCacheKey = () => 'kavenga_terrain_sand_basalt_v1';
+  terrainMat.customProgramCacheKey = () => 'kavenga_terrain_sand_basalt_grass_v2';
 
   terrainMat.onBeforeCompile = (shader) => {
     shader.uniforms.uSandPacked = { value: sandPacked };
     shader.uniforms.uBasaltPacked = { value: basaltPacked };
+    shader.uniforms.uGrassPacked = { value: grassPacked };
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -636,6 +700,7 @@ export function enhanceTerrainMaterialWithSandAndBasalt(terrainMat) {
         #include <common>
         uniform sampler2D uSandPacked;
         uniform sampler2D uBasaltPacked;
+        uniform sampler2D uGrassPacked;
         varying vec3 vTerrainLocalPos;
         varying vec3 vTerrainLocalNrm;
         `
@@ -701,6 +766,29 @@ export function enhanceTerrainMaterialWithSandAndBasalt(terrainMat) {
               ? mix(0.86, basaltTex.g, w)
               : mix(kvTerrainRoughOut, basaltTex.g, w);
             kvTerrainSlope += (basaltTex.ba * 2.0 - 1.0) * (0.46 * w);
+          }
+
+          // Lush Turf Grass: green-dominant walkable hills, meadows & coastal lawns
+          float kvGrassWeight =
+            smoothstep(0.004, 0.055, kvGreenDom) *
+            smoothstep(0.30, 0.62, kvSlopeFlat) *
+            smoothstep(-0.10, 0.30, vTerrainLocalPos.y) *
+            (1.0 - kvWarmSand) *
+            (1.0 - kvBasaltWeight * 0.85);
+
+          if (kvGrassWeight > 0.02 && kvDetailFade > 0.01) {
+            // Dual-scale world-space turf sampling eliminates tiling on wide grassy hills
+            vec4 gFine = texture2D(uGrassPacked, vTerrainLocalPos.xz * 0.34);
+            vec4 gMacro = texture2D(uGrassPacked, vTerrainLocalPos.xz * 0.075);
+            float w = kvGrassWeight * kvDetailFade;
+            float grassAlb = mix(gFine.r, gMacro.r, 0.30);
+            vec3 turfTint = mix(vec3(0.95, 0.99, 0.94), vec3(1.06, 1.04, 0.92), gMacro.r);
+            diffuseColor.rgb *= mix(vec3(1.0), turfTint * (0.68 + grassAlb * 0.56), w);
+            float grassRough = mix(gFine.g, gMacro.g, 0.25);
+            kvTerrainRoughOut = kvTerrainRoughOut < 0.0
+              ? mix(0.88, grassRough, w)
+              : mix(kvTerrainRoughOut, grassRough, w);
+            kvTerrainSlope += (gFine.ba * 2.0 - 1.0) * (0.42 * w);
           }
         }
         `

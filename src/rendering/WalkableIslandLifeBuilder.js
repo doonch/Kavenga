@@ -1491,8 +1491,20 @@ function getSharedLifeGeometries() {
   const fernGeo = mergeSimpleGeometries(fernParts);
   fernFrond.dispose();
 
-  // 2. Tropical Grass / Coastal Tussock Clump (7 flared blades)
+  // 2. Tropical Grass / Coastal Tussock Clump (7 flared blades with root-to-tip AO/sunlit gradient)
   const grassBlade = createArchedBladeGeo(0.11, 0.68, 0.34, 3);
+  {
+    const gPos = grassBlade.attributes.position;
+    const gCol = new Float32Array(gPos.count * 3);
+    for (let i = 0; i < gPos.count; i += 1) {
+      const t = clamp(gPos.getY(i) / 0.68, 0.0, 1.0);
+      const shade = 0.50 + 0.56 * Math.pow(t, 0.72);
+      gCol[i * 3] = shade * (0.94 + 0.14 * t);
+      gCol[i * 3 + 1] = shade * (0.98 + 0.10 * t);
+      gCol[i * 3 + 2] = shade * (0.88 + 0.04 * t);
+    }
+    grassBlade.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+  }
   const grassParts = [];
   for (let i = 0; i < 7; i += 1) {
     const yaw = (i / 7) * Math.PI * 2.0 + (i % 3) * 0.21;
@@ -2498,6 +2510,7 @@ export function buildWalkableIslandLife({
       enhanceFoliageMaterialWithWind(
         new THREE.MeshStandardMaterial({
           color: 0xffffff,
+          vertexColors: Boolean(matOpts.vertexColors),
           roughness: matOpts.roughness ?? 0.78,
           side: matOpts.side ?? THREE.DoubleSide,
         }),
@@ -2531,7 +2544,7 @@ export function buildWalkableIslandLife({
     geos.grassGeo,
     grassPts,
     biome.grassColors,
-    { roughness: 0.84, side: THREE.DoubleSide },
+    { roughness: 0.84, side: THREE.DoubleSide, vertexColors: true },
     { swayAmp: 0.075, swayFreq: 2.1, maxHeight: 0.7 }
   );
   buildWindInstancedFlora(
