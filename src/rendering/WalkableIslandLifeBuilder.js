@@ -585,6 +585,835 @@ function buildButterflyGeometry() {
   return bfGeo;
 }
 
+function buildSeaTurtleGeometry() {
+  const parts = [];
+  const tmpCol = new THREE.Color();
+
+  // 1. Sculpted heart/teardrop carapace dome with vertex-colored hexagonal scute plates & golden rim
+  const shell = new THREE.SphereGeometry(0.46, 18, 12);
+  const sPos = shell.attributes.position;
+  const sCol = new Float32Array(sPos.count * 3);
+  const scuteCenters = [
+    // 4 central vertebral scutes along spine (x = 0)
+    [0.0, -0.30, 0.13],
+    [0.0, -0.09, 0.14],
+    [0.0, 0.13, 0.14],
+    [0.0, 0.34, 0.12],
+    // 4 pairs of costal lateral scutes
+    [-0.19, -0.22, 0.14],
+    [0.19, -0.22, 0.14],
+    [-0.23, 0.0, 0.15],
+    [0.23, 0.0, 0.15],
+    [-0.20, 0.22, 0.14],
+    [0.20, 0.22, 0.14],
+    [-0.12, 0.40, 0.11],
+    [0.12, 0.40, 0.11],
+  ];
+
+  for (let i = 0; i < sPos.count; i += 1) {
+    let x = sPos.getX(i);
+    let y = sPos.getY(i);
+    let z = sPos.getZ(i);
+
+    // Taper width posteriorly (+Z) for authentic heart-shaped Chelonia mydas silhouette
+    const zNorm = z / 0.46; // -1 front .. +1 rear
+    const widthProfile = 0.89 - 0.17 * Math.max(0, zNorm) + 0.07 * Math.exp(-Math.pow((zNorm + 0.25) / 0.55, 2.0));
+    x *= widthProfile;
+    z *= 1.22;
+
+    if (y >= 0) {
+      // Gently arched dorsal dome with subtle median keel & flared marginal rim
+      const rEdge = Math.hypot(x / 0.42, z / 0.56);
+      const keel = 0.022 * Math.exp(-Math.pow(x / 0.09, 2.0)) * (1.0 - Math.min(1.0, rEdge));
+      y = y * 0.36 + keel + 0.015;
+    } else {
+      // Flattened creamy plastron belly tucked neatly beneath the rim
+      y = y * 0.14 + 0.015;
+    }
+    sPos.setXYZ(i, x, y, z);
+
+    // Vertex colors: scute mosaic on top, pale golden rim around edge, warm ivory plastron underneath
+    const rNorm = Math.hypot(x / 0.40, z / 0.55);
+    if (y < 0.018 && rNorm < 0.90) {
+      // Warm golden-ivory plastron
+      tmpCol.setHex(0xd4c38e);
+    } else if (rNorm > 0.86) {
+      // Marginal rim bezel plates (warm amber-olive with dark notch joints)
+      const notch = Math.abs(Math.sin(Math.atan2(x, z) * 11.0));
+      tmpCol.setHex(notch > 0.22 ? 0x998752 : 0x2c3b28);
+    } else {
+      // Distance to nearest and second-nearest scute center creates crisp Voronoi/hexagonal sutures!
+      let d1 = 99.0;
+      let d2 = 99.0;
+      for (let k = 0; k < scuteCenters.length; k += 1) {
+        const [cx, cz] = scuteCenters[k];
+        const d = Math.hypot((x - cx) * 1.05, z - cz);
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+        } else if (d < d2) {
+          d2 = d;
+        }
+      }
+      const seamGap = d2 - d1;
+      if (seamGap < 0.024) {
+        // Dark olive-charcoal suture line between scutes
+        tmpCol.setHex(0x1f2e20);
+      } else if (d1 < 0.075) {
+        // Warm amber-chestnut sunburst center inside each scute
+        tmpCol.setHex(0x7c6032);
+      } else {
+        // Deep sea-moss & olive-jade plate body
+        tmpCol.setHex(0x3d5c3b);
+      }
+    }
+    sCol[i * 3] = tmpCol.r;
+    sCol[i * 3 + 1] = tmpCol.g;
+    sCol[i * 3 + 2] = tmpCol.b;
+  }
+  shell.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+  shell.computeVertexNormals();
+  parts.push({ geo: shell, matrix: new THREE.Matrix4() });
+
+  // 2. Sculpted muscular neck & contoured reptilian head with glossy eyes
+  const neck = new THREE.CylinderGeometry(0.088, 0.115, 0.18, 8);
+  neck.rotateX(Math.PI * 0.5);
+  neck.scale(1.0, 0.78, 1.0);
+  parts.push({
+    geo: neck,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.032, -0.53),
+    colorRgb: 0x5c7249,
+  });
+
+  const head = new THREE.SphereGeometry(0.118, 10, 8);
+  const hPos = head.attributes.position;
+  const hCol = new Float32Array(hPos.count * 3);
+  for (let i = 0; i < hPos.count; i += 1) {
+    let x = hPos.getX(i);
+    let y = hPos.getY(i);
+    let z = hPos.getZ(i);
+    // Taper gently toward hooked front beak (-Z)
+    const front = clamp(-z / 0.118, 0, 1);
+    x *= 0.86 - front * 0.24;
+    y *= 0.74 - front * 0.16;
+    z *= 1.32;
+    if (front > 0.65 && y < 0) y -= 0.014 * (front - 0.65); // subtle hooked beak tip
+    hPos.setXYZ(i, x, y, z);
+    tmpCol.setHex(y < -0.02 ? 0x9aa476 : front > 0.55 ? 0x677c4f : 0x566b43);
+    hCol[i * 3] = tmpCol.r;
+    hCol[i * 3 + 1] = tmpCol.g;
+    hCol[i * 3 + 2] = tmpCol.b;
+  }
+  head.setAttribute('color', new THREE.BufferAttribute(hCol, 3));
+  head.computeVertexNormals();
+  parts.push({
+    geo: head,
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0.048, -0.66),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, 0, 0)),
+      new THREE.Vector3(1, 1, 1)
+    ),
+  });
+
+  const eyeGeo = new THREE.SphereGeometry(0.022, 6, 5);
+  const eyeRingGeo = new THREE.SphereGeometry(0.027, 6, 5);
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: eyeRingGeo,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.072, 0.064, -0.705),
+      colorRgb: 0x8ea073,
+    });
+    parts.push({
+      geo: eyeGeo,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.079, 0.066, -0.712),
+      colorRgb: 0x111518,
+    });
+  }
+
+  // 3. Swept Hydrofoil Front Flippers (curved wing-blade profile, |x| > 0.24 for GPU swimming stroke!)
+  for (const side of [-1, 1]) {
+    const fGeo = new THREE.BoxGeometry(0.62, 0.048, 0.22, 6, 1, 2);
+    const fPos = fGeo.attributes.position;
+    const fCol = new Float32Array(fPos.count * 3);
+    for (let i = 0; i < fPos.count; i += 1) {
+      const lx = fPos.getX(i); // -0.31 .. +0.31
+      const ly = fPos.getY(i);
+      const lz = fPos.getZ(i); // -0.11 .. +0.11
+      const spanT = clamp((lx + 0.31) / 0.62, 0.0, 1.0); // 0 = shoulder, 1 = paddle tip
+      const chordScale = 0.72 + 0.36 * Math.sin(spanT * Math.PI * 0.82) - spanT * spanT * 0.56;
+      const thickScale = 1.0 - spanT * 0.68;
+      // Graceful crescent sweep backward along +Z toward the tip
+      const sweepZ = -0.26 + Math.pow(spanT, 1.35) * 0.34 - Math.sin(spanT * Math.PI) * 0.05;
+      const archY = -0.012 + Math.sin(spanT * Math.PI * 0.75) * 0.022 - spanT * 0.028;
+      const wx = side * (0.21 + spanT * 0.64);
+      const wz = sweepZ + lz * chordScale;
+      const wy = archY + ly * thickScale;
+      fPos.setXYZ(i, wx, wy, wz);
+
+      // Scaled leading edge in pale olive-gold, darker mottled top blade, cream underside
+      const isLead = lz < -0.04;
+      const isUnder = ly < 0;
+      const spot = Math.sin(spanT * 14.0 + lz * 20.0) > 0.35;
+      tmpCol.setHex(
+        isUnder ? 0xbcb688 : isLead ? 0x8f9664 : spot ? 0x3b4f34 : 0x566d46
+      );
+      fCol[i * 3] = tmpCol.r;
+      fCol[i * 3 + 1] = tmpCol.g;
+      fCol[i * 3 + 2] = tmpCol.b;
+    }
+    fGeo.setAttribute('color', new THREE.BufferAttribute(fCol, 3));
+    fGeo.computeVertexNormals();
+    parts.push({ geo: fGeo, matrix: new THREE.Matrix4() });
+  }
+
+  // 4. Fan-Shaped Rear Rudder Flippers + Short Tapered Tail (+Z)
+  for (const side of [-1, 1]) {
+    const rGeo = new THREE.BoxGeometry(0.24, 0.036, 0.28, 3, 1, 3);
+    const rPos = rGeo.attributes.position;
+    const rCol = new Float32Array(rPos.count * 3);
+    for (let i = 0; i < rPos.count; i += 1) {
+      const lx = rPos.getX(i);
+      const ly = rPos.getY(i);
+      const lz = rPos.getZ(i);
+      const backT = clamp((lz + 0.14) / 0.28, 0.0, 1.0); // 0 = hip, 1 = paddle rear tip
+      const fanW = 0.58 + 0.65 * Math.sin(backT * Math.PI * 0.85);
+      const wx = side * (0.19 + backT * 0.11) + lx * fanW;
+      const wy = -0.024 + ly * (1.0 - backT * 0.55);
+      const wz = 0.42 + backT * 0.28;
+      rPos.setXYZ(i, wx, wy, wz);
+      tmpCol.setHex(ly < 0 ? 0xb4ae80 : backT > 0.72 ? 0x6b7c54 : 0x49603e);
+      rCol[i * 3] = tmpCol.r;
+      rCol[i * 3 + 1] = tmpCol.g;
+      rCol[i * 3 + 2] = tmpCol.b;
+    }
+    rGeo.setAttribute('color', new THREE.BufferAttribute(rCol, 3));
+    rGeo.computeVertexNormals();
+    parts.push({ geo: rGeo, matrix: new THREE.Matrix4() });
+  }
+
+  const tail = new THREE.ConeGeometry(0.038, 0.16, 6);
+  tail.rotateX(Math.PI * 0.5);
+  parts.push({
+    geo: tail,
+    matrix: new THREE.Matrix4().makeTranslation(0, -0.015, 0.60),
+    colorRgb: 0x4b613f,
+  });
+
+  const turtleGeo = mergeSimpleGeometries(parts);
+  for (const pt of parts) pt.geo.dispose();
+  return turtleGeo;
+}
+
+function buildBeachCrabGeometry() {
+  const parts = [];
+  const tmpCol = new THREE.Color();
+
+  // 1. Sculpted Trapezoidal Domed Carapace (wider in front, dappled coral-terracotta with pale rim)
+  const shell = new THREE.SphereGeometry(0.118, 12, 8);
+  const sPos = shell.attributes.position;
+  const sCol = new Float32Array(sPos.count * 3);
+  for (let i = 0; i < sPos.count; i += 1) {
+    let x = sPos.getX(i);
+    let y = sPos.getY(i);
+    let z = sPos.getZ(i);
+    const frontFactor = 1.0 - (z / 0.118) * 0.22; // wider toward front (-Z)
+    x *= 1.32 * frontFactor;
+    z *= 0.96;
+    if (y > 0) {
+      // Subtle sculpted branchial/cardiac carapace lobes
+      const lobe = 0.008 * Math.cos(x * 26.0) * Math.cos(z * 24.0);
+      y = y * 0.50 + lobe;
+    } else {
+      y *= 0.24;
+    }
+    sPos.setXYZ(i, x, y, z);
+
+    const r = Math.hypot(x / 0.15, z / 0.11);
+    if (y < -0.006) {
+      tmpCol.setHex(0xe8c7a3); // pale sandy-cream sternum underside
+    } else if (r > 0.84) {
+      tmpCol.setHex(0xea9a69); // lighter coral-peach rim
+    } else if (r < 0.45 && z < 0.03) {
+      tmpCol.setHex(0xa8381d); // deep vermilion-terracotta dorsal saddle
+    } else {
+      tmpCol.setHex(0xd95e32); // vibrant shore-crab terracotta
+    }
+    sCol[i * 3] = tmpCol.r;
+    sCol[i * 3 + 1] = tmpCol.g;
+    sCol[i * 3 + 2] = tmpCol.b;
+  }
+  shell.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+  shell.computeVertexNormals();
+  parts.push({
+    geo: shell,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.072, 0),
+  });
+
+  // 2. Raised Articulated Eyestalks + Glossy Black Eyes (iconic Pacific ghost/shore crab look!)
+  const stalk = new THREE.CylinderGeometry(0.0085, 0.011, 0.052, 5);
+  const eyeBall = new THREE.SphereGeometry(0.0155, 6, 5);
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: stalk,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.048, 0.108, -0.095),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.32, 0, side * -0.22)),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0xe6aa7a,
+    });
+    parts.push({
+      geo: eyeBall,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.055, 0.132, -0.104),
+      colorRgb: 0x111316,
+    });
+  }
+
+  // Helper: place a Y-aligned cylinder/cone seamlessly from 3D point A to point B (tip at B if cone)
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  const makeSegmentMatrix = (ax, ay, az, bx, by, bz) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const dist = Math.max(0.001, dir.length());
+    const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+    const q = new THREE.Quaternion().setFromUnitVectors(upAxis, dir.normalize());
+    return new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, dist, 1));
+  };
+
+  // 3. Heavy Articulated Chelipeds (shoulder -> elbow -> swollen palm -> open 2-finger pincers!)
+  const armUnit = new THREE.CylinderGeometry(0.017, 0.021, 1.0, 6);
+  const clawPalm = new THREE.SphereGeometry(0.044, 8, 6);
+  clawPalm.scale(0.88, 0.76, 1.38);
+  const pincerUpper = new THREE.ConeGeometry(0.018, 0.072, 5);
+  pincerUpper.rotateX(-Math.PI * 0.5);
+  const pincerLower = new THREE.ConeGeometry(0.015, 0.066, 5);
+  pincerLower.rotateX(-Math.PI * 0.5);
+
+  for (const side of [-1, 1]) {
+    // Upper arm (merus): carapace shoulder -> elbow
+    parts.push({
+      geo: armUnit,
+      matrix: makeSegmentMatrix(
+        side * 0.112, 0.064, -0.052,
+        side * 0.168, 0.070, -0.104
+      ),
+      colorRgb: 0xc24822,
+    });
+    // Forearm (carpus): elbow -> claw palm
+    parts.push({
+      geo: armUnit,
+      matrix: makeSegmentMatrix(
+        side * 0.168, 0.070, -0.104,
+        side * 0.132, 0.074, -0.148
+      ),
+      colorRgb: 0xd65d2d,
+    });
+    // Swollen curved claw palm angled inward in front
+    parts.push({
+      geo: clawPalm,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.128, 0.074, -0.154),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10, side * 0.52, side * 0.16, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0xe8733b,
+    });
+    // Upper movable pincer finger (slightly raised for alert open claw silhouette!)
+    parts.push({
+      geo: pincerUpper,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.090, 0.088, -0.200),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.24, side * 0.74, 0, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0xf4dec4,
+    });
+    // Lower fixed pincer finger
+    parts.push({
+      geo: pincerLower,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.092, 0.063, -0.200),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, side * 0.74, 0, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0xf0cfa8,
+    });
+  }
+
+  // 4. Eight Seamlessly Jointed 2-Segment Walking Legs (hip -> raised knee -> pointed foot at y = 0)
+  const femurUnit = new THREE.CylinderGeometry(0.0125, 0.016, 1.0, 5);
+  const kneeJoint = new THREE.SphereGeometry(0.014, 5, 4);
+  // Cone tip points along +Y, so makeSegmentMatrix(knee -> foot) puts the pointed claw tip right on the sand!
+  const tibiaUnit = new THREE.ConeGeometry(0.013, 1.0, 5);
+  const legSpecs = [
+    { zHip: -0.036, zSweep: -0.055, reach: 0.98, kneeH: 0.092 },
+    { zHip: -0.004, zSweep: -0.012, reach: 1.08, kneeH: 0.098 },
+    { zHip: 0.028, zSweep: 0.034, reach: 1.04, kneeH: 0.094 },
+    { zHip: 0.056, zSweep: 0.082, reach: 0.88, kneeH: 0.084 },
+  ];
+
+  for (const side of [-1, 1]) {
+    for (let l = 0; l < legSpecs.length; l += 1) {
+      const ls = legSpecs[l];
+      const hipX = side * 0.118;
+      const hipY = 0.056;
+      const hipZ = ls.zHip;
+
+      const kneeX = side * (0.202 * ls.reach);
+      const kneeY = ls.kneeH;
+      const kneeZ = ls.zHip + ls.zSweep * 0.55;
+
+      const footX = side * (0.252 * ls.reach);
+      const footY = 0.002;
+      const footZ = ls.zHip + ls.zSweep;
+
+      parts.push({
+        geo: femurUnit,
+        matrix: makeSegmentMatrix(hipX, hipY, hipZ, kneeX, kneeY, kneeZ),
+        colorRgb: 0xc24b25,
+      });
+      parts.push({
+        geo: kneeJoint,
+        matrix: new THREE.Matrix4().makeTranslation(kneeX, kneeY, kneeZ),
+        colorRgb: 0xd15c31,
+      });
+      parts.push({
+        geo: tibiaUnit,
+        matrix: makeSegmentMatrix(kneeX, kneeY, kneeZ, footX, footY, footZ),
+        colorRgb: 0xe29f6e,
+      });
+    }
+  }
+
+  const crabGeo = mergeSimpleGeometries(parts);
+  for (const pt of parts) pt.geo.dispose();
+  return crabGeo;
+}
+
+function buildChickenGeometry() {
+  const parts = [];
+  const tmpCol = new THREE.Color();
+
+  // 1. Plump sculpted Polynesian Junglefowl (Moa) body with rich chestnut-to-umber shading
+  const body = new THREE.SphereGeometry(0.155, 11, 8);
+  const bPos = body.attributes.position;
+  const bCol = new Float32Array(bPos.count * 3);
+  for (let i = 0; i < bPos.count; i += 1) {
+    let x = bPos.getX(i);
+    let y = bPos.getY(i);
+    let z = bPos.getZ(i);
+    // Full rounded breast in front (-Z), tapered slightly upward toward tail rump (+Z)
+    const rear = clamp(z / 0.155, 0, 1);
+    const front = clamp(-z / 0.155, 0, 1);
+    x *= 0.78 - rear * 0.22;
+    y *= 0.86 - rear * 0.18 + front * 0.08;
+    z *= 1.32;
+    y += rear * 0.035;
+    bPos.setXYZ(i, x, y, z);
+
+    tmpCol.setHex(
+      y < -0.04 ? 0x5c2a14 : front > 0.3 ? 0xb84a1e : y > 0.06 ? 0xcd6226 : 0x9c3d19
+    );
+    bCol[i * 3] = tmpCol.r;
+    bCol[i * 3 + 1] = tmpCol.g;
+    bCol[i * 3 + 2] = tmpCol.b;
+  }
+  body.setAttribute('color', new THREE.BufferAttribute(bCol, 3));
+  body.computeVertexNormals();
+  parts.push({
+    geo: body,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.245, 0.01),
+  });
+
+  // 2. Layered folded wing shells on both flanks (mahogany coverts + golden wingbar + dark flight tips)
+  for (const side of [-1, 1]) {
+    const wing = new THREE.SphereGeometry(0.115, 8, 6);
+    const wPos = wing.attributes.position;
+    const wCol = new Float32Array(wPos.count * 3);
+    for (let i = 0; i < wPos.count; i += 1) {
+      let x = wPos.getX(i) * 0.34;
+      let y = wPos.getY(i) * 0.68;
+      let z = wPos.getZ(i) * 1.36;
+      const rearT = (z + 0.156) / 0.312;
+      y -= rearT * 0.025;
+      wPos.setXYZ(i, x, y, z);
+      tmpCol.setHex(
+        rearT > 0.74 ? 0x22272c : rearT > 0.45 && y > -0.01 ? 0xd99232 : 0x8f3315
+      );
+      wCol[i * 3] = tmpCol.r;
+      wCol[i * 3 + 1] = tmpCol.g;
+      wCol[i * 3 + 2] = tmpCol.b;
+    }
+    wing.setAttribute('color', new THREE.BufferAttribute(wCol, 3));
+    wing.computeVertexNormals();
+    parts.push({
+      geo: wing,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.102, 0.255, 0.02),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, side * -0.12, side * 0.12, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+    });
+  }
+
+  // 3. Arched golden hackle neck ruff + sculpted head + sharp beak + scalloped crimson comb + wattles + eyes
+  const hackle = new THREE.ConeGeometry(0.095, 0.16, 8);
+  parts.push({
+    geo: hackle,
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0.335, -0.125),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.32, 0, 0)),
+      new THREE.Vector3(0.92, 1.0, 1.05)
+    ),
+    colorRgb: 0xe39e32,
+  });
+
+  const neckUpper = new THREE.CylinderGeometry(0.044, 0.068, 0.11, 7);
+  parts.push({
+    geo: neckUpper,
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0.39, -0.155),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.24, 0, 0)),
+      new THREE.Vector3(1, 1, 1)
+    ),
+    colorRgb: 0xdc8c2c,
+  });
+
+  const head = new THREE.SphereGeometry(0.062, 8, 6);
+  head.scale(0.86, 0.94, 1.14);
+  parts.push({
+    geo: head,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.445, -0.175),
+    colorRgb: 0xd47d28,
+  });
+
+  // Curved sharp beak (upper + lower mandible)
+  const beakUpper = new THREE.ConeGeometry(0.022, 0.082, 5);
+  beakUpper.rotateX(-Math.PI * 0.5 + 0.18);
+  parts.push({
+    geo: beakUpper,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.438, -0.258),
+    colorRgb: 0xe5b84b,
+  });
+  const beakLower = new THREE.ConeGeometry(0.015, 0.058, 5);
+  beakLower.rotateX(-Math.PI * 0.5 - 0.12);
+  parts.push({
+    geo: beakLower,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.422, -0.245),
+    colorRgb: 0xc99c38,
+  });
+
+  // Scalloped 4-lobe scarlet rooster comb along crown
+  const combLobe = new THREE.SphereGeometry(0.023, 6, 5);
+  combLobe.scale(0.45, 1.25, 0.85);
+  [
+    [0, 0.495, -0.205, 0.85],
+    [0, 0.508, -0.184, 1.05],
+    [0, 0.506, -0.160, 1.0],
+    [0, 0.492, -0.138, 0.82],
+  ].forEach(([cx, cy, cz, sc]) => {
+    parts.push({
+      geo: combLobe,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(cx, cy, cz),
+        new THREE.Quaternion(),
+        new THREE.Vector3(sc, sc, sc)
+      ),
+      colorRgb: 0xd42620,
+    });
+  });
+
+  // Twin hanging crimson wattles + glossy dark eyes + small white ear patches
+  const wattle = new THREE.SphereGeometry(0.018, 5, 4);
+  wattle.scale(0.65, 1.38, 0.8);
+  const eye = new THREE.SphereGeometry(0.012, 5, 4);
+  const earPatch = new THREE.SphereGeometry(0.014, 5, 4);
+  earPatch.scale(0.45, 0.85, 0.85);
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: wattle,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.016, 0.398, -0.214),
+      colorRgb: 0xc9221d,
+    });
+    parts.push({
+      geo: eye,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.046, 0.454, -0.202),
+      colorRgb: 0x111214,
+    });
+    parts.push({
+      geo: earPatch,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.052, 0.435, -0.162),
+      colorRgb: 0xf2ece0,
+    });
+  }
+
+  // 4. Sweeping Iridescent Green-Black Sickle Tail Plumes (fan of 5 curved plumes!)
+  const makePlume = (len, width, arch) => {
+    const g = new THREE.BoxGeometry(width, len, 0.016, 1, 5, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 1) {
+      const lx = p.getX(i);
+      const ly = p.getY(i); // -len/2 .. +len/2
+      const lz = p.getZ(i);
+      const t = (ly + len * 0.5) / len; // 0 = base, 1 = tip
+      const taper = Math.sin(Math.min(1.0, t * 1.15) * Math.PI * 0.85) * (1.0 - t * 0.55) + 0.15;
+      const py = t * len * 0.82 - t * t * arch * 0.42;
+      const pz = t * len * 0.46 + t * t * arch;
+      p.setXYZ(i, lx * taper, py, lz + pz);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const tailSpecs = [
+    { x: 0.0, yaw: 0.0, roll: 0.0, len: 0.31, w: 0.052, arch: 0.16, col: 0x15352e },
+    { x: -0.022, yaw: -0.22, roll: 0.16, len: 0.27, w: 0.046, arch: 0.12, col: 0x1b3f36 },
+    { x: 0.022, yaw: 0.22, roll: -0.16, len: 0.27, w: 0.046, arch: 0.12, col: 0x1b3f36 },
+    { x: -0.04, yaw: -0.4, roll: 0.28, len: 0.20, w: 0.042, arch: 0.07, col: 0x26382f },
+    { x: 0.04, yaw: 0.4, roll: -0.28, len: 0.20, w: 0.042, arch: 0.07, col: 0x26382f },
+  ];
+  for (const ts of tailSpecs) {
+    const pg = makePlume(ts.len, ts.w, ts.arch);
+    parts.push({
+      geo: pg,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(ts.x, 0.285, 0.165),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ts.yaw, ts.roll, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: ts.col,
+    });
+  }
+
+  // 5. Feathered drumsticks + yellow tarsus shanks + 3-toe splayed feet on y = 0
+  const thigh = new THREE.ConeGeometry(0.048, 0.095, 6);
+  thigh.rotateX(Math.PI);
+  const shank = new THREE.CylinderGeometry(0.011, 0.013, 0.145, 5);
+  const toe = new THREE.CylinderGeometry(0.006, 0.0085, 0.068, 4);
+  toe.rotateX(Math.PI * 0.5);
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: thigh,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.052, 0.155, 0.01),
+      colorRgb: 0x873a19,
+    });
+    parts.push({
+      geo: shank,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.052, 0.074, 0.012),
+      colorRgb: 0xd9a841,
+    });
+    // 3 forward toes + 1 rear spur resting flat on y = 0.008
+    for (const [ang, zOff, scZ] of [
+      [-0.42, -0.028, 0.88],
+      [0.0, -0.034, 1.05],
+      [0.42, -0.028, 0.88],
+      [0.0, 0.024, 0.52],
+    ]) {
+      parts.push({
+        geo: toe,
+        matrix: new THREE.Matrix4().compose(
+          new THREE.Vector3(side * 0.052 + Math.sin(ang) * 0.025, 0.008, 0.012 + zOff),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ang, 0)),
+          new THREE.Vector3(1, 1, scZ)
+        ),
+        colorRgb: 0xc99636,
+      });
+    }
+  }
+
+  const chickenGeo = mergeSimpleGeometries(parts);
+  for (const pt of parts) pt.geo.dispose();
+  return chickenGeo;
+}
+
+function buildPigGeometry() {
+  const parts = [];
+  const tmpCol = new THREE.Color();
+
+  // 1. Sculpted barrel torso with dark charcoal-bristle dorsal saddle & dusty-taupe belly/flanks
+  const body = new THREE.SphereGeometry(0.285, 13, 9);
+  const bPos = body.attributes.position;
+  const bCol = new Float32Array(bPos.count * 3);
+  for (let i = 0; i < bPos.count; i += 1) {
+    let x = bPos.getX(i);
+    let y = bPos.getY(i);
+    let z = bPos.getZ(i);
+    const front = clamp(-z / 0.285, 0, 1);
+    const rear = clamp(z / 0.285, 0, 1);
+    // Broad sturdy shoulders, rounded mid-belly, compact curved haunches
+    x *= 0.84 + front * 0.06 - rear * 0.04;
+    y *= 0.82 + (1.0 - Math.abs(z / 0.285)) * 0.07;
+    z *= 1.44;
+    if (y > 0.14 && Math.abs(x) < 0.06) {
+      y += 0.018 * (1.0 - Math.abs(x) / 0.06); // subtle bristled spine ridge
+    }
+    bPos.setXYZ(i, x, y, z);
+
+    tmpCol.setHex(
+      y > 0.12 && Math.abs(x) < 0.09
+        ? 0x2d2521 // dark dorsal bristles
+        : y < -0.10
+          ? 0x745d52 // warm dusty-taupe belly
+          : Math.abs(z) < 0.18 && y < 0.05
+            ? 0x614e45 // warm earthy saddle flank
+            : 0x4b3d36 // Polynesian warm charcoal-brown hide
+    );
+    bCol[i * 3] = tmpCol.r;
+    bCol[i * 3 + 1] = tmpCol.g;
+    bCol[i * 3 + 2] = tmpCol.b;
+  }
+  body.setAttribute('color', new THREE.BufferAttribute(bCol, 3));
+  body.computeVertexNormals();
+  parts.push({
+    geo: body,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.365, 0.02),
+  });
+
+  // 2. Thick muscular neck & sculpted porcine head + jowls
+  const neck = new THREE.CylinderGeometry(0.145, 0.185, 0.18, 8);
+  neck.rotateX(Math.PI * 0.5);
+  neck.scale(0.95, 0.92, 1.0);
+  parts.push({
+    geo: neck,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.385, -0.30),
+    colorRgb: 0x3b312c,
+  });
+
+  const head = new THREE.SphereGeometry(0.165, 10, 8);
+  const hPos = head.attributes.position;
+  const hCol = new Float32Array(hPos.count * 3);
+  for (let i = 0; i < hPos.count; i += 1) {
+    let x = hPos.getX(i);
+    let y = hPos.getY(i);
+    let z = hPos.getZ(i);
+    const front = clamp(-z / 0.165, 0, 1);
+    x *= 0.88 - front * 0.30; // tapers forward toward snout bridge
+    y *= 0.86 - front * 0.22;
+    z *= 1.18;
+    // Slight upturned snout-bridge curve
+    if (front > 0.35 && y > 0) y -= (front - 0.35) * 0.045;
+    hPos.setXYZ(i, x, y, z);
+    tmpCol.setHex(y < -0.04 ? 0x69544a : front > 0.55 ? 0x5a4840 : 0x4d3e37);
+    hCol[i * 3] = tmpCol.r;
+    hCol[i * 3 + 1] = tmpCol.g;
+    hCol[i * 3 + 2] = tmpCol.b;
+  }
+  head.setAttribute('color', new THREE.BufferAttribute(hCol, 3));
+  head.computeVertexNormals();
+  parts.push({
+    geo: head,
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0.375, -0.415),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0)),
+      new THREE.Vector3(1, 1, 1)
+    ),
+  });
+
+  // 3. Snout bridge + flat dusty-rose snout disc + twin dark nostrils
+  const snoutBridge = new THREE.CylinderGeometry(0.056, 0.082, 0.125, 8);
+  snoutBridge.rotateX(Math.PI * 0.5);
+  snoutBridge.scale(1.12, 0.88, 1.0);
+  parts.push({
+    geo: snoutBridge,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.338, -0.56),
+    colorRgb: 0x614b43,
+  });
+
+  const snoutDisc = new THREE.CylinderGeometry(0.058, 0.056, 0.026, 9);
+  snoutDisc.rotateX(Math.PI * 0.5);
+  snoutDisc.scale(1.18, 0.86, 1.0);
+  parts.push({
+    geo: snoutDisc,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.336, -0.625),
+    colorRgb: 0x94685c,
+  });
+
+  const nostril = new THREE.SphereGeometry(0.013, 5, 4);
+  nostril.scale(0.85, 1.15, 0.6);
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: nostril,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.026, 0.340, -0.638),
+      colorRgb: 0x261917,
+    });
+  }
+
+  // 4. Sculpted forward-tilted pointed ears (dark outer + dusty-pink inner) + glossy dark eyes
+  const earOuter = new THREE.ConeGeometry(0.055, 0.135, 5);
+  earOuter.scale(1.0, 1.0, 0.38);
+  const earInner = new THREE.ConeGeometry(0.038, 0.095, 4);
+  earInner.scale(1.0, 1.0, 0.32);
+  const eye = new THREE.SphereGeometry(0.017, 6, 5);
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: earOuter,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.105, 0.492, -0.378),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, side * -0.32, side * -0.48, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0x352b26,
+    });
+    parts.push({
+      geo: earInner,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.106, 0.486, -0.392),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, side * -0.32, side * -0.48, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0x855e53,
+    });
+    parts.push({
+      geo: eye,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.104, 0.415, -0.482),
+      colorRgb: 0x111214,
+    });
+  }
+
+  // 5. Cute curled corkscrew pig tail (+Z)
+  const tailSeg = new THREE.TorusGeometry(0.036, 0.011, 5, 9, Math.PI * 1.55);
+  parts.push({
+    geo: tailSeg,
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0.435, 0.425),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, Math.PI * 0.42, 0.2, 'YXZ')),
+      new THREE.Vector3(1, 1, 1)
+    ),
+    colorRgb: 0x4b3d36,
+  });
+
+  // 6. Four muscular upper legs + tapered lower shanks + dark cloven hooves on y = 0
+  const upperLeg = new THREE.CylinderGeometry(0.068, 0.048, 0.16, 7);
+  const lowerLeg = new THREE.CylinderGeometry(0.042, 0.033, 0.14, 6);
+  const hoof = new THREE.CylinderGeometry(0.034, 0.038, 0.048, 6);
+  for (const [lx, lz] of [
+    [-0.135, -0.195],
+    [0.135, -0.195],
+    [-0.135, 0.215],
+    [0.135, 0.215],
+  ]) {
+    parts.push({
+      geo: upperLeg,
+      matrix: new THREE.Matrix4().makeTranslation(lx, 0.225, lz),
+      colorRgb: 0x3b312b,
+    });
+    parts.push({
+      geo: lowerLeg,
+      matrix: new THREE.Matrix4().makeTranslation(lx, 0.105, lz),
+      colorRgb: 0x322925,
+    });
+    parts.push({
+      geo: hoof,
+      matrix: new THREE.Matrix4().makeTranslation(lx, 0.024, lz - 0.004),
+      colorRgb: 0x191513,
+    });
+  }
+
+  const pigGeo = mergeSimpleGeometries(parts);
+  for (const pt of parts) pt.geo.dispose();
+  return pigGeo;
+}
+
 let sharedGeos = null;
 
 function createArchedBladeGeo(width, length, droop, segsY = 4) {
@@ -827,134 +1656,21 @@ function getSharedLifeGeometries() {
   fishTail.dispose();
   fishDorsal.dispose();
 
-  // 8. Gliding Green Sea Turtle (Honu) Prototype (facing -Z, flippers along +-X)
-  const shell = new THREE.SphereGeometry(0.46, 10, 7);
-  shell.scale(0.88, 0.34, 1.18);
-  const turtleHead = new THREE.SphereGeometry(0.14, 7, 6);
-  turtleHead.scale(0.85, 0.72, 1.25);
-  const flipperF = new THREE.BoxGeometry(0.48, 0.045, 0.18, 3, 1, 1);
-  const flipperR = new THREE.BoxGeometry(0.26, 0.038, 0.13, 2, 1, 1);
-  const turtleParts = [
-    { geo: shell, matrix: new THREE.Matrix4(), colorRgb: 0x3b593c },
-    { geo: turtleHead, matrix: new THREE.Matrix4().makeTranslation(0, 0.02, -0.58), colorRgb: 0x5c7348 },
-    {
-      geo: flipperF,
-      matrix: new THREE.Matrix4().compose(
-        new THREE.Vector3(-0.46, -0.02, -0.22),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, -0.08)),
-        new THREE.Vector3(1, 1, 1)
-      ),
-      colorRgb: 0x516842,
-    },
-    {
-      geo: flipperF,
-      matrix: new THREE.Matrix4().compose(
-        new THREE.Vector3(0.46, -0.02, -0.22),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.35, 0.08)),
-        new THREE.Vector3(1, 1, 1)
-      ),
-      colorRgb: 0x516842,
-    },
-    {
-      geo: flipperR,
-      matrix: new THREE.Matrix4().compose(
-        new THREE.Vector3(-0.28, -0.03, 0.44),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.4, 0)),
-        new THREE.Vector3(1, 1, 1)
-      ),
-      colorRgb: 0x4b613d,
-    },
-    {
-      geo: flipperR,
-      matrix: new THREE.Matrix4().compose(
-        new THREE.Vector3(0.28, -0.03, 0.44),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.4, 0)),
-        new THREE.Vector3(1, 1, 1)
-      ),
-      colorRgb: 0x4b613d,
-    },
-  ];
-  const turtleGeo = mergeSimpleGeometries(turtleParts);
-  shell.dispose();
-  turtleHead.dispose();
-  flipperF.dispose();
-  flipperR.dispose();
+  // 8. Gliding Green Sea Turtle (Honu) Prototype (scuted heart-carapace, hydrofoil flippers, facing -Z)
+  const turtleGeo = buildSeaTurtleGeometry();
 
-  // 9. Scurrying Beach Crab Prototype
-  const crabShell = new THREE.SphereGeometry(0.11, 7, 5);
-  crabShell.scale(1.25, 0.52, 0.92);
-  const crabLeg = new THREE.BoxGeometry(0.16, 0.022, 0.024);
-  const crabClaw = new THREE.SphereGeometry(0.05, 6, 5);
-  const crabParts = [
-    { geo: crabShell, matrix: new THREE.Matrix4().makeTranslation(0, 0.06, 0), colorRgb: 0xd95f36 },
-    { geo: crabClaw, matrix: new THREE.Matrix4().makeTranslation(-0.13, 0.07, -0.09), colorRgb: 0xe67a45 },
-    { geo: crabClaw, matrix: new THREE.Matrix4().makeTranslation(0.13, 0.07, -0.09), colorRgb: 0xe67a45 },
-  ];
-  for (const side of [-1, 1]) {
-    for (let l = 0; l < 3; l += 1) {
-      crabParts.push({
-        geo: crabLeg,
-        matrix: new THREE.Matrix4().compose(
-          new THREE.Vector3(side * 0.14, 0.04, -0.04 + l * 0.055),
-          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, side * (0.2 - l * 0.2), side * -0.35)),
-          new THREE.Vector3(1, 1, 1)
-        ),
-        colorRgb: 0xb84624,
-      });
-    }
-  }
-  const crabGeo = mergeSimpleGeometries(crabParts);
-  crabShell.dispose();
-  crabLeg.dispose();
-  crabClaw.dispose();
+  // 9. Scurrying Beach Crab Prototype (domed carapace, stalked eyes, open pincers, 8 bent legs)
+  const crabGeo = buildBeachCrabGeometry();
 
   // 10. Sculpted 4-Wing Tropical Butterfly Prototype (forewings, scalloped hindwings,
   //     thorax/abdomen/head & clubbed antennae, facing -Z)
   const bfGeo = buildButterflyGeometry();
 
-  // 11. Village Polynesian Junglefowl Chicken (Moa) Prototype (facing -Z)
-  const chkBody = new THREE.SphereGeometry(0.15, 7, 6);
-  chkBody.scale(0.76, 0.86, 1.22);
-  const chkHead = new THREE.SphereGeometry(0.075, 6, 5);
-  const chkComb = new THREE.BoxGeometry(0.025, 0.05, 0.07);
-  const chkTail = new THREE.ConeGeometry(0.08, 0.24, 5);
-  chkTail.rotateX(0.65);
-  const chkLeg = new THREE.CylinderGeometry(0.012, 0.012, 0.16, 4);
-  const chickenGeo = mergeSimpleGeometries([
-    { geo: chkBody, matrix: new THREE.Matrix4().makeTranslation(0, 0.22, 0), colorRgb: 0xb85b28 },
-    { geo: chkHead, matrix: new THREE.Matrix4().makeTranslation(0, 0.36, -0.15), colorRgb: 0xd99034 },
-    { geo: chkComb, matrix: new THREE.Matrix4().makeTranslation(0, 0.43, -0.15), colorRgb: 0xc92a22 },
-    { geo: chkTail, matrix: new THREE.Matrix4().makeTranslation(0, 0.34, 0.17), colorRgb: 0x1e2c2a },
-    { geo: chkLeg, matrix: new THREE.Matrix4().makeTranslation(-0.045, 0.08, 0), colorRgb: 0xd1a243 },
-    { geo: chkLeg, matrix: new THREE.Matrix4().makeTranslation(0.045, 0.08, 0), colorRgb: 0xd1a243 },
-  ]);
-  chkBody.dispose();
-  chkHead.dispose();
-  chkComb.dispose();
-  chkTail.dispose();
-  chkLeg.dispose();
+  // 11. Village Polynesian Junglefowl Chicken (Moa) Prototype (hackle ruff, comb, sickle tail, feet)
+  const chickenGeo = buildChickenGeometry();
 
-  // 12. Polynesian Village Pig (Pua'a) Prototype (facing -Z)
-  const pigBody = new THREE.SphereGeometry(0.28, 8, 6);
-  pigBody.scale(0.84, 0.82, 1.38);
-  const pigHead = new THREE.SphereGeometry(0.17, 7, 6);
-  pigHead.scale(0.9, 0.85, 1.1);
-  const pigSnout = new THREE.CylinderGeometry(0.065, 0.075, 0.12, 7);
-  pigSnout.rotateX(Math.PI * 0.5);
-  const pigLeg = new THREE.CylinderGeometry(0.042, 0.032, 0.24, 5);
-  const pigGeo = mergeSimpleGeometries([
-    { geo: pigBody, matrix: new THREE.Matrix4().makeTranslation(0, 0.34, 0), colorRgb: 0x3a302b },
-    { geo: pigHead, matrix: new THREE.Matrix4().makeTranslation(0, 0.38, -0.36), colorRgb: 0x3f342e },
-    { geo: pigSnout, matrix: new THREE.Matrix4().makeTranslation(0, 0.33, -0.52), colorRgb: 0x6e544a },
-    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(-0.14, 0.12, -0.2), colorRgb: 0x2b2420 },
-    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(0.14, 0.12, -0.2), colorRgb: 0x2b2420 },
-    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(-0.14, 0.12, 0.2), colorRgb: 0x2b2420 },
-    { geo: pigLeg, matrix: new THREE.Matrix4().makeTranslation(0.14, 0.12, 0.2), colorRgb: 0x2b2420 },
-  ]);
-  pigBody.dispose();
-  pigHead.dispose();
-  pigSnout.dispose();
-  pigLeg.dispose();
+  // 12. Polynesian Village Pig (Pua'a) Prototype (barrel torso, snout disc, ears, curly tail, hooves)
+  const pigGeo = buildPigGeometry();
 
   // Regional hut part prototypes (cached once!)
   const hutStyles = {};
@@ -2152,16 +2868,16 @@ export function buildWalkableIslandLife({
   let bfInstGeo = null;
   if (!biome.isRapaNui) {
     const bfHosts = [];
-    // Always place 5 butterflies near the landing beach / village so they're immediately visible
-    for (let k = 0; k < 5; k += 1) {
-      const ang = (k / 5) * Math.PI * 2.0 + 0.3;
-      const dist = 5.5 + (k % 3) * 4.0;
+    // Place 2 butterflies near the landing beach / village + up to 6 over flowering shrubs (total 8)
+    for (let k = 0; k < 2; k += 1) {
+      const ang = k * Math.PI + 0.55;
+      const dist = 6.0 + k * 3.5;
       const hx = beachAnchorX + Math.cos(ang) * dist;
       const hz = beachAnchorZ + Math.sin(ang) * dist;
       const hy = Math.max(0.6, getGroundHeight(hx, hz));
       bfHosts.push({ x: hx, y: hy, z: hz });
     }
-    for (let k = 0; k < Math.min(11, shrubPts.length); k += 1) {
+    for (let k = 0; k < Math.min(6, shrubPts.length); k += 1) {
       bfHosts.push(shrubPts[k]);
     }
     const bfCount = bfHosts.length;
