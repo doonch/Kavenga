@@ -2991,7 +2991,7 @@ export function buildWalkableIslandLife({
         f.ang += f.spd * dt;
         const fx = f.cx + Math.cos(f.ang) * f.rad;
         const fz = f.cz + Math.sin(f.ang) * f.rad;
-        const fyaw = f.spd > 0 ? -f.ang : -f.ang + Math.PI;
+        const fyaw = f.spd > 0 ? -f.ang + Math.PI : -f.ang;
         dummyMat.compose(
           dummyPos.set(fx, f.depth + Math.sin(elapsedSec * 1.8 + i) * 0.04, fz),
           dummyQuat.setFromEuler(dummyEuler.set(0, fyaw, 0)),
@@ -3009,7 +3009,7 @@ export function buildWalkableIslandLife({
         tu.ang += tu.spd * dt;
         const tx = tu.cx + Math.cos(tu.ang) * tu.rad;
         const tz = tu.cz + Math.sin(tu.ang) * tu.rad;
-        const tyaw = tu.spd > 0 ? -tu.ang : -tu.ang + Math.PI;
+        const tyaw = tu.spd > 0 ? -tu.ang + Math.PI : -tu.ang;
         dummyMat.compose(
           dummyPos.set(tx, tu.depth + Math.sin(elapsedSec * 0.8 + i) * 0.05, tz),
           dummyQuat.setFromEuler(dummyEuler.set(0, tyaw, 0)),
@@ -3334,9 +3334,10 @@ export function createWalkableLifeShowcaseAsset(assetId) {
     const inst = new THREE.InstancedMesh(cg, crabMat, placements.length);
     for (let i = 0; i < placements.length; i += 1) {
       const c = placements[i];
+      const initYaw = Math.atan2(-Math.sin(c.ang), Math.cos(c.ang)) + Math.PI * 0.5;
       dummyMat.compose(
         dummyPos.set(c.cx + Math.cos(c.ang) * c.rad, 0.01, c.cz + Math.sin(c.ang) * c.rad),
-        dummyQuat.setFromEuler(dummyEuler.set(0, -c.ang, 0)),
+        dummyQuat.setFromEuler(dummyEuler.set(0, initYaw, 0)),
         dummyScale.setScalar(c.sc)
       );
       inst.setMatrixAt(i, dummyMat);
@@ -3464,7 +3465,7 @@ export function createWalkableLifeShowcaseAsset(assetId) {
       const f = fishSpecs[i];
       dummyMat.compose(
         dummyPos.set(Math.cos(f.ang) * f.rad, f.y, Math.sin(f.ang) * f.rad),
-        dummyQuat.setFromEuler(dummyEuler.set(0, -f.ang, 0)),
+        dummyQuat.setFromEuler(dummyEuler.set(0, -f.ang + Math.PI, 0)),
         dummyScale.setScalar(f.sc)
       );
       inst.setMatrixAt(i, dummyMat);
@@ -3485,7 +3486,7 @@ export function createWalkableLifeShowcaseAsset(assetId) {
             f.y + Math.sin(elapsed * 2.2 + i) * 0.05,
             Math.sin(f.ang) * f.rad
           ),
-          dummyQuat.setFromEuler(dummyEuler.set(0, -f.ang, 0)),
+          dummyQuat.setFromEuler(dummyEuler.set(0, -f.ang + Math.PI, 0)),
           dummyScale.setScalar(f.sc)
         );
         inst.setMatrixAt(i, dummyMat);
