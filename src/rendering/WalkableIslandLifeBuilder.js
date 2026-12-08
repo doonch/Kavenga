@@ -1475,29 +1475,44 @@ export function buildWalkableIslandLife({
     instGeo.setAttribute('aAnim', animAttr);
 
     const inst = new THREE.InstancedMesh(instGeo, birdMat, list.length);
+    inst.name = `life_birds_${spKey}`;
     inst.frustumCulled = false; // Birds orbit widely around the island
     group.add(inst);
     birdGroups.push({ inst, instGeo, animAttr, animArr, list });
   }
 
   // --- 3b. Shallow Lagoon Tropical Reef Fish Schools (1 InstancedMesh) ---
+  // Note: OceanRenderer is opaque at y = 0.0 while translucent lagoon sheets sit at y = 0.16..0.255.
+  // Placing fish & sea turtles at y = 0.08..0.16 keeps them visibly gliding through the clear turquoise
+  // lagoon surface without being occluded beneath the opaque y = 0.0 ocean plane!
   const lagoonAnchors = [];
-  for (let a = 0; a < 220 && lagoonAnchors.length < 4; a += 1) {
+  if (spec?.mooredCanoe) {
+    // Guaranteed showcase cove school right alongside the moored canoe & landing beach!
+    const mcX = spec.mooredCanoe.x;
+    const mcZ = spec.mooredCanoe.z;
+    for (const [ox, oz] of [
+      [7.5, 2.0],
+      [-7.5, 3.0],
+      [4.0, 9.5],
+      [11.0, -3.5],
+      [-10.0, -4.0],
+    ]) {
+      const lx = mcX + ox;
+      const lz = mcZ + oz;
+      if (getGroundHeight(lx, lz) < -0.05) {
+        lagoonAnchors.push({ x: lx, z: lz, radius: 2.8 });
+        if (lagoonAnchors.length >= 2) break;
+      }
+    }
+  }
+  for (let a = 0; a < 240 && lagoonAnchors.length < 4; a += 1) {
     const r = 18.0 + rng() * (maxSampleR - 22.0);
     const th = rng() * Math.PI * 2.0;
     const lx = Math.cos(th) * r;
     const lz = Math.sin(th) * r;
     const ly = getGroundHeight(lx, lz);
-    if (ly < -0.22 && ly > -2.4) {
-      lagoonAnchors.push({ x: lx, z: lz, radius: 2.2 + rng() * 2.6 });
-    }
-  }
-  // Always ensure at least one school near the moored canoe cove shallows!
-  if (spec?.mooredCanoe) {
-    const cx = spec.mooredCanoe.x + 8.5;
-    const cz = spec.mooredCanoe.z - 2.0;
-    if (getGroundHeight(cx, cz) < -0.15) {
-      lagoonAnchors.unshift({ x: cx, z: cz, radius: 3.0 });
+    if (ly < -0.18 && ly > -3.2) {
+      lagoonAnchors.push({ x: lx, z: lz, radius: 2.4 + rng() * 2.4 });
     }
   }
 
@@ -1517,13 +1532,15 @@ export function buildWalkableIslandLife({
       })
     );
     fishInst = new THREE.InstancedMesh(fishInstGeo, fishMat, fishCount);
+    fishInst.name = 'life_lagoon_fish';
     fishInst.frustumCulled = false;
 
     for (let i = 0; i < fishCount; i += 1) {
       const school = lagoonAnchors[i % lagoonAnchors.length];
       const ang = rng() * Math.PI * 2.0;
-      const rad = 0.6 + rng() * school.radius;
-      const depth = -0.22 - rng() * 0.24;
+      const rad = 0.8 + rng() * school.radius;
+      // Swim right in the crystal-clear shallows between y=0.0 ocean floor and translucent lagoon surface
+      const depth = 0.085 + rng() * 0.06;
       const spd = (0.45 + rng() * 0.35) * (i % 2 === 0 ? 1 : -1);
       fishEntries.push({
         cx: school.x,
@@ -1532,7 +1549,7 @@ export function buildWalkableIslandLife({
         ang,
         depth,
         spd,
-        sc: 0.75 + rng() * 0.55,
+        sc: 1.15 + rng() * 0.55,
       });
       animArr[i * 3] = rng() * Math.PI * 2.0;
       animArr[i * 3 + 1] = 10.5 + rng() * 3.5;
@@ -1549,7 +1566,7 @@ export function buildWalkableIslandLife({
   let turtleInst = null;
   let turtleInstGeo = null;
   if (lagoonAnchors.length > 0) {
-    const turtleCount = biome.isAtoll ? 5 : 3;
+    const turtleCount = biome.isAtoll ? 5 : 4;
     turtleInstGeo = geos.turtleGeo.clone();
     const animArr = new Float32Array(turtleCount * 3);
     const turtleMat = trackOwnedMat(
@@ -1560,6 +1577,7 @@ export function buildWalkableIslandLife({
       })
     );
     turtleInst = new THREE.InstancedMesh(turtleInstGeo, turtleMat, turtleCount);
+    turtleInst.name = 'life_sea_turtles';
     turtleInst.frustumCulled = false;
 
     for (let i = 0; i < turtleCount; i += 1) {
@@ -1567,11 +1585,12 @@ export function buildWalkableIslandLife({
       turtleEntries.push({
         cx: anc.x,
         cz: anc.z,
-        rad: 3.4 + rng() * 3.5,
-        ang: rng() * Math.PI * 2.0,
+        rad: 2.8 + rng() * 3.2,
+        ang: (i / turtleCount) * Math.PI * 2.0 + rng() * 0.5,
         spd: (0.14 + rng() * 0.08) * (i % 2 === 0 ? 1 : -1),
-        depth: -0.26 - rng() * 0.18,
-        sc: 0.88 + rng() * 0.32,
+        // Carapace glides right through the shimmering turquoise lagoon surface
+        depth: 0.11 + rng() * 0.05,
+        sc: 1.1 + rng() * 0.35,
       });
       animArr[i * 3] = rng() * Math.PI * 2.0;
       animArr[i * 3 + 1] = 2.6 + rng() * 0.8;
@@ -1585,13 +1604,16 @@ export function buildWalkableIslandLife({
   const crabEntries = [];
   let crabInst = null;
   const targetCrabs = biome.isAtoll ? 22 : 16;
-  for (let a = 0; a < 360 && crabEntries.length < targetCrabs; a += 1) {
-    const r = 8.0 + rng() * (maxSampleR - 8.0);
-    const th = rng() * Math.PI * 2.0;
-    const cx = Math.cos(th) * r;
-    const cz = Math.sin(th) * r;
+  // Pass 1: Seed 6-8 crabs right along the landing beach near initialSpawn & mooredCanoe!
+  const beachAnchorX = spec?.initialSpawn?.x ?? 0;
+  const beachAnchorZ = spec?.initialSpawn?.z ?? 50;
+  for (let a = 0; a < 240 && crabEntries.length < 8; a += 1) {
+    const ang = rng() * Math.PI * 2.0;
+    const dist = 4.2 + rng() * 20.0;
+    const cx = beachAnchorX + Math.cos(ang) * dist;
+    const cz = beachAnchorZ + Math.sin(ang) * dist;
     const cy = getGroundHeight(cx, cz);
-    if (cy < 0.12 || cy > 2.2 || getSlope(cx, cz) > 0.34) continue;
+    if (cy < 0.22 || cy > 2.8 || getSlope(cx, cz) > 0.42) continue;
     crabEntries.push({
       homeX: cx,
       homeZ: cz,
@@ -1600,7 +1622,28 @@ export function buildWalkableIslandLife({
       z: cz,
       yaw: rng() * Math.PI * 2.0,
       phase: rng() * Math.PI * 2.0,
-      sc: 0.85 + rng() * 0.45,
+      sc: 1.35 + rng() * 0.45,
+      vx: 0,
+      vz: 0,
+    });
+  }
+  // Pass 2: Scatter remaining crabs around the island's sandy & rocky shoreline
+  for (let a = 0; a < 360 && crabEntries.length < targetCrabs; a += 1) {
+    const r = 8.0 + rng() * (maxSampleR - 8.0);
+    const th = rng() * Math.PI * 2.0;
+    const cx = Math.cos(th) * r;
+    const cz = Math.sin(th) * r;
+    const cy = getGroundHeight(cx, cz);
+    if (cy < 0.22 || cy > 2.6 || getSlope(cx, cz) > 0.42) continue;
+    crabEntries.push({
+      homeX: cx,
+      homeZ: cz,
+      x: cx,
+      y: cy,
+      z: cz,
+      yaw: rng() * Math.PI * 2.0,
+      phase: rng() * Math.PI * 2.0,
+      sc: 1.35 + rng() * 0.45,
       vx: 0,
       vz: 0,
     });
@@ -1614,11 +1657,12 @@ export function buildWalkableIslandLife({
       })
     );
     crabInst = new THREE.InstancedMesh(geos.crabGeo, crabMat, crabEntries.length);
+    crabInst.name = 'life_beach_crabs';
     crabInst.frustumCulled = false;
     for (let i = 0; i < crabEntries.length; i += 1) {
       const c = crabEntries[i];
       dummyMat.compose(
-        dummyPos.set(c.x, c.y + 0.01, c.z),
+        dummyPos.set(c.x, c.y + 0.02, c.z),
         dummyQuat.setFromEuler(dummyEuler.set(0, c.yaw, 0)),
         dummyScale.setScalar(c.sc)
       );
@@ -1632,8 +1676,21 @@ export function buildWalkableIslandLife({
   const bfEntries = [];
   let bfInst = null;
   let bfInstGeo = null;
-  if (!biome.isRapaNui && shrubPts.length > 0) {
-    const bfCount = Math.min(16, Math.max(8, shrubPts.length));
+  if (!biome.isRapaNui) {
+    const bfHosts = [];
+    // Always place 5 butterflies near the landing beach / village so they're immediately visible
+    for (let k = 0; k < 5; k += 1) {
+      const ang = (k / 5) * Math.PI * 2.0 + 0.3;
+      const dist = 5.5 + (k % 3) * 4.0;
+      const hx = beachAnchorX + Math.cos(ang) * dist;
+      const hz = beachAnchorZ + Math.sin(ang) * dist;
+      const hy = Math.max(0.6, getGroundHeight(hx, hz));
+      bfHosts.push({ x: hx, y: hy, z: hz });
+    }
+    for (let k = 0; k < Math.min(11, shrubPts.length); k += 1) {
+      bfHosts.push(shrubPts[k]);
+    }
+    const bfCount = bfHosts.length;
     bfInstGeo = geos.bfGeo.clone();
     const animArr = new Float32Array(bfCount * 3);
     const bfColors = [0xffa62b, 0x45c4f5, 0xffe45e, 0xf7f5eb, 0xf26444];
@@ -1646,19 +1703,20 @@ export function buildWalkableIslandLife({
       })
     );
     bfInst = new THREE.InstancedMesh(bfInstGeo, bfMat, bfCount);
+    bfInst.name = 'life_butterflies';
     bfInst.frustumCulled = false;
 
     for (let i = 0; i < bfCount; i += 1) {
-      const host = shrubPts[i % shrubPts.length];
+      const host = bfHosts[i];
       bfEntries.push({
         cx: host.x,
-        cy: host.y + 1.15 + rng() * 0.75,
+        cy: host.y + 1.25 + rng() * 0.75,
         cz: host.z,
-        rad: 1.1 + rng() * 1.8,
+        rad: 1.2 + rng() * 1.9,
         ang: rng() * Math.PI * 2.0,
         spd: (0.7 + rng() * 0.55) * (i % 2 === 0 ? 1 : -1),
         phase: rng() * Math.PI * 2.0,
-        sc: 0.85 + rng() * 0.4,
+        sc: 1.25 + rng() * 0.45,
       });
       animArr[i * 3] = rng() * Math.PI * 2.0;
       animArr[i * 3 + 1] = 17.0 + rng() * 6.0;
@@ -1994,13 +2052,13 @@ export function buildWalkableIslandLife({
         const nx = c.x + c.vx * dt;
         const nz = c.z + c.vz * dt;
         const ny = getGroundHeight(nx, nz);
-        if (ny >= 0.08 && ny <= 1.6) {
+        if (ny >= 0.16 && ny <= 3.0) {
           c.x = nx;
           c.z = nz;
           c.y = ny;
           c.yaw = Math.atan2(c.vx, c.vz) + Math.PI * 0.5;
           dummyMat.compose(
-            dummyPos.set(c.x, c.y + 0.01, c.z),
+            dummyPos.set(c.x, c.y + 0.02, c.z),
             dummyQuat.setFromEuler(dummyEuler.set(0, c.yaw, 0)),
             dummyScale.setScalar(c.sc)
           );
