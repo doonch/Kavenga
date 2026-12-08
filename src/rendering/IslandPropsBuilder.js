@@ -10,7 +10,12 @@ import {
   createGiantPearlValveGeometry,
   createHippedRoofGeometry,
 } from './IslandSculptToolkit.js';
-import { applyBasaltMaterialTextures } from './ProceduralTextures.js';
+import {
+  applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
+  applyThatchMaterialTextures,
+  applyTimberMaterialTextures,
+} from './ProceduralTextures.js';
 
 export function makeStoneRockGeometry(radius = 0.35, seed = 0) {
   const geo = new THREE.IcosahedronGeometry(radius, 1);
@@ -896,6 +901,105 @@ export function createSculptedShipwrightShedGroup(
     rail.position.set(3.8, 0.12, rz);
     grp.add(rail);
   }
+
+  return { group: grp };
+}
+
+/**
+ * 13b. Ra'iatea / Manuae — Open-Sided Thatched Fare Pote'e Council Pavilion
+ * Raised coral-stone plinth, timber verandah posts, and a hipped thatch roof
+ * capped with a flush timber ridgepole.
+ */
+export function createFarePoteeGroup(
+  trackMat,
+  {
+    plinthW = 3.4,
+    plinthH = 0.3,
+    plinthD = 4.4,
+    plinthY = 0.08,
+    postH = 1.45,
+    postY = 0.9,
+    postRadiusTop = 0.09,
+    postRadiusBottom = 0.11,
+    postXs = [-1.25, 1.25],
+    postZs = [-1.55, 0.0, 1.55],
+    roofBaseW = 3.35,
+    roofBaseD = 4.65,
+    roofH = 1.85,
+    ridgeLen = 2.75,
+    roofY = 1.58,
+    ridgeW = 0.18,
+    ridgeH = 0.16,
+    ridgeOverhang = 0.18,
+    walkablePlinth = true,
+    plinthMat = null,
+    timberMat = null,
+    thatchMat = null,
+    plinthHex = 0xd4c8b2,
+    timberHex = 0x623f24,
+    thatchHex = 0xc59a5b,
+  } = {}
+) {
+  const grp = new THREE.Group();
+  const pMat = plinthMat
+    ? plinthMat.map
+      ? plinthMat
+      : applyCoralSandMaterialTextures(plinthMat, { bumpScale: 0.24 })
+    : trackMat(
+        applyCoralSandMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: plinthHex, roughness: 0.92 }),
+          { bumpScale: 0.24 }
+        )
+      );
+  const tMat = timberMat
+    ? timberMat.map
+      ? timberMat
+      : applyTimberMaterialTextures(timberMat)
+    : trackMat(
+        applyTimberMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: timberHex, roughness: 0.86 })
+        )
+      );
+  const rMat = thatchMat
+    ? thatchMat.map
+      ? thatchMat
+      : applyThatchMaterialTextures(thatchMat)
+    : trackMat(
+        applyThatchMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: thatchHex, roughness: 0.88 })
+        )
+      );
+
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(plinthW, plinthH, plinthD),
+    pMat
+  );
+  plinth.position.y = plinthY;
+  if (walkablePlinth) plinth.userData.walkableSurface = true;
+  grp.add(plinth);
+
+  const postGeo = new THREE.CylinderGeometry(postRadiusTop, postRadiusBottom, postH, 6);
+  for (const pxOff of postXs) {
+    for (const pzOff of postZs) {
+      const post = new THREE.Mesh(postGeo, tMat);
+      post.position.set(pxOff, postY, pzOff);
+      grp.add(post);
+    }
+  }
+
+  const roof = new THREE.Mesh(
+    createHippedRoofGeometry(roofBaseW, roofBaseD, roofH, ridgeLen),
+    rMat
+  );
+  roof.position.y = roofY;
+  grp.add(roof);
+
+  const ridge = new THREE.Mesh(
+    new THREE.BoxGeometry(ridgeW, ridgeH, ridgeLen + ridgeOverhang),
+    tMat
+  );
+  ridge.position.y = roofY + roofH;
+  grp.add(ridge);
 
   return { group: grp };
 }

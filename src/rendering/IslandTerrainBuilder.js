@@ -46,6 +46,7 @@ import {
 import {
   createCarvedStandingStoneGroup,
   createCoralCairnGroup,
+  createFarePoteeGroup,
   createKukuiTorchGroup,
   createVillageHearthGroup,
   makeStoneRockGeometry,
@@ -1131,40 +1132,13 @@ function _buildDetailedIslandAssemblyCore(islandId) {
     }
 
     // Open-sided thatched Fare Pote'e council pavilion beside the courtyard
-    const fareGroup = new THREE.Group();
-    fareGroup.position.set(-1.1, 0.36, -6.9);
-    const farePlinth = new THREE.Mesh(
-      new THREE.BoxGeometry(3.4, 0.3, 4.4),
-      coralSlabMat
-    );
-    farePlinth.position.y = 0.08;
-    farePlinth.userData.walkableSurface = true;
-    fareGroup.add(farePlinth);
-
-    const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.45, 6);
-    for (const pxOff of [-1.25, 1.25]) {
-      for (const pzOff of [-1.55, 0.0, 1.55]) {
-        const post = new THREE.Mesh(postGeo, maraeTimberMat);
-        post.position.set(pxOff, 0.9, pzOff);
-        fareGroup.add(post);
-      }
-    }
-    const fareRoof = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 2.25, 1.85, 4),
-      maraeThatchMat
-    );
-    fareRoof.rotation.y = Math.PI * 0.25;
-    fareRoof.scale.set(0.92, 1.0, 1.32);
-    fareRoof.position.y = 2.42;
-    fareGroup.add(fareRoof);
-
-    const fareRidge = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.16, 4.4),
-      maraeTimberMat
-    );
-    fareRidge.position.y = 3.28;
-    fareGroup.add(fareRidge);
-    maraeGroup.add(fareGroup);
+    const farePotee = createFarePoteeGroup(trackMat, {
+      plinthMat: coralSlabMat,
+      timberMat: maraeTimberMat,
+      thatchMat: maraeThatchMat,
+    });
+    farePotee.group.position.set(-1.1, 0.36, -6.9);
+    maraeGroup.add(farePotee.group);
 
     group.add(maraeGroup);
 
@@ -1509,42 +1483,33 @@ function _buildDetailedIslandAssemblyCore(islandId) {
     const poteeZ = poteeR * Math.sin(poteeTheta);
     const poteeY = evalManuaePoint(poteeX, poteeZ).h;
 
-    const potee = new THREE.Group();
-    potee.position.set(poteeX, poteeY, poteeZ);
-    potee.rotation.y = -poteeTheta;
-
-    const coralPlinth = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 1.35, 7.7),
-      coralStoneMat
-    );
-    coralPlinth.position.y = -0.25;
-    potee.add(coralPlinth);
-
-    const postGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.55, 6);
-    for (const pxOff of [-1.65, 1.65]) {
-      for (const pzOff of [-2.85, -0.95, 0.95, 2.85]) {
-        const post = new THREE.Mesh(postGeo, aitoTimberMat);
-        post.position.set(pxOff, 1.15, pzOff);
-        potee.add(post);
-      }
-    }
-
-    const poteeRoofMain = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 2.65, 2.35, 4),
-      thatchGoldMat
-    );
-    poteeRoofMain.rotation.y = Math.PI * 0.25;
-    poteeRoofMain.scale.set(1.02, 1.0, 1.95);
-    poteeRoofMain.position.y = 2.95;
-    potee.add(poteeRoofMain);
-
-    const ridgePole = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.2, 7.4),
-      aitoTimberMat
-    );
-    ridgePole.position.y = 3.98;
-    potee.add(ridgePole);
-    group.add(potee);
+    const potee = createFarePoteeGroup(trackMat, {
+      plinthW: 4.4,
+      plinthH: 1.35,
+      plinthD: 7.7,
+      plinthY: -0.25,
+      postH: 1.55,
+      postY: 1.15,
+      postRadiusTop: 0.11,
+      postRadiusBottom: 0.13,
+      postXs: [-1.65, 1.65],
+      postZs: [-2.85, -0.95, 0.95, 2.85],
+      roofBaseW: 4.45,
+      roofBaseD: 8.2,
+      roofH: 2.35,
+      ridgeLen: 5.6,
+      roofY: 1.88,
+      ridgeW: 0.22,
+      ridgeH: 0.2,
+      ridgeOverhang: 0.22,
+      walkablePlinth: false,
+      plinthMat: coralStoneMat,
+      timberMat: aitoTimberMat,
+      thatchMat: thatchGoldMat,
+    });
+    potee.group.position.set(poteeX, poteeY, poteeZ);
+    potee.group.rotation.y = -poteeTheta;
+    group.add(potee.group);
 
     // 6b. 5 Woven-Thatch Village Dwellings & Pearl-Diver Sheds along the Coral-Sand Clearing
     const fareDefs = [

@@ -33,6 +33,7 @@ import {
   createCarvedHullPairGroup,
   createCarvedStandingStoneGroup,
   createCoralCairnGroup,
+  createFarePoteeGroup,
   createKukuiTorchGroup,
   createMarquesanTikiSculpture,
   createPandanusSailFrameGroup,
@@ -410,6 +411,16 @@ function buildAssetCatalog() {
       tag: 'Architecture',
       kind: 'prop',
       propId: 'regional_fares',
+    },
+    {
+      id: 'prop_fare_potee',
+      category: 'Island Landmarks & Props',
+      name: "Fare Pote'e Council Pavilions (Ra'iatea & Manuae)",
+      subtitle:
+        "Open-sided thatched council pavilions with raised coral-stone plinths, timber posts, hipped pandanus roofs & flush ridgepoles",
+      tag: 'Pavilion',
+      kind: 'prop',
+      propId: 'fare_potee',
     },
     {
       id: 'prop_marae_platforms',
@@ -1592,7 +1603,8 @@ class AssetDebugViewer {
         ? 11.8
         : item.propId === 'pearl_lines' ||
           item.propId === 'fish_weir' ||
-          item.propId === 'regional_fares'
+          item.propId === 'regional_fares' ||
+          item.propId === 'fare_potee'
         ? 9.0
         : item.propId === 'carved_hulls' ||
           item.propId === 'sail_dye_and_loom' ||
@@ -1721,6 +1733,40 @@ class AssetDebugViewer {
       const hullsInside = createCarvedHullPairGroup(trackMat);
       hullsInside.group.position.set(2.6, 0, 0.2);
       group.add(hullsInside.group);
+    } else if (item.propId === 'fare_potee') {
+      const raiateaPotee = createFarePoteeGroup(trackMat, {
+        plinthY: 0.15,
+        postY: 0.97,
+        roofY: 1.65,
+      });
+      raiateaPotee.group.position.set(-3.1, 0, 0.0);
+      group.add(raiateaPotee.group);
+
+      const manuaePotee = createFarePoteeGroup(trackMat, {
+        plinthW: 4.4,
+        plinthH: 0.45,
+        plinthD: 7.7,
+        plinthY: 0.225,
+        postH: 1.55,
+        postY: 1.15,
+        postRadiusTop: 0.11,
+        postRadiusBottom: 0.13,
+        postXs: [-1.65, 1.65],
+        postZs: [-2.85, -0.95, 0.95, 2.85],
+        roofBaseW: 4.45,
+        roofBaseD: 8.2,
+        roofH: 2.35,
+        ridgeLen: 5.6,
+        roofY: 1.88,
+        ridgeW: 0.22,
+        ridgeH: 0.2,
+        ridgeOverhang: 0.22,
+        plinthHex: 0xded3be,
+        timberHex: 0x5c3a1f,
+        thatchHex: 0xcfa45e,
+      });
+      manuaePotee.group.position.set(2.5, 0, 0.0);
+      group.add(manuaePotee.group);
     } else if (item.propId === 'marae_platforms') {
       // Mangareva white-coral Gateway Marae alongside Hawai'i basalt Heiau with 'Anu'u tower
       addMaraePlatform(group, trackMat, {
