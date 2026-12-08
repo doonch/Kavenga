@@ -15,7 +15,7 @@
  *     `<audio>` elements play seamlessly from cache on iPadOS, iOS, and macOS.
  */
 
-const CORE_CACHE = 'kavenga-core-v40';
+const CORE_CACHE = 'kavenga-core-v41';
 const AUDIO_CACHE = 'kavenga-audio-v2';
 const VALID_CACHES = new Set([CORE_CACHE, AUDIO_CACHE]);
 
@@ -252,21 +252,38 @@ async function handleAudioFetch(request, url) {
   return buildRangeAudioResponse(request, cached);
 }
 
-async function handleNavigationFetch(request) {
+function isAppShellPathname(pathname) {
+  return pathname.endsWith('/') || pathname.endsWith('/index.html');
+}
+
+async function handleNavigationFetch(request, url) {
   const cache = await caches.open(CORE_CACHE);
   try {
     const netRes = await fetch(request);
-    if (netRes && netRes.ok) {
-      await cache.put(request, netRes.clone());
-      return netRes;
+    if (netRes) {
+      if (netRes.ok) {
+        await cache.put(request, netRes.clone());
+        return netRes;
+      }
+      // Pass redirects (e.g. clean/pretty URLs) and 4xx responses through to the browser
+      // instead of masking them with ./index.html.
+      if (
+        netRes.type === 'opaqueredirect' ||
+        (netRes.status >= 300 && netRes.status < 500)
+      ) {
+        return netRes;
+      }
     }
   } catch {
     // Offline: serve precached HTML shell
   }
-  const fallback =
-    (await cache.match(request, { ignoreSearch: true })) ||
-    (await cache.match('./index.html'));
-  return fallback || Response.error();
+  const cachedExact = await cache.match(request, { ignoreSearch: true });
+  if (cachedExact) return cachedExact;
+  if (isAppShellPathname(url.pathname)) {
+    const shell = await cache.match('./index.html');
+    if (shell) return shell;
+  }
+  return Response.error();
 }
 
 async function handleCoreAssetFetch(request) {
@@ -310,7 +327,7 @@ self.addEventListener('fetch', (event) => {
     request.destination === 'document' ||
     url.pathname.endsWith('.html')
   ) {
-    event.respondWith(handleNavigationFetch(request));
+    event.respondWith(handleNavigationFetch(request, url));
     return;
   }
 
