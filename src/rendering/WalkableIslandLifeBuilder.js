@@ -13,6 +13,7 @@
  */
 
 import * as THREE from 'three';
+import { createHippedRoofGeometry } from './IslandSculptToolkit.js';
 import {
   applyBasaltMaterialTextures,
   applyCoralSandMaterialTextures,
@@ -1744,18 +1745,19 @@ function getSharedLifeGeometries() {
     const postsGeo = mergeSimpleGeometries(postItems);
     postSingle.dispose();
 
-    const roofCone = new THREE.ConeGeometry(2.62, roofH, 4);
-    roofCone.rotateY(Math.PI * 0.25);
-    roofCone.scale(0.95, 1.0, 1.24);
-    roofCone.translate(0, plinthH + wallH + roofH * 0.46, 0);
+    const roofBaseW = 3.6;
+    const roofBaseD = 4.6;
+    const ridgeLen = 2.6;
+    const roofHip = createHippedRoofGeometry(roofBaseW, roofBaseD, roofH, ridgeLen);
+    roofHip.translate(0, plinthH + wallH - 0.04, 0);
 
-    const ridge = new THREE.BoxGeometry(0.18, 0.18, 3.4);
-    ridge.translate(0, plinthH + wallH + roofH * 0.92, 0);
+    const ridge = new THREE.BoxGeometry(0.18, 0.18, ridgeLen + 0.16);
+    ridge.translate(0, plinthH + wallH + roofH - 0.04, 0);
     const roofGeo = mergeSimpleGeometries([
-      { geo: roofCone, matrix: new THREE.Matrix4() },
+      { geo: roofHip, matrix: new THREE.Matrix4() },
       { geo: ridge, matrix: new THREE.Matrix4() },
     ]);
-    roofCone.dispose();
+    roofHip.dispose();
     ridge.dispose();
 
     hutStyles[style] = { plinthGeo, postsGeo, wallGeo, roofGeo };

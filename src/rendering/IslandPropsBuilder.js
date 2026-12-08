@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {
   createGiantPearlShellGroup,
   createGiantPearlValveGeometry,
+  createHippedRoofGeometry,
 } from './IslandSculptToolkit.js';
 import { applyBasaltMaterialTextures } from './ProceduralTextures.js';
 
@@ -859,13 +860,14 @@ export function createSculptedShipwrightShedGroup(
   }
 
   const roofH = 2.45;
+  const roofBaseW = width * 1.04;
+  const roofBaseD = depth * 1.12;
+  const ridgeLen = depth * 0.82;
   const roof = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, width * 0.68, roofH, 4),
+    createHippedRoofGeometry(roofBaseW, roofBaseD, roofH, ridgeLen),
     thatchMat
   );
-  roof.rotation.y = Math.PI * 0.25;
-  roof.scale.set(1.0, 1.0, (depth * 1.15) / width);
-  roof.position.y = postH + roofH * 0.42;
+  roof.position.y = postH - 0.04;
   grp.add(roof);
 
   const eave = new THREE.Mesh(
@@ -878,10 +880,10 @@ export function createSculptedShipwrightShedGroup(
   grp.add(eave);
 
   const ridge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.2, 0.2, depth * 1.08),
+    new THREE.BoxGeometry(0.2, 0.2, ridgeLen + 0.22),
     timberMat
   );
-  ridge.position.y = postH + roofH * 0.88;
+  ridge.position.y = postH + roofH - 0.04;
   grp.add(ridge);
 
   // Tapered timber careening slipway rails

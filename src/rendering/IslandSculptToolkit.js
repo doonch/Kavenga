@@ -958,6 +958,56 @@ export function addOrganicBarrierReefArc(
 }
 
 /**
+ * Builds a traditional Polynesian hipped roof BufferGeometry whose base lies at y = 0
+ * (baseWidth along X, baseDepth along Z) and slopes up on all four sides to a horizontal
+ * ridge line of length ridgeDepth along Z at y = height.
+ */
+export function createHippedRoofGeometry(baseWidth, baseDepth, height, ridgeDepth) {
+  const hw = baseWidth * 0.5;
+  const hd = baseDepth * 0.5;
+  const hr = Math.min(hd * 0.96, Math.max(0.05, ridgeDepth * 0.5));
+
+  const BL = [-hw, 0, -hd];
+  const BR = [hw, 0, -hd];
+  const FR = [hw, 0, hd];
+  const FL = [-hw, 0, hd];
+  const RB = [0, height, -hr];
+  const RF = [0, height, hr];
+
+  const positions = [];
+  const uvs = [];
+  const pushTri = (a, b, c, uva, uvb, uvc) => {
+    positions.push(...a, ...b, ...c);
+    uvs.push(...uva, ...uvb, ...uvc);
+  };
+
+  // Right slope (+X): quad FR, BR, RB, RF
+  const rInset = (hd - hr) / Math.max(0.001, baseDepth);
+  pushTri(FR, BR, RB, [0, 0], [1, 0], [1 - rInset, 1]);
+  pushTri(FR, RB, RF, [0, 0], [1 - rInset, 1], [rInset, 1]);
+
+  // Left slope (-X): quad BL, FL, RF, RB
+  pushTri(BL, FL, RF, [0, 0], [1, 0], [1 - rInset, 1]);
+  pushTri(BL, RF, RB, [0, 0], [1 - rInset, 1], [rInset, 1]);
+
+  // Front hip (+Z): triangle FL, FR, RF
+  pushTri(FL, FR, RF, [0, 0], [1, 0], [0.5, 1]);
+
+  // Back hip (-Z): triangle BR, BL, RB
+  pushTri(BR, BL, RB, [0, 0], [1, 0], [0.5, 1]);
+
+  // Bottom cap (-Y) so open sheds remain solid from below
+  pushTri(BL, BR, FR, [0, 0], [1, 0], [1, 1]);
+  pushTri(BL, FR, FL, [0, 0], [1, 1], [0, 1]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Adds Polynesian dwellings in regional architectural styles:
  * - `style: 'society'`: Woven reed walls + honey pandanus roof on low coral/earth plinth
  * - `style: 'marquesan'`: High dry-stone basalt `paepae` terrace + steep high-peaked `fa'e` roof
@@ -1013,9 +1063,12 @@ export function addRegionalHuts(group, trackMat, huts, style = 'society') {
   const doorGeo = new THREE.BoxGeometry(0.16, wallH * 0.68, 0.84);
   const postGeo = new THREE.CylinderGeometry(0.065, 0.08, wallH + 0.14, 6);
   const roofH = isMarquesan ? 2.48 : isHawaiian ? 2.38 : 1.88;
-  const roofGeo = new THREE.ConeGeometry(2.45, roofH, 4);
+  const roofBaseW = 3.6;
+  const roofBaseD = 4.4;
+  const ridgeLen = 2.45;
+  const roofGeo = createHippedRoofGeometry(roofBaseW, roofBaseD, roofH, ridgeLen);
   const eaveGeo = new THREE.CylinderGeometry(2.38, 2.66, 0.24, 4);
-  const ridgeGeo = new THREE.BoxGeometry(0.16, 0.16, 3.85);
+  const ridgeGeo = new THREE.BoxGeometry(0.18, 0.16, ridgeLen + 0.16);
   const postMat = trackMat(
     applyTimberMaterialTextures(
       new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.86 })
@@ -1061,13 +1114,11 @@ export function addRegionalHuts(group, trackMat, huts, style = 'society') {
     fare.add(eave);
 
     const roof = new THREE.Mesh(roofGeo, rMat);
-    roof.position.y = wallBaseY + wallH + roofH * 0.48;
-    roof.rotation.y = Math.PI * 0.25;
-    roof.scale.set(1.02, 1.0, 1.24);
+    roof.position.y = wallBaseY + wallH - 0.02;
     fare.add(roof);
 
     const ridge = new THREE.Mesh(ridgeGeo, postMat);
-    ridge.position.y = wallBaseY + wallH + roofH * 0.94;
+    ridge.position.y = wallBaseY + wallH + roofH - 0.02;
     fare.add(ridge);
 
     group.add(fare);
