@@ -56,6 +56,7 @@ import {
 } from './rendering/PlayerCharacterBuilder.js';
 import { VakaRenderer } from './rendering/VakaRenderer.js';
 import { WorldCuesRenderer } from './rendering/WorldCuesRenderer.js';
+import { createWalkableLifeShowcaseAsset } from './rendering/WalkableIslandLifeBuilder.js';
 
 const ARCHETYPE_LABELS = {
   high_volcanic: 'High Volcanic',
@@ -420,6 +421,24 @@ function buildAssetCatalog() {
       kind: 'prop',
       propId: 'marae_platforms',
     },
+    {
+      id: 'prop_walkable_village_set',
+      category: 'Island Landmarks & Props',
+      name: 'Walk-Only Regional Village Set (Huts, Mats, Rack & Umu)',
+      subtitle:
+        'Society, Atoll, Marquesan & Hawaiian textured thatched huts alongside woven lauhala courtyard mats, timber fish-drying racks & basalt umu earth-oven rings',
+      tag: 'Village Set',
+      kind: 'walk_life',
+    },
+    {
+      id: 'prop_pbr_materials_showcase',
+      category: 'Island Landmarks & Props',
+      name: 'Procedural PBR Materials (Sand, Basalt, Thatch, Timber, Pandanus)',
+      subtitle:
+        'Seamless 256x256 DataTexture PBR swatches (albedo, bump & roughness): Coral Sand, Volcanic Basalt, Overlapping Thatch, Carved Timber & Plaited Lauhala',
+      tag: 'PBR Maps',
+      kind: 'walk_life',
+    },
 
     // 6. Island Flora & Vegetation
     {
@@ -451,6 +470,71 @@ function buildAssetCatalog() {
       tag: 'Littoral',
       kind: 'prop',
       propId: 'coastal_scrub_pandanus',
+    },
+    {
+      id: 'prop_walkable_undergrowth',
+      category: 'Island Flora & Vegetation',
+      name: 'Walk-Only Undergrowth (Ferns, Tussocks, Banana/Taro & Hibiscus)',
+      subtitle:
+        'Instanced opaque tropical grass & Rapa Nui tussocks, coastal sword-ferns, broadleaf banana/taro clusters & flowering hibiscus shrubs with GPU trade-wind sway',
+      tag: 'Wind Sway',
+      kind: 'walk_life',
+    },
+
+    // 7. Walkable Island Wildlife (GPU-Animated Instanced)
+    {
+      id: 'life_beach_crabs',
+      category: 'Walkable Island Wildlife',
+      name: 'Coastal Beach Crabs (Scuttling)',
+      subtitle:
+        'Coral-red coastal crabs that wander dry sandy beaches and dart sideways away when the wayfinder approaches on foot',
+      tag: 'Beach',
+      kind: 'walk_life',
+    },
+    {
+      id: 'life_sea_turtles',
+      category: 'Walkable Island Wildlife',
+      name: 'Green Sea Turtles (Honu)',
+      subtitle:
+        'Gliding Pacific green sea turtles swimming just beneath the translucent turquoise lagoon surface with GPU vertex-shader flipper strokes',
+      tag: 'Lagoon',
+      kind: 'walk_life',
+    },
+    {
+      id: 'life_lagoon_fish',
+      category: 'Walkable Island Wildlife',
+      name: 'Lagoon Tropical Reef Fish School',
+      subtitle:
+        'Instanced iridescent parrotfish, yellow tang, cobalt damselfish & coral reef fish darting in circular shallow-lagoon schools with GPU tail undulation',
+      tag: 'Reef Fish',
+      kind: 'walk_life',
+    },
+    {
+      id: 'life_butterflies',
+      category: 'Walkable Island Wildlife',
+      name: 'Tropical Butterflies',
+      subtitle:
+        'Sculpted 4-wing Pacific butterflies (forewings, scalloped hindwings, veins, ivory pearls, eyespots, body & clubbed antennae) with GPU flutter-and-glide cadence',
+      tag: 'Insects',
+      kind: 'walk_life',
+    },
+    {
+      id: 'life_village_animals',
+      category: 'Walkable Island Wildlife',
+      name: "Village Chickens (Moa) & Island Pigs (Pua'a)",
+      subtitle:
+        'Inhabited village Polynesian junglefowl & foraging island pigs with GPU head-peck bobbing around thatched huts',
+      tag: 'Village',
+      kind: 'walk_life',
+    },
+    {
+      id: 'life_instanced_seabirds',
+      category: 'Walkable Island Wildlife',
+      name: 'GPU-Flapping Instanced Seabird Flock (All 4 Species)',
+      subtitle:
+        'Single-draw-call instanced White Tern, Brown Booby, Red Kura & Sooty Tern (Manutara) with GPU vertex-shader wing flapping used across Walk Shore',
+      tag: 'GPU Birds',
+      kind: 'walk_life',
     },
   ];
 
@@ -972,6 +1056,8 @@ class AssetDebugViewer {
       this._mountPearlShellsAsset();
     } else if (item.kind === 'prop') {
       this._mountIslandPropAsset(item);
+    } else if (item.kind === 'walk_life') {
+      this._mountWalkLifeAsset(item);
     } else if (item.kind === 'moai_showcase') {
       this._mountMoaiShowcaseAsset();
     } else if (item.kind === 'island') {
@@ -1733,6 +1819,15 @@ class AssetDebugViewer {
     }
   }
 
+  _mountWalkLifeAsset(item) {
+    const built = createWalkableLifeShowcaseAsset(item.id);
+    this.stageGroup.add(built.group);
+    if (built.update) {
+      built.update(0.0, this.animElapsedSec);
+      this.activeTickFn = (dt, elapsed) => built.update(dt, elapsed);
+    }
+  }
+
   _mountMoaiShowcaseAsset() {
     const showcase = createRapaNuiMoaiShowcaseAssembly();
     this.stageGroup.add(showcase.group);
@@ -2172,6 +2267,18 @@ class AssetDebugViewer {
         if (!p.visible) return;
         p = p.parent;
       }
+      if (obj.isInstancedMesh) {
+        if (!obj.boundingBox && typeof obj.computeBoundingBox === 'function') {
+          obj.computeBoundingBox();
+        }
+        const bb = obj.boundingBox || obj.geometry.boundingBox;
+        if (bb) {
+          temp.copy(bb).applyMatrix4(obj.matrixWorld);
+          box.union(temp);
+          hasMesh = true;
+        }
+        return;
+      }
       if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
       temp.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
       box.union(temp);
@@ -2245,12 +2352,14 @@ class AssetDebugViewer {
         p = p.parent;
       }
       meshes += 1;
+      const mult = obj.isInstancedMesh ? (obj.count || 1) : 1;
       const pos = obj.geometry.getAttribute('position');
       if (pos) {
-        verts += pos.count;
-        tris += obj.geometry.index
-          ? Math.round(obj.geometry.index.count / 3)
-          : Math.round(pos.count / 3);
+        verts += pos.count * mult;
+        tris +=
+          (obj.geometry.index
+            ? Math.round(obj.geometry.index.count / 3)
+            : Math.round(pos.count / 3)) * mult;
       }
     });
 

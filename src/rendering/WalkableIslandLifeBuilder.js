@@ -20,6 +20,7 @@ import {
   applyTimberMaterialTextures,
   applyWovenPandanusMaterialTextures,
   enhanceFoliageMaterialWithWind,
+  updateSharedFoliageWindTime,
 } from './ProceduralTextures.js';
 
 // ---------------------------------------------------------------------------
@@ -182,6 +183,407 @@ function mergeSimpleGeometries(items) {
 // ---------------------------------------------------------------------------
 // Shared Cached Prototype Geometries (Zero Duplication Across Island Loads!)
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Procedural 256x256 Tropical Butterfly Wing Atlas (RGB = Pattern, A = TintMask)
+// ---------------------------------------------------------------------------
+
+let sharedButterflyTex = null;
+
+function getButterflyWingTexture() {
+  if (sharedButterflyTex) return sharedButterflyTex;
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+  };
+
+  // Forewing veins: curved radial ribs from wing root/cell to outer margin
+  const fwVeins = [
+    (u) => 0.86 + 0.04 * u,
+    (u) => 0.72 + 0.08 * Math.sin(u * Math.PI * 0.55),
+    (u) => 0.58 + 0.05 * Math.sin(u * Math.PI * 0.6),
+    (u) => 0.44 - 0.02 * u,
+    (u) => 0.29 - 0.05 * u,
+    (u) => 0.15 - 0.04 * u,
+  ];
+  const fwPearls = [
+    [0.91, 0.13, 0.032],
+    [0.91, 0.28, 0.034],
+    [0.90, 0.43, 0.035],
+    [0.89, 0.58, 0.036],
+    [0.87, 0.73, 0.035],
+    [0.83, 0.86, 0.031],
+    // Larger sub-apical white wingtip markings (Monarch / Great Eggfly signature)
+    [0.74, 0.81, 0.052],
+    [0.77, 0.67, 0.046],
+    [0.79, 0.51, 0.038],
+    [0.65, 0.86, 0.040],
+  ];
+
+  // Hindwing veins & scalloped marginal pearls
+  const hwVeins = [
+    (u) => 0.84 + 0.04 * u,
+    (u) => 0.68 + 0.02 * Math.sin(u * Math.PI * 0.5),
+    (u) => 0.52 - 0.03 * u,
+    (u) => 0.35 - 0.06 * u,
+    (u) => 0.18 - 0.05 * u,
+  ];
+  const hwPearls = [
+    [0.90, 0.15, 0.035],
+    [0.91, 0.32, 0.038],
+    [0.91, 0.50, 0.038],
+    [0.90, 0.68, 0.036],
+    [0.88, 0.84, 0.033],
+  ];
+  const hwEyespots = [
+    [0.59, 0.37, 0.115],
+    [0.55, 0.67, 0.082],
+  ];
+
+  for (let iy = 0; iy < size; iy += 1) {
+    const v = (iy + 0.5) / size;
+    for (let ix = 0; ix < size; ix += 1) {
+      const u = (ix + 0.5) / size;
+      const idx = (iy * size + ix) * 4;
+
+      // Bottom-left swatch reserved for rigid insect body, head & clubbed antennae
+      if (u < 0.048 && v < 0.048) {
+        data[idx] = 34;
+        data[idx + 1] = 27;
+        data[idx + 2] = 24;
+        data[idx + 3] = 0; // 0 = no instanceColor tinting
+        continue;
+      }
+
+      let r = 0.96;
+      let g = 0.95;
+      let b = 0.92;
+      let tintMask = 1.0;
+
+      if (v >= 0.48) {
+        // --- FOREWING ATLAS (v in [0.50, 0.96], u in [0.06, 0.96]) ---
+        const fu = clamp((u - 0.06) / 0.90, 0.0, 1.0);
+        const ft = clamp((v - 0.50) / 0.46, 0.0, 1.0);
+
+        // Luminous warm-center to rich-base wing gradient
+        const radialGlow = 0.78 + 0.24 * smoothstep(0.05, 0.45, fu) * (1.0 - 0.14 * smoothstep(0.62, 0.95, fu));
+        r = radialGlow * 1.0;
+        g = radialGlow * 0.985;
+        b = radialGlow * 0.955;
+
+        // Subtle mid-wing bright iridescent sheen band
+        const sheen = Math.exp(-Math.pow((fu - 0.48) / 0.19, 2.0)) * 0.09;
+        r = Math.min(1.0, r + sheen);
+        g = Math.min(1.0, g + sheen);
+        b = Math.min(1.0, b + sheen);
+
+        // Dark velvety outer margin (widens gracefully at apex) + leading costal bar
+        const apexWiden = 0.15 * smoothstep(0.45, 0.95, ft) * smoothstep(0.45, 0.88, fu);
+        const borderStart = 0.80 - apexWiden;
+        let darkMask = smoothstep(borderStart - 0.035, borderStart + 0.035, fu);
+        darkMask = Math.max(darkMask, smoothstep(0.89, 0.95, ft)); // leading edge costa
+        darkMask = Math.max(darkMask, (1.0 - smoothstep(0.0, 0.16, fu)) * 0.82); // thorax wing-root
+
+        // Discal cross-vein & 6 radiating wing veins
+        const veinHalfW = 0.0145 - fu * 0.004;
+        let veinMask = 0.0;
+        for (let k = 0; k < fwVeins.length; k += 1) {
+          const dv = Math.abs(ft - fwVeins[k](fu));
+          veinMask = Math.max(veinMask, 1.0 - smoothstep(veinHalfW * 0.45, veinHalfW * 1.4, dv));
+        }
+        // Cross-bar closing the discal cell around fu = 0.45
+        if (ft > 0.38 && ft < 0.74) {
+          const dCell = Math.abs(fu - (0.44 + (ft - 0.56) * 0.18));
+          veinMask = Math.max(veinMask, (1.0 - smoothstep(0.008, 0.022, dCell)) * 0.9);
+        }
+        darkMask = Math.max(darkMask, veinMask * 0.88);
+
+        // Apply velvety charcoal border & veins
+        r = r * (1.0 - darkMask) + 0.075 * darkMask;
+        g = g * (1.0 - darkMask) + 0.068 * darkMask;
+        b = b * (1.0 - darkMask) + 0.072 * darkMask;
+        tintMask = 1.0 - darkMask * 0.72;
+
+        // Crisp ivory-white marginal pearls & apical flecks
+        let pearlMask = 0.0;
+        for (let k = 0; k < fwPearls.length; k += 1) {
+          const [pu, pt, pr] = fwPearls[k];
+          const d = Math.hypot((fu - pu) * 1.15, ft - pt);
+          pearlMask = Math.max(pearlMask, 1.0 - smoothstep(pr * 0.45, pr, d));
+        }
+        if (pearlMask > 0.001) {
+          r = r * (1.0 - pearlMask) + 0.99 * pearlMask;
+          g = g * (1.0 - pearlMask) + 0.97 * pearlMask;
+          b = b * (1.0 - pearlMask) + 0.91 * pearlMask;
+          tintMask = tintMask * (1.0 - pearlMask) + 0.12 * pearlMask;
+        }
+      } else {
+        // --- HINDWING ATLAS (v in [0.04, 0.46], u in [0.06, 0.96]) ---
+        const hu = clamp((u - 0.06) / 0.90, 0.0, 1.0);
+        const ht = clamp((v - 0.04) / 0.42, 0.0, 1.0);
+
+        const radialGlow = 0.76 + 0.24 * smoothstep(0.06, 0.44, hu);
+        r = radialGlow * 0.99;
+        g = radialGlow * 0.97;
+        b = radialGlow * 0.93;
+
+        // Scalloped dark outer border + inner body margin + wing root
+        const scallop = 0.028 * Math.sin(ht * Math.PI * 5.0);
+        let darkMask = smoothstep(0.77 + scallop, 0.84 + scallop, hu);
+        darkMask = Math.max(darkMask, (1.0 - smoothstep(0.0, 0.16, hu)) * 0.8);
+        darkMask = Math.max(darkMask, (1.0 - smoothstep(0.0, 0.09, ht)) * 0.55);
+
+        // 5 radial veins
+        const veinHalfW = 0.015 - hu * 0.004;
+        let veinMask = 0.0;
+        for (let k = 0; k < hwVeins.length; k += 1) {
+          const dv = Math.abs(ht - hwVeins[k](hu));
+          veinMask = Math.max(veinMask, 1.0 - smoothstep(veinHalfW * 0.45, veinHalfW * 1.4, dv));
+        }
+        darkMask = Math.max(darkMask, veinMask * 0.85);
+
+        r = r * (1.0 - darkMask) + 0.078 * darkMask;
+        g = g * (1.0 - darkMask) + 0.070 * darkMask;
+        b = b * (1.0 - darkMask) + 0.074 * darkMask;
+        tintMask = 1.0 - darkMask * 0.72;
+
+        // Hindwing tropical eyespots (ocelli: dark ring -> warm cream iris -> dark pupil -> white glint)
+        for (let k = 0; k < hwEyespots.length; k += 1) {
+          const [eu, et, er] = hwEyespots[k];
+          const d = Math.hypot((hu - eu) * 1.08, ht - et);
+          if (d < er * 1.15) {
+            const outerRing = 1.0 - smoothstep(er * 0.82, er * 1.08, d);
+            const irisRing = 1.0 - smoothstep(er * 0.52, er * 0.72, d);
+            const pupil = 1.0 - smoothstep(er * 0.28, er * 0.44, d);
+            const glint = 1.0 - smoothstep(er * 0.06, er * 0.18, Math.hypot(hu - (eu - er * 0.14), ht - (et + er * 0.14)));
+
+            // Dark outer ring
+            r = r * (1.0 - outerRing) + 0.09 * outerRing;
+            g = g * (1.0 - outerRing) + 0.08 * outerRing;
+            b = b * (1.0 - outerRing) + 0.09 * outerRing;
+            tintMask = tintMask * (1.0 - outerRing) + 0.25 * outerRing;
+
+            // Warm ivory-gold iris ring
+            r = r * (1.0 - irisRing) + 0.97 * irisRing;
+            g = g * (1.0 - irisRing) + 0.92 * irisRing;
+            b = b * (1.0 - irisRing) + 0.76 * irisRing;
+            tintMask = tintMask * (1.0 - irisRing) + 0.35 * irisRing;
+
+            // Velvety dark pupil
+            r = r * (1.0 - pupil) + 0.06 * pupil;
+            g = g * (1.0 - pupil) + 0.06 * pupil;
+            b = b * (1.0 - pupil) + 0.08 * pupil;
+            tintMask = tintMask * (1.0 - pupil) + 0.15 * pupil;
+
+            // Crisp white highlight dot
+            r = r * (1.0 - glint) + 1.0 * glint;
+            g = g * (1.0 - glint) + 0.99 * glint;
+            b = b * (1.0 - glint) + 0.96 * glint;
+            tintMask = tintMask * (1.0 - glint) + 0.05 * glint;
+          }
+        }
+
+        // Crisp ivory scalloped marginal lunules
+        let pearlMask = 0.0;
+        for (let k = 0; k < hwPearls.length; k += 1) {
+          const [pu, pt, pr] = hwPearls[k];
+          const d = Math.hypot((hu - pu) * 1.2, ht - pt);
+          pearlMask = Math.max(pearlMask, 1.0 - smoothstep(pr * 0.45, pr, d));
+        }
+        if (pearlMask > 0.001) {
+          r = r * (1.0 - pearlMask) + 0.99 * pearlMask;
+          g = g * (1.0 - pearlMask) + 0.97 * pearlMask;
+          b = b * (1.0 - pearlMask) + 0.91 * pearlMask;
+          tintMask = tintMask * (1.0 - pearlMask) + 0.12 * pearlMask;
+        }
+      }
+
+      data[idx] = Math.round(clamp(r, 0, 1) * 255);
+      data[idx + 1] = Math.round(clamp(g, 0, 1) * 255);
+      data[idx + 2] = Math.round(clamp(b, 0, 1) * 255);
+      data[idx + 3] = Math.round(clamp(tintMask, 0, 1) * 255);
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  sharedButterflyTex = tex;
+  return tex;
+}
+
+function buildParametricWingGrid(segU, segT, evalPoint, uvMinV, uvMaxV) {
+  const cols = segU + 1;
+  const rows = segT + 1;
+  const vertCount = cols * rows;
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices = [];
+
+  for (let jt = 0; jt <= segT; jt += 1) {
+    const t = jt / segT;
+    for (let iu = 0; iu <= segU; iu += 1) {
+      const u = iu / segU;
+      const vi = jt * cols + iu;
+      const [x, y, z] = evalPoint(u, t);
+      positions[vi * 3] = x;
+      positions[vi * 3 + 1] = y;
+      positions[vi * 3 + 2] = z;
+      uvs[vi * 2] = 0.06 + u * 0.90;
+      uvs[vi * 2 + 1] = uvMinV + t * (uvMaxV - uvMinV);
+    }
+  }
+
+  for (let jt = 0; jt < segT; jt += 1) {
+    for (let iu = 0; iu < segU; iu += 1) {
+      const a = jt * cols + iu;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      // Upward-facing (+Y) winding for right-side XZ wing (+X right, -Z forward)
+      indices.push(a, b, d);
+      indices.push(a, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function setConstantUv(geo, u, v) {
+  const p = geo.getAttribute('position');
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i += 1) {
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+function buildButterflyGeometry() {
+  // Parametric right forewing (swept falcate tropical silhouette, facing -Z)
+  const rightForewing = buildParametricWingGrid(
+    6,
+    6,
+    (u, t) => {
+      const tipRound =
+        t > 0.80 ? 1.0 - 0.11 * Math.pow((t - 0.80) / 0.20, 2.0) : 1.0;
+      const scallop = 0.0032 * Math.sin(t * Math.PI * 5.0) * u * u;
+      const maxSpan =
+        (0.098 + 0.052 * Math.sin(t * Math.PI * 0.74)) * tipRound + scallop;
+      const x = 0.011 + u * (maxSpan - 0.011);
+
+      const zLead = -0.036 - 0.058 * Math.sin(u * Math.PI * 0.56);
+      const zTrail = 0.015 + 0.005 * Math.sin(u * Math.PI * 0.78);
+      const archBias = -0.010 * Math.sin(t * Math.PI) * u;
+      const z = zTrail + (zLead - zTrail) * t + archBias;
+      const y = 0.003 + 0.0075 * Math.sin(u * Math.PI) * Math.sin(t * Math.PI);
+      return [x, y, z];
+    },
+    0.50,
+    0.96
+  );
+
+  // Parametric right hindwing (rounded scalloped lower lobe with subtle swallowtail curve)
+  const rightHindwing = buildParametricWingGrid(
+    5,
+    6,
+    (u, t) => {
+      const scallop = 0.0045 * Math.sin(t * Math.PI * 5.0) * u * u;
+      const tailLobe = 0.014 * Math.exp(-Math.pow((t - 0.14) / 0.14, 2.0)) * u * u;
+      const maxSpan = 0.032 + 0.072 * Math.sin(t * Math.PI * 0.76) + scallop;
+      const x = 0.010 + u * (maxSpan - 0.010);
+
+      const zFront = 0.002 + 0.012 * u;
+      const zBack = 0.044 + 0.046 * Math.pow(u, 0.85) + tailLobe;
+      const bulge = 0.012 * Math.sin(t * Math.PI) * u;
+      const z = zBack + (zFront - zBack) * t + bulge;
+      const y = -0.002 + 0.0045 * Math.sin(u * Math.PI) * Math.sin(t * Math.PI);
+      return [x, y, z];
+    },
+    0.04,
+    0.46
+  );
+
+  // Sculpted velvety insect body: thorax, tapered abdomen, head & curved clubbed antennae
+  const thorax = setConstantUv(new THREE.SphereGeometry(0.013, 7, 6), 0.015, 0.015);
+  thorax.scale(0.95, 0.92, 2.05);
+
+  const abdomen = setConstantUv(new THREE.SphereGeometry(0.0098, 7, 6), 0.015, 0.015);
+  abdomen.scale(0.88, 0.85, 3.85);
+
+  const head = setConstantUv(new THREE.SphereGeometry(0.0105, 6, 5), 0.015, 0.015);
+  head.scale(1.08, 0.95, 0.95);
+
+  const antStalk = setConstantUv(new THREE.CylinderGeometry(0.0014, 0.0020, 0.048, 4), 0.015, 0.015);
+  const antClub = setConstantUv(new THREE.SphereGeometry(0.0034, 5, 4), 0.015, 0.015);
+  antClub.scale(0.85, 0.85, 1.45);
+
+  const mirrorX = new THREE.Matrix4().makeScale(-1, 1, 1);
+  const parts = [
+    { geo: rightForewing, matrix: new THREE.Matrix4(), colorRgb: 0xffffff },
+    { geo: rightForewing, matrix: mirrorX, colorRgb: 0xffffff },
+    { geo: rightHindwing, matrix: new THREE.Matrix4(), colorRgb: 0xffffff },
+    { geo: rightHindwing, matrix: mirrorX, colorRgb: 0xffffff },
+    {
+      geo: thorax,
+      matrix: new THREE.Matrix4().makeTranslation(0, 0.001, -0.011),
+      colorRgb: 0xffffff,
+    },
+    {
+      geo: abdomen,
+      matrix: new THREE.Matrix4().makeTranslation(0, -0.001, 0.038),
+      colorRgb: 0xffffff,
+    },
+    {
+      geo: head,
+      matrix: new THREE.Matrix4().makeTranslation(0, 0.003, -0.043),
+      colorRgb: 0xffffff,
+    },
+  ];
+
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: antStalk,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.013, 0.014, -0.064),
+        new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(-1.12, side * -0.44, side * -0.18, 'YXZ')
+        ),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: 0xffffff,
+    });
+    parts.push({
+      geo: antClub,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.023, 0.024, -0.084),
+      colorRgb: 0xffffff,
+    });
+  }
+
+  const bfGeo = mergeSimpleGeometries(parts);
+  rightForewing.dispose();
+  rightHindwing.dispose();
+  thorax.dispose();
+  abdomen.dispose();
+  head.dispose();
+  antStalk.dispose();
+  antClub.dispose();
+  return bfGeo;
+}
 
 let sharedGeos = null;
 
@@ -506,14 +908,9 @@ function getSharedLifeGeometries() {
   crabLeg.dispose();
   crabClaw.dispose();
 
-  // 10. Fluttering Tropical Butterfly Prototype (wings along +-X)
-  const bfWing = new THREE.PlaneGeometry(0.16, 0.14, 2, 1);
-  bfWing.rotateX(-Math.PI * 0.5);
-  const bfGeo = mergeSimpleGeometries([
-    { geo: bfWing, matrix: new THREE.Matrix4().makeTranslation(-0.085, 0, 0), colorRgb: 0xffffff },
-    { geo: bfWing, matrix: new THREE.Matrix4().makeTranslation(0.085, 0, 0), colorRgb: 0xffffff },
-  ]);
-  bfWing.dispose();
+  // 10. Sculpted 4-Wing Tropical Butterfly Prototype (forewings, scalloped hindwings,
+  //     thorax/abdomen/head & clubbed antennae, facing -Z)
+  const bfGeo = buildButterflyGeometry();
 
   // 11. Village Polynesian Junglefowl Chicken (Moa) Prototype (facing -Z)
   const chkBody = new THREE.SphereGeometry(0.15, 7, 6);
@@ -638,28 +1035,89 @@ function createGpuAnimatedWildlifeMaterial({
   roughness = 0.72,
   side = THREE.FrontSide,
 }) {
+  const isButterfly = mode === 'butterfly';
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    roughness,
-    metalness: 0.04,
+    map: isButterfly ? getButterflyWingTexture() : null,
+    roughness: isButterfly ? 0.42 : roughness,
+    metalness: isButterfly ? 0.12 : 0.04,
     side,
   });
-  mat.customProgramCacheKey = () => `kavenga_wildlife_${mode}_v1`;
+  mat.customProgramCacheKey = () =>
+    isButterfly ? 'kavenga_wildlife_butterfly_v2' : `kavenga_wildlife_${mode}_v1`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWildTime = timeUniform;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        /* glsl */ `
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      /* glsl */ `
         #include <common>
         uniform float uWildTime;
         attribute vec3 aAnim;
+        ${
+          isButterfly
+            ? /* glsl */ `
+        vec3 kavengaButterflyFlapState(vec3 pos, vec2 vUv, vec3 anim) {
+          float phase = anim.x;
+          float freq = anim.y;
+          float amp = anim.z;
+          float wingU = clamp((vUv.x - 0.06) / 0.90, 0.0, 1.0);
+          // Organic intermittent flutter-and-glide cadence (~70% rapid strokes, ~30% open V-glide)
+          float glideWave = sin(uWildTime * 1.35 + phase * 1.9);
+          float flutterMix = smoothstep(-0.46, 0.20, glideWave);
+          // Spanwise & hindwing phase lag for supple gossamer wing flex
+          float wingLag = wingU * 0.52 + max(0.0, pos.z) * 3.0;
+          float beat = sin(uWildTime * freq + phase - wingLag);
+          float activeAngle = 0.24 + beat * 0.94 * amp;
+          float glideAngle = 0.42 + sin(uWildTime * 2.1 + phase) * 0.08;
+          float flapAngle = mix(glideAngle, activeAngle, flutterMix);
+          return vec3(flapAngle, flutterMix, wingU);
+        }
         `
-      )
-      .replace(
-        '#include <begin_vertex>',
+            : ''
+        }
+        `
+    );
+
+    if (isButterfly) {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <beginnormal_vertex>',
         /* glsl */ `
+        #include <beginnormal_vertex>
+        {
+          float isWingN = step(0.04, uv.x);
+          if (isWingN > 0.5) {
+            float sideSignN = position.x < 0.0 ? -1.0 : 1.0;
+            vec3 bfStN = kavengaButterflyFlapState(position, uv, aAnim);
+            float cN = cos(bfStN.x);
+            float sN = sin(bfStN.x);
+            float nx = objectNormal.x;
+            float ny = objectNormal.y;
+            objectNormal.x = nx * cN - sideSignN * ny * sN;
+            objectNormal.y = sideSignN * nx * sN + ny * cN;
+          }
+        }
+        `
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        /* glsl */ `
+        #if defined( USE_COLOR_ALPHA )
+          float bfTintMask = diffuseColor.a;
+          diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, bfTintMask);
+          diffuseColor.a = 1.0;
+        #elif defined( USE_COLOR )
+          float bfTintMask = diffuseColor.a;
+          diffuseColor.rgb *= mix(vec3(1.0), vColor, bfTintMask);
+          diffuseColor.a = 1.0;
+        #endif
+        `
+      );
+    }
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      /* glsl */ `
         #include <begin_vertex>
         {
           float phase = aAnim.x;
@@ -692,10 +1150,26 @@ function createGpuAnimatedWildlifeMaterial({
           `
                   : mode === 'butterfly'
                     ? /* glsl */ `
-          float bfSpan = abs(position.x);
-          float flap = sin(uWildTime * freq + phase) * amp;
-          transformed.y += sin(flap) * bfSpan;
-          transformed.x = sign(position.x) * cos(flap) * bfSpan;
+          float isWing = step(0.04, uv.x);
+          vec3 bfSt = kavengaButterflyFlapState(position, uv, aAnim);
+          float flapAngle = bfSt.x;
+          float flutterMix = bfSt.y;
+          float wingU = bfSt.z;
+          if (isWing > 0.5) {
+            float sideSign = position.x < 0.0 ? -1.0 : 1.0;
+            float hingeX = 0.011;
+            float spanX = max(0.0, abs(position.x) - hingeX);
+            float cF = cos(flapAngle);
+            float sF = sin(flapAngle);
+            float localY = transformed.y;
+            transformed.x = sideSign * (hingeX + spanX * cF - localY * sF);
+            transformed.y = spanX * sF + localY * cF;
+            transformed.z += sin(uWildTime * freq + phase - wingU * 0.52 + 1.2) * 0.0075 * wingU * flutterMix;
+          } else {
+            // Subtle aerodynamic body counter-bob opposite each wing downstroke
+            float bodyBeat = sin(uWildTime * freq + phase);
+            transformed.y -= bodyBeat * 0.013 * amp * flutterMix;
+          }
           `
                     : /* glsl */ `
           // Gentle head-peck / foraging bob on ground animals
@@ -706,7 +1180,7 @@ function createGpuAnimatedWildlifeMaterial({
           }
         }
         `
-      );
+    );
   };
   return mat;
 }
@@ -1693,12 +2167,15 @@ export function buildWalkableIslandLife({
     const bfCount = bfHosts.length;
     bfInstGeo = geos.bfGeo.clone();
     const animArr = new Float32Array(bfCount * 3);
-    const bfColors = [0xffa62b, 0x45c4f5, 0xffe45e, 0xf7f5eb, 0xf26444];
+    // Authentic Pacific tropical butterfly palette:
+    // Kamehameha amber-orange, Blue Moon (Hypolimnas bolina) sapphire, Tahitian Sulphur gold,
+    // Coral Pierid warm ivory, Hibiscus Flame coral-red, Emerald Birdwing seafoam
+    const bfColors = [0xff8c24, 0x3dbaff, 0xffe14d, 0xf7f2e2, 0xf2523d, 0x46dca2];
     const bfMat = trackOwnedMat(
       createGpuAnimatedWildlifeMaterial({
         mode: 'butterfly',
         timeUniform: wildTimeUniform,
-        roughness: 0.5,
+        roughness: 0.42,
         side: THREE.DoubleSide,
       })
     );
@@ -1708,19 +2185,30 @@ export function buildWalkableIslandLife({
 
     for (let i = 0; i < bfCount; i += 1) {
       const host = bfHosts[i];
+      const ang0 = rng() * Math.PI * 2.0;
+      const rad0 = 1.2 + rng() * 1.9;
       bfEntries.push({
         cx: host.x,
-        cy: host.y + 1.25 + rng() * 0.75,
+        cy: host.y + 1.15 + rng() * 0.72,
         cz: host.z,
-        rad: 1.2 + rng() * 1.9,
-        ang: rng() * Math.PI * 2.0,
-        spd: (0.7 + rng() * 0.55) * (i % 2 === 0 ? 1 : -1),
+        rad: rad0,
+        ang: ang0,
+        spd: (0.62 + rng() * 0.48) * (i % 2 === 0 ? 1 : -1),
         phase: rng() * Math.PI * 2.0,
-        sc: 1.25 + rng() * 0.45,
+        freq2: 1.35 + rng() * 0.55,
+        sc: 1.05 + rng() * 0.36,
+        hoverTimer: 2.0 + rng() * 4.5,
+        hovering: false,
+        x: host.x + Math.cos(ang0) * rad0,
+        y: host.y + 1.2,
+        z: host.z + Math.sin(ang0) * rad0,
+        yaw: ang0,
+        roll: 0,
+        pitch: 0.14,
       });
       animArr[i * 3] = rng() * Math.PI * 2.0;
-      animArr[i * 3 + 1] = 17.0 + rng() * 6.0;
-      animArr[i * 3 + 2] = 0.95;
+      animArr[i * 3 + 1] = 12.5 + rng() * 4.5;
+      animArr[i * 3 + 2] = 0.96;
       bfInst.setColorAt(i, tmpColor.setHex(bfColors[i % bfColors.length]));
     }
     bfInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
@@ -2007,18 +2495,72 @@ export function buildWalkableIslandLife({
       turtleInst.instanceMatrix.needsUpdate = true;
     }
 
-    // 4. Fluttering Butterflies
+    // 4. Fluttering Tropical Butterflies (erratic figure-8 wander + brief blossom hover + banked turns)
     if (bfInst && bfEntries.length > 0) {
+      const safeDt = Math.max(dt, 0.004);
       for (let i = 0; i < bfEntries.length; i += 1) {
         const bf = bfEntries[i];
-        bf.ang += bf.spd * dt;
-        const bx = bf.cx + Math.cos(bf.ang) * bf.rad;
-        const bz = bf.cz + Math.sin(bf.ang * 1.3 + bf.phase) * bf.rad * 0.85;
-        const by = bf.cy + Math.sin(elapsedSec * 2.6 + bf.phase) * 0.28;
-        const byaw = -bf.ang + (bf.spd > 0 ? 0 : Math.PI);
+        bf.hoverTimer -= dt;
+        if (bf.hoverTimer <= 0) {
+          bf.hovering = !bf.hovering;
+          bf.hoverTimer = bf.hovering
+            ? 1.4 + ((i * 19) % 10) * 0.16
+            : 3.5 + ((i * 29) % 12) * 0.32;
+        }
+
+        const speedScale = bf.hovering ? 0.14 : 1.0;
+        bf.ang += bf.spd * speedScale * dt;
+
+        // Multi-harmonic wandering figure-8 with erratic airy dips
+        const radPulse = bf.rad * (0.86 + 0.24 * Math.sin(bf.ang * 0.73 + bf.phase));
+        const targetX =
+          bf.cx +
+          Math.cos(bf.ang) * radPulse +
+          Math.sin(bf.ang * 2.3 + bf.phase) * 0.28;
+        const targetZ =
+          bf.cz +
+          Math.sin(bf.ang * bf.freq2 + bf.phase) * radPulse * 0.84 +
+          Math.cos(bf.ang * 1.9 - bf.phase) * 0.22;
+        const hoverDip = bf.hovering ? -0.34 : 0.0;
+        const targetY =
+          bf.cy +
+          hoverDip +
+          Math.sin(elapsedSec * 2.9 + bf.phase) * 0.22 +
+          Math.sin(elapsedSec * 6.4 + bf.phase * 1.7) * 0.065;
+
+        const lerpF = Math.min(1.0, safeDt * (bf.hovering ? 3.2 : 6.5));
+        const nx = bf.x + (targetX - bf.x) * lerpF;
+        const ny = bf.y + (targetY - bf.y) * lerpF;
+        const nz = bf.z + (targetZ - bf.z) * lerpF;
+
+        const vx = (nx - bf.x) / safeDt;
+        const vy = (ny - bf.y) / safeDt;
+        const vz = (nz - bf.z) / safeDt;
+        const hSpd = Math.hypot(vx, vz);
+
+        if (hSpd > 0.05) {
+          const desiredYaw = Math.atan2(-vx, -vz);
+          let dYaw = desiredYaw - bf.yaw;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2.0;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2.0;
+          bf.yaw += dYaw * Math.min(1.0, safeDt * 7.5);
+          const targetRoll = clamp(-dYaw * 0.75, -0.45, 0.45);
+          bf.roll += (targetRoll - bf.roll) * Math.min(1.0, safeDt * 6.0);
+        } else {
+          bf.roll *= 0.92;
+        }
+        const targetPitch = bf.hovering
+          ? 0.26 + Math.sin(elapsedSec * 3.8 + bf.phase) * 0.08
+          : clamp(0.14 + vy * 0.35, -0.25, 0.44);
+        bf.pitch += (targetPitch - bf.pitch) * Math.min(1.0, safeDt * 6.0);
+
+        bf.x = nx;
+        bf.y = ny;
+        bf.z = nz;
+
         dummyMat.compose(
-          dummyPos.set(bx, by, bz),
-          dummyQuat.setFromEuler(dummyEuler.set(0.12, byaw, 0)),
+          dummyPos.set(bf.x, bf.y, bf.z),
+          dummyQuat.setFromEuler(dummyEuler.set(bf.pitch, bf.yaw, bf.roll, 'YXZ')),
           dummyScale.setScalar(bf.sc)
         );
         bfInst.setMatrixAt(i, dummyMat);
@@ -2154,4 +2696,580 @@ export function buildWalkableIslandLife({
       villageAnimals: chickenEntries.length + pigEntries.length,
     },
   };
+}
+
+/**
+ * Builds standalone showcase assemblies of the Walk-Only Living Island assets
+ * (Phases 1–3 wildlife, wind-swaying undergrowth, regional village sets & PBR material swatches)
+ * for direct inspection in `asset-viewer.html`.
+ */
+export function createWalkableLifeShowcaseAsset(assetId) {
+  const geos = getSharedLifeGeometries();
+  const group = new THREE.Group();
+  const timeUniform = { value: 0.0 };
+  const dummyMat = new THREE.Matrix4();
+  const dummyPos = new THREE.Vector3();
+  const dummyQuat = new THREE.Quaternion();
+  const dummyEuler = new THREE.Euler();
+  const dummyScale = new THREE.Vector3();
+  const tmpColor = new THREE.Color();
+
+  let updateFn = (_dt, elapsed) => {
+    timeUniform.value = elapsed;
+    updateSharedFoliageWindTime(elapsed);
+  };
+
+  if (assetId === 'life_beach_crabs') {
+    const sandPad = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4, 1.5, 0.1, 32),
+      applyCoralSandMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xe6d4ae, roughness: 0.9 })
+      )
+    );
+    sandPad.position.y = -0.05;
+    sandPad.receiveShadow = true;
+    group.add(sandPad);
+
+    const crabMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.55,
+    });
+    const inst = new THREE.InstancedMesh(geos.crabGeo, crabMat, 5);
+    const placements = [
+      { x: 0.0, z: 0.0, sc: 1.85, phase: 0.0 },
+      { x: -0.65, z: 0.35, sc: 1.5, phase: 1.4 },
+      { x: 0.62, z: -0.25, sc: 1.6, phase: 2.7 },
+      { x: -0.35, z: -0.58, sc: 1.35, phase: 4.1 },
+      { x: 0.45, z: 0.52, sc: 1.45, phase: 5.2 },
+    ];
+    for (let i = 0; i < placements.length; i += 1) {
+      const c = placements[i];
+      dummyMat.compose(
+        dummyPos.set(c.x, 0.02, c.z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, c.phase, 0)),
+        dummyScale.setScalar(c.sc)
+      );
+      inst.setMatrixAt(i, dummyMat);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingBox?.();
+    inst.computeBoundingSphere?.();
+    group.add(inst);
+
+    updateFn = (_dt, elapsed) => {
+      for (let i = 0; i < placements.length; i += 1) {
+        const c = placements[i];
+        const sideShift = Math.sin(elapsed * 1.4 + c.phase) * 0.22;
+        const fwdShift = Math.cos(elapsed * 0.9 + c.phase) * 0.08;
+        const yaw = c.phase + Math.sin(elapsed * 0.7 + c.phase) * 0.35;
+        dummyMat.compose(
+          dummyPos.set(c.x + sideShift, 0.02, c.z + fwdShift),
+          dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
+          dummyScale.setScalar(c.sc)
+        );
+        inst.setMatrixAt(i, dummyMat);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    };
+  } else if (assetId === 'life_sea_turtles') {
+    const waterPad = new THREE.Mesh(
+      new THREE.CircleGeometry(3.2, 40),
+      new THREE.MeshBasicMaterial({
+        color: 0x24d6c2,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      })
+    );
+    waterPad.rotation.x = -Math.PI * 0.5;
+    waterPad.position.y = 0.05;
+    group.add(waterPad);
+
+    const g = geos.turtleGeo.clone();
+    const animArr = new Float32Array([
+      0.0, 2.8, 0.48,
+      2.1, 2.5, 0.45,
+      4.2, 3.1, 0.5,
+    ]);
+    g.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+    const mat = createGpuAnimatedWildlifeMaterial({
+      mode: 'turtle',
+      timeUniform,
+      roughness: 0.45,
+    });
+    const inst = new THREE.InstancedMesh(g, mat, 3);
+    const specs = [
+      { x: 0.0, y: 0.14, z: 0.0, yaw: 0.25, sc: 1.35 },
+      { x: -1.45, y: 0.09, z: 0.65, yaw: -0.4, sc: 1.1 },
+      { x: 1.35, y: 0.11, z: -0.55, yaw: 0.8, sc: 1.0 },
+    ];
+    for (let i = 0; i < specs.length; i += 1) {
+      const s = specs[i];
+      dummyMat.compose(
+        dummyPos.set(s.x, s.y, s.z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, s.yaw, 0)),
+        dummyScale.setScalar(s.sc)
+      );
+      inst.setMatrixAt(i, dummyMat);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingBox?.();
+    inst.computeBoundingSphere?.();
+    group.add(inst);
+
+    updateFn = (_dt, elapsed) => {
+      timeUniform.value = elapsed;
+      for (let i = 0; i < specs.length; i += 1) {
+        const s = specs[i];
+        const bob = Math.sin(elapsed * 1.4 + i * 2.0) * 0.05;
+        dummyMat.compose(
+          dummyPos.set(s.x, s.y + bob, s.z),
+          dummyQuat.setFromEuler(dummyEuler.set(0, s.yaw, Math.sin(elapsed + i) * 0.06)),
+          dummyScale.setScalar(s.sc)
+        );
+        inst.setMatrixAt(i, dummyMat);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    };
+  } else if (assetId === 'life_lagoon_fish') {
+    const count = 24;
+    const g = geos.fishGeo.clone();
+    const animArr = new Float32Array(count * 3);
+    const mat = createGpuAnimatedWildlifeMaterial({
+      mode: 'fish',
+      timeUniform,
+      roughness: 0.32,
+    });
+    const inst = new THREE.InstancedMesh(g, mat, count);
+    const colors = [0x2ee0d0, 0xffd23f, 0x3b86ff, 0xff7b3b, 0x62f2b0];
+    const fishSpecs = [];
+    for (let i = 0; i < count; i += 1) {
+      const rad = 0.55 + (i % 5) * 0.36;
+      const ang = (i / count) * Math.PI * 2.0;
+      const y = 0.25 + (i % 4) * 0.16;
+      const spd = 0.65 + (i % 3) * 0.22;
+      fishSpecs.push({ rad, ang, y, spd, sc: 1.25 + (i % 3) * 0.22 });
+      animArr[i * 3] = i * 0.7;
+      animArr[i * 3 + 1] = 11.5;
+      animArr[i * 3 + 2] = 0.09;
+      inst.setColorAt(i, tmpColor.setHex(colors[i % colors.length]));
+    }
+    g.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    for (let i = 0; i < count; i += 1) {
+      const f = fishSpecs[i];
+      dummyMat.compose(
+        dummyPos.set(Math.cos(f.ang) * f.rad, f.y, Math.sin(f.ang) * f.rad),
+        dummyQuat.setFromEuler(dummyEuler.set(0, -f.ang, 0)),
+        dummyScale.setScalar(f.sc)
+      );
+      inst.setMatrixAt(i, dummyMat);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingBox?.();
+    inst.computeBoundingSphere?.();
+    group.add(inst);
+
+    updateFn = (dt, elapsed) => {
+      timeUniform.value = elapsed;
+      for (let i = 0; i < count; i += 1) {
+        const f = fishSpecs[i];
+        f.ang += f.spd * dt;
+        dummyMat.compose(
+          dummyPos.set(
+            Math.cos(f.ang) * f.rad,
+            f.y + Math.sin(elapsed * 2.2 + i) * 0.05,
+            Math.sin(f.ang) * f.rad
+          ),
+          dummyQuat.setFromEuler(dummyEuler.set(0, -f.ang, 0)),
+          dummyScale.setScalar(f.sc)
+        );
+        inst.setMatrixAt(i, dummyMat);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    };
+  } else if (assetId === 'life_butterflies') {
+    const count = 8;
+    const g = geos.bfGeo.clone();
+    const animArr = new Float32Array(count * 3);
+    const mat = createGpuAnimatedWildlifeMaterial({
+      mode: 'butterfly',
+      timeUniform,
+      roughness: 0.42,
+      side: THREE.DoubleSide,
+    });
+    const inst = new THREE.InstancedMesh(g, mat, count);
+    const colors = [0xff8c24, 0x3dbaff, 0xffe14d, 0xf7f2e2, 0xf2523d, 0x46dca2];
+    const bfSpecs = [];
+    for (let i = 0; i < count; i += 1) {
+      const isHero = i === 0;
+      const ang = isHero ? 0.0 : ((i - 1) / (count - 1)) * Math.PI * 2.0;
+      const rad = isHero ? 0.0 : 0.48 + ((i - 1) % 3) * 0.24;
+      const yBase = isHero ? 0.68 : 0.48 + (i % 4) * 0.18;
+      bfSpecs.push({
+        isHero,
+        ang,
+        rad,
+        y: yBase,
+        spd: isHero ? 0.22 : (0.68 + (i % 3) * 0.24) * (i % 2 === 0 ? 1 : -1),
+        freq2: 1.25 + (i % 3) * 0.22,
+        phase: i * 1.15,
+        sc: isHero ? 2.35 : 1.35 + (i % 2) * 0.28,
+        x: isHero ? 0 : Math.cos(ang) * rad,
+        z: isHero ? 0 : Math.sin(ang) * rad,
+        yaw: isHero ? 0.35 : -ang,
+        roll: 0,
+      });
+      animArr[i * 3] = i * 1.1;
+      animArr[i * 3 + 1] = isHero ? 11.5 : 13.0 + (i % 3) * 2.2;
+      animArr[i * 3 + 2] = 0.96;
+      inst.setColorAt(i, tmpColor.setHex(colors[i % colors.length]));
+    }
+    g.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    for (let i = 0; i < count; i += 1) {
+      const b = bfSpecs[i];
+      dummyMat.compose(
+        dummyPos.set(b.x, b.y, b.z),
+        dummyQuat.setFromEuler(dummyEuler.set(0.22, b.yaw, 0, 'YXZ')),
+        dummyScale.setScalar(b.sc)
+      );
+      inst.setMatrixAt(i, dummyMat);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingBox?.();
+    inst.computeBoundingSphere?.();
+    group.add(inst);
+
+    updateFn = (dt, elapsed) => {
+      timeUniform.value = elapsed;
+      const safeDt = Math.max(dt, 0.004);
+      for (let i = 0; i < count; i += 1) {
+        const b = bfSpecs[i];
+        b.ang += b.spd * dt;
+        if (b.isHero) {
+          // Center hero butterfly gently hovering & turning slightly so anatomy and wing patterns shine up close
+          const hx = Math.sin(elapsed * 0.7) * 0.06;
+          const hy = b.y + Math.sin(elapsed * 2.6) * 0.08 + Math.sin(elapsed * 5.8) * 0.025;
+          const hz = Math.cos(elapsed * 0.55) * 0.05;
+          dummyMat.compose(
+            dummyPos.set(hx, hy, hz),
+            dummyQuat.setFromEuler(
+              dummyEuler.set(
+                0.24 + Math.sin(elapsed * 2.1) * 0.07,
+                0.4 + Math.sin(elapsed * 0.45) * 0.42,
+                Math.sin(elapsed * 1.4) * 0.09,
+                'YXZ'
+              )
+            ),
+            dummyScale.setScalar(b.sc)
+          );
+          inst.setMatrixAt(i, dummyMat);
+          continue;
+        }
+        const nx = Math.cos(b.ang) * b.rad + Math.sin(b.ang * 2.1 + b.phase) * 0.08;
+        const nz = Math.sin(b.ang * b.freq2 + b.phase) * b.rad * 0.85;
+        const ny =
+          b.y +
+          Math.sin(elapsed * 2.9 + b.phase) * 0.13 +
+          Math.sin(elapsed * 6.2 + i) * 0.035;
+        const vx = (nx - b.x) / safeDt;
+        const vz = (nz - b.z) / safeDt;
+        if (Math.hypot(vx, vz) > 0.02) {
+          const desiredYaw = Math.atan2(-vx, -vz);
+          let dYaw = desiredYaw - b.yaw;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2.0;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2.0;
+          b.yaw += dYaw * Math.min(1.0, safeDt * 8.0);
+          b.roll += (clamp(-dYaw * 0.65, -0.4, 0.4) - b.roll) * Math.min(1.0, safeDt * 6.0);
+        }
+        b.x = nx;
+        b.z = nz;
+        dummyMat.compose(
+          dummyPos.set(nx, ny, nz),
+          dummyQuat.setFromEuler(dummyEuler.set(0.18, b.yaw, b.roll, 'YXZ')),
+          dummyScale.setScalar(b.sc)
+        );
+        inst.setMatrixAt(i, dummyMat);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    };
+  } else if (assetId === 'life_village_animals') {
+    const cg = geos.chickenGeo.clone();
+    cg.setAttribute(
+      'aAnim',
+      new THREE.InstancedBufferAttribute(
+        new Float32Array([0.0, 4.0, 0.12, 1.8, 3.6, 0.12, 3.5, 4.4, 0.12]),
+        3
+      )
+    );
+    const cMat = createGpuAnimatedWildlifeMaterial({
+      mode: 'bob',
+      timeUniform,
+      roughness: 0.78,
+    });
+    const cInst = new THREE.InstancedMesh(cg, cMat, 3);
+    [
+      [-0.85, 0.0, 0.35, 0.4, 1.15],
+      [-0.25, 0.0, -0.45, -0.6, 1.05],
+      [-1.15, 0.0, -0.3, 1.1, 1.1],
+    ].forEach(([x, y, z, yaw, sc], i) => {
+      dummyMat.compose(
+        dummyPos.set(x, y, z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
+        dummyScale.setScalar(sc)
+      );
+      cInst.setMatrixAt(i, dummyMat);
+    });
+    cInst.instanceMatrix.needsUpdate = true;
+    cInst.computeBoundingBox?.();
+    cInst.computeBoundingSphere?.();
+    group.add(cInst);
+
+    const pg = geos.pigGeo.clone();
+    pg.setAttribute(
+      'aAnim',
+      new THREE.InstancedBufferAttribute(
+        new Float32Array([0.4, 2.4, 0.09, 2.6, 2.1, 0.08]),
+        3
+      )
+    );
+    const pMat = createGpuAnimatedWildlifeMaterial({
+      mode: 'bob',
+      timeUniform,
+      roughness: 0.84,
+    });
+    const pInst = new THREE.InstancedMesh(pg, pMat, 2);
+    [
+      [0.65, 0.0, 0.1, -0.35, 1.1],
+      [1.25, 0.0, -0.55, 0.8, 0.92],
+    ].forEach(([x, y, z, yaw, sc], i) => {
+      dummyMat.compose(
+        dummyPos.set(x, y, z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
+        dummyScale.setScalar(sc)
+      );
+      pInst.setMatrixAt(i, dummyMat);
+    });
+    pInst.instanceMatrix.needsUpdate = true;
+    pInst.computeBoundingBox?.();
+    pInst.computeBoundingSphere?.();
+    group.add(pInst);
+  } else if (assetId === 'life_instanced_seabirds') {
+    const birdMat = createGpuAnimatedWildlifeMaterial({
+      mode: 'bird',
+      timeUniform,
+      roughness: 0.68,
+    });
+    const species = ['white_tern', 'brown_booby', 'red_kura', 'sooty_tern'];
+    species.forEach((sp, i) => {
+      const g = geos.birdGeoBySpecies[sp].clone();
+      g.setAttribute(
+        'aAnim',
+        new THREE.InstancedBufferAttribute(
+          new Float32Array([i * 1.4, 7.6 + i * 0.5, 0.72]),
+          3
+        )
+      );
+      const inst = new THREE.InstancedMesh(g, birdMat, 1);
+      dummyMat.compose(
+        dummyPos.set(-2.4 + i * 1.6, 0.9 + (i % 2) * 0.35, 0.0),
+        dummyQuat.setFromEuler(dummyEuler.set(0.05, 0.25, 0)),
+        dummyScale.setScalar(1.35)
+      );
+      inst.setMatrixAt(0, dummyMat);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingBox?.();
+      inst.computeBoundingSphere?.();
+      group.add(inst);
+    });
+  } else if (assetId === 'prop_walkable_undergrowth') {
+    const addRow = (geo, pts, hexes, windOpts, side = THREE.DoubleSide) => {
+      const mat = enhanceFoliageMaterialWithWind(
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.76, side }),
+        windOpts
+      );
+      const inst = new THREE.InstancedMesh(geo, mat, pts.length);
+      pts.forEach(([x, z, yaw, sc], i) => {
+        dummyMat.compose(
+          dummyPos.set(x, 0, z),
+          dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
+          dummyScale.setScalar(sc)
+        );
+        inst.setMatrixAt(i, dummyMat);
+        inst.setColorAt(i, tmpColor.setHex(hexes[i % hexes.length]));
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.computeBoundingBox?.();
+      inst.computeBoundingSphere?.();
+      group.add(inst);
+    };
+
+    addRow(
+      geos.grassGeo,
+      [
+        [-2.8, 0.9, 0.2, 1.2],
+        [-2.1, 1.2, 1.1, 1.05],
+        [-2.5, 0.2, 2.4, 1.3],
+      ],
+      [0x3c7d2c, 0x4f9134, 0xb2a14c],
+      { swayAmp: 0.075, swayFreq: 2.1, maxHeight: 0.7 }
+    );
+    addRow(
+      geos.fernGeo,
+      [
+        [-0.9, 0.6, 0.4, 1.2],
+        [-0.4, -0.5, 2.0, 1.0],
+      ],
+      [0x2c7829, 0x3b8c32],
+      { swayAmp: 0.085, swayFreq: 1.7, maxHeight: 1.05 }
+    );
+    addRow(
+      geos.bananaGeo,
+      [
+        [1.1, -0.3, 0.5, 1.1],
+        [1.8, 0.7, -0.8, 0.95],
+      ],
+      [0x2e7a28, 0x4c9a36],
+      { swayAmp: 0.11, swayFreq: 1.45, maxHeight: 1.85 }
+    );
+    const shrubPts = [
+      [3.1, 0.4, 0.3, 1.15],
+      [2.6, -0.9, 1.8, 0.95],
+    ];
+    addRow(
+      geos.shrubGeo,
+      shrubPts,
+      [0x265e24, 0x326e2a],
+      { swayAmp: 0.035, swayFreq: 1.6, maxHeight: 0.95 },
+      THREE.FrontSide
+    );
+    addRow(
+      geos.blossomGeo,
+      shrubPts,
+      [0xe83b5c, 0xf6c942],
+      { swayAmp: 0.035, swayFreq: 1.6, maxHeight: 0.95 },
+      THREE.FrontSide
+    );
+  } else if (assetId === 'prop_walkable_village_set') {
+    const styles = ['society', 'atoll', 'marquesan', 'hawaiian'];
+    styles.forEach((style, idx) => {
+      const sg = geos.hutStyles[style];
+      const isAtoll = style === 'atoll';
+      const isMarq = style === 'marquesan';
+      const isHaw = style === 'hawaiian';
+      const xOff = -6.6 + idx * 4.4;
+      const hutGrp = new THREE.Group();
+      hutGrp.position.set(xOff, 0.55, -1.2);
+      hutGrp.add(
+        new THREE.Mesh(
+          sg.plinthGeo,
+          (isAtoll ? applyCoralSandMaterialTextures : applyBasaltMaterialTextures)(
+            new THREE.MeshStandardMaterial({
+              color: isMarq || isHaw ? 0x3b3835 : isAtoll ? 0xded6c1 : 0x8b7e6a,
+              roughness: 0.92,
+            })
+          )
+        ),
+        new THREE.Mesh(
+          sg.postsGeo,
+          applyTimberMaterialTextures(
+            new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.86 })
+          )
+        ),
+        new THREE.Mesh(
+          sg.wallGeo,
+          applyWovenPandanusMaterialTextures(
+            new THREE.MeshStandardMaterial({
+              color: isMarq ? 0x6f4a2c : isHaw ? 0x91734a : 0x9b774c,
+              roughness: 0.86,
+            })
+          )
+        ),
+        new THREE.Mesh(
+          sg.roofGeo,
+          applyThatchMaterialTextures(
+            new THREE.MeshStandardMaterial({
+              color: isHaw ? 0xb89658 : isMarq ? 0xa97e46 : 0xc69a5b,
+              roughness: 0.88,
+            })
+          )
+        )
+      );
+      group.add(hutGrp);
+    });
+
+    // Foreground courtyard mat, fish-drying rack & basalt umu cooking ring
+    const matMesh = new THREE.Mesh(
+      geos.matGeo,
+      applyWovenPandanusMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xd8be88, roughness: 0.86 })
+      )
+    );
+    matMesh.position.set(-3.2, 0.0, 2.8);
+    group.add(matMesh);
+
+    const rackMesh = new THREE.Mesh(
+      geos.dryingRackGeo,
+      applyTimberMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.86 })
+      )
+    );
+    rackMesh.position.set(0.2, 0.0, 2.8);
+    group.add(rackMesh);
+
+    const umuMesh = new THREE.Mesh(
+      geos.umuRingGeo,
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x353230, roughness: 0.92 })
+      )
+    );
+    umuMesh.position.set(3.4, 0.0, 2.8);
+    group.add(umuMesh);
+  } else if (assetId === 'prop_pbr_materials_showcase') {
+    const swatches = [
+      {
+        mat: applyCoralSandMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: 0xe6d4ae, roughness: 0.9 })
+        ),
+      },
+      {
+        mat: applyBasaltMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: 0x3a3735, roughness: 0.9 })
+        ),
+      },
+      {
+        mat: applyThatchMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: 0xc69a5b, roughness: 0.88 })
+        ),
+      },
+      {
+        mat: applyTimberMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.84 })
+        ),
+      },
+      {
+        mat: applyWovenPandanusMaterialTextures(
+          new THREE.MeshStandardMaterial({ color: 0xd8be88, roughness: 0.86 })
+        ),
+      },
+    ];
+    const sphereGeo = new THREE.SphereGeometry(0.65, 28, 20);
+    const slabGeo = new THREE.BoxGeometry(1.3, 0.25, 1.3);
+    swatches.forEach((sw, i) => {
+      const x = -3.6 + i * 1.8;
+      const sp = new THREE.Mesh(sphereGeo, sw.mat);
+      sp.position.set(x, 0.9, 0);
+      sp.castShadow = true;
+      sp.receiveShadow = true;
+      const sl = new THREE.Mesh(slabGeo, sw.mat);
+      sl.position.set(x, 0.125, 0);
+      sl.receiveShadow = true;
+      group.add(sp, sl);
+    });
+  }
+
+  return { group, update: updateFn };
 }
