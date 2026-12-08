@@ -1219,6 +1219,126 @@ export class WorldCuesRenderer {
         };
       })(),
     };
+
+    // Merge rigid body parts (body + tail + eyes + irises -> 1 mesh) and leg+foot (-> 1 mesh)
+    // per species so every articulated seabird renders in 7 draw calls instead of 12-14.
+    const mergeBirdGeos = (items) => {
+      let totalVerts = 0;
+      let totalIdx = 0;
+      for (const it of items) {
+        const p = it.geo.getAttribute('position');
+        if (!it.geo.getAttribute('normal')) it.geo.computeVertexNormals();
+        totalVerts += p.count;
+        totalIdx += it.geo.index ? it.geo.index.count : p.count;
+      }
+      const outPos = new Float32Array(totalVerts * 3);
+      const outNrm = new Float32Array(totalVerts * 3);
+      const outCol = new Float32Array(totalVerts * 3);
+      const outIdx =
+        totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+      const v = new THREE.Vector3();
+      const n = new THREE.Vector3();
+      const nMat = new THREE.Matrix3();
+      let vOff = 0;
+      let iOff = 0;
+      for (const it of items) {
+        const { geo, matrix } = it;
+        const pAttr = geo.getAttribute('position');
+        const nAttr = geo.getAttribute('normal');
+        const cAttr = geo.getAttribute('color');
+        const count = pAttr.count;
+        if (matrix) nMat.getNormalMatrix(matrix);
+        for (let i = 0; i < count; i += 1) {
+          v.fromBufferAttribute(pAttr, i);
+          if (matrix) v.applyMatrix4(matrix);
+          const d3 = (vOff + i) * 3;
+          outPos[d3] = v.x;
+          outPos[d3 + 1] = v.y;
+          outPos[d3 + 2] = v.z;
+
+          n.fromBufferAttribute(nAttr, i);
+          if (matrix) n.applyMatrix3(nMat).normalize();
+          outNrm[d3] = n.x;
+          outNrm[d3 + 1] = n.y;
+          outNrm[d3 + 2] = n.z;
+
+          if (cAttr) {
+            outCol[d3] = cAttr.getX(i);
+            outCol[d3 + 1] = cAttr.getY(i);
+            outCol[d3 + 2] = cAttr.getZ(i);
+          } else {
+            outCol[d3] = 1.0;
+            outCol[d3 + 1] = 1.0;
+            outCol[d3 + 2] = 1.0;
+          }
+        }
+        if (geo.index) {
+          const idx = geo.index.array;
+          for (let t = 0; t < idx.length; t += 1) {
+            outIdx[iOff + t] = idx[t] + vOff;
+          }
+          iOff += idx.length;
+        } else {
+          for (let t = 0; t < count; t += 1) {
+            outIdx[iOff + t] = vOff + t;
+          }
+          iOff += count;
+        }
+        vOff += count;
+      }
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+      merged.setAttribute('normal', new THREE.BufferAttribute(outNrm, 3));
+      merged.setAttribute('color', new THREE.BufferAttribute(outCol, 3));
+      merged.setIndex(new THREE.BufferAttribute(outIdx, 1));
+      return merged;
+    };
+
+    const identityQ = new THREE.Quaternion();
+    for (const sp of Object.values(this._seabirdGeos)) {
+      const bodyParts = [
+        { geo: sp.bodyGeo, matrix: null },
+        { geo: sp.tailGeo, matrix: null },
+      ];
+      for (const side of [-1, 1]) {
+        if (sp.irisGeo) {
+          bodyParts.push({
+            geo: sp.irisGeo,
+            matrix: new THREE.Matrix4().compose(
+              new THREE.Vector3(side * sp.eyePos.x, sp.eyePos.y, sp.eyePos.z),
+              identityQ,
+              new THREE.Vector3(0.55, 1.0, 1.0)
+            ),
+          });
+        }
+        bodyParts.push({
+          geo: sp.eyeGeo,
+          matrix: new THREE.Matrix4().compose(
+            new THREE.Vector3(
+              side * (sp.eyePos.x + (sp.irisGeo ? 0.003 : 0.0)),
+              sp.eyePos.y,
+              sp.eyePos.z
+            ),
+            identityQ,
+            new THREE.Vector3(0.6, 1.0, 1.0)
+          ),
+        });
+      }
+      sp.mergedBodyGeo = mergeBirdGeos(bodyParts);
+      sp.mergedLegFootGeo = mergeBirdGeos([
+        { geo: sp.legGeo, matrix: null },
+        {
+          geo: sp.footGeo,
+          matrix: new THREE.Matrix4().makeTranslation(0, -sp.legLen, 0),
+        },
+      ]);
+      sp.bodyGeo.dispose();
+      sp.tailGeo.dispose();
+      sp.irisGeo?.dispose();
+      sp.eyeGeo.dispose();
+      sp.legGeo.dispose();
+      sp.footGeo.dispose();
+    }
   }
 
   /**
@@ -1266,35 +1386,16 @@ export class WorldCuesRenderer {
     const bodyPivot = new THREE.Group();
     root.add(bodyPivot);
 
-    const body = new THREE.Mesh(spec.bodyGeo, mat);
-    const tail = new THREE.Mesh(spec.tailGeo, mat);
-    bodyPivot.add(body, tail);
+    const bodyMesh = new THREE.Mesh(spec.mergedBodyGeo, mat);
+    bodyPivot.add(bodyMesh);
 
     const legPivots = [];
-    // Eyes & articulated legs + webbed feet
+    // Articulated legs + webbed feet (merged into 1 draw call per leg)
     for (const side of [-1, 1]) {
-      if (spec.irisGeo) {
-        const iris = new THREE.Mesh(spec.irisGeo, mat);
-        iris.position.set(side * spec.eyePos.x, spec.eyePos.y, spec.eyePos.z);
-        iris.scale.set(0.55, 1.0, 1.0);
-        bodyPivot.add(iris);
-      }
-      const eye = new THREE.Mesh(spec.eyeGeo, mat);
-      eye.position.set(
-        side * (spec.eyePos.x + (spec.irisGeo ? 0.003 : 0.0)),
-        spec.eyePos.y,
-        spec.eyePos.z
-      );
-      eye.scale.set(0.6, 1.0, 1.0);
-      bodyPivot.add(eye);
-
       const legPivot = new THREE.Group();
       legPivot.position.set(side * spec.footPos.x, spec.footPos.y, spec.footPos.z);
       legPivot.rotation.x = -1.42; // Tucked neatly under tail during flight
-      const legMesh = new THREE.Mesh(spec.legGeo, mat);
-      const footMesh = new THREE.Mesh(spec.footGeo, mat);
-      footMesh.position.set(0, -spec.legLen, 0);
-      legPivot.add(legMesh, footMesh);
+      legPivot.add(new THREE.Mesh(spec.mergedLegFootGeo, mat));
       root.add(legPivot);
       legPivots.push(legPivot);
     }

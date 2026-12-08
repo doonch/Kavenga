@@ -844,14 +844,15 @@ function buildBeachCrabGeometry() {
   }
   shell.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
   shell.computeVertexNormals();
+  setConstantUv(shell, 0.0, 0.0);
   parts.push({
     geo: shell,
     matrix: new THREE.Matrix4().makeTranslation(0, 0.072, 0),
   });
 
   // 2. Raised Articulated Eyestalks + Glossy Black Eyes (iconic Pacific ghost/shore crab look!)
-  const stalk = new THREE.CylinderGeometry(0.0085, 0.011, 0.052, 5);
-  const eyeBall = new THREE.SphereGeometry(0.0155, 6, 5);
+  const stalk = setConstantUv(new THREE.CylinderGeometry(0.0085, 0.011, 0.052, 5), 0.0, 0.0);
+  const eyeBall = setConstantUv(new THREE.SphereGeometry(0.0155, 6, 5), 0.0, 0.0);
   for (const side of [-1, 1]) {
     parts.push({
       geo: stalk,
@@ -881,13 +882,27 @@ function buildBeachCrabGeometry() {
     return new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, dist, 1));
   };
 
+  // Helper: encode GPU leg-stepping flex (uv.x in [startFlex..endFlex]) & leg phase (uv.y) along local Y [-0.5..0.5]
+  const setLegGradientUv = (geo, startFlex, endFlex, legPhase) => {
+    const p = geo.getAttribute('position');
+    const uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i += 1) {
+      const t = clamp(p.getY(i) + 0.5, 0.0, 1.0);
+      uv[i * 2] = startFlex + (endFlex - startFlex) * t;
+      uv[i * 2 + 1] = legPhase;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return geo;
+  };
+
   // 3. Heavy Articulated Chelipeds (shoulder -> elbow -> swollen palm -> open 2-finger pincers!)
-  const armUnit = new THREE.CylinderGeometry(0.017, 0.021, 1.0, 6);
-  const clawPalm = new THREE.SphereGeometry(0.044, 8, 6);
+  //    Encoded with uv.x = -0.5 for subtle defensive claw bob while scuttling
+  const armUnit = setConstantUv(new THREE.CylinderGeometry(0.017, 0.021, 1.0, 6), -0.5, 0.0);
+  const clawPalm = setConstantUv(new THREE.SphereGeometry(0.044, 8, 6), -0.5, 0.0);
   clawPalm.scale(0.88, 0.76, 1.38);
-  const pincerUpper = new THREE.ConeGeometry(0.018, 0.072, 5);
+  const pincerUpper = setConstantUv(new THREE.ConeGeometry(0.018, 0.072, 5), -0.5, 0.0);
   pincerUpper.rotateX(-Math.PI * 0.5);
-  const pincerLower = new THREE.ConeGeometry(0.015, 0.066, 5);
+  const pincerLower = setConstantUv(new THREE.ConeGeometry(0.015, 0.066, 5), -0.5, 0.0);
   pincerLower.rotateX(-Math.PI * 0.5);
 
   for (const side of [-1, 1]) {
@@ -942,10 +957,7 @@ function buildBeachCrabGeometry() {
   }
 
   // 4. Eight Seamlessly Jointed 2-Segment Walking Legs (hip -> raised knee -> pointed foot at y = 0)
-  const femurUnit = new THREE.CylinderGeometry(0.0125, 0.016, 1.0, 5);
-  const kneeJoint = new THREE.SphereGeometry(0.014, 5, 4);
-  // Cone tip points along +Y, so makeSegmentMatrix(knee -> foot) puts the pointed claw tip right on the sand!
-  const tibiaUnit = new THREE.ConeGeometry(0.013, 1.0, 5);
+  //    Each leg carries its own alternating tetrapod phase in uv.y and joint weight (0 -> 0.48 -> 1) in uv.x!
   const legSpecs = [
     { zHip: -0.036, zSweep: -0.055, reach: 0.98, kneeH: 0.092 },
     { zHip: -0.004, zSweep: -0.012, reach: 1.08, kneeH: 0.098 },
@@ -968,18 +980,35 @@ function buildBeachCrabGeometry() {
       const footY = 0.002;
       const footZ = ls.zHip + ls.zSweep;
 
+      // Alternating tetrapod wave: adjacent legs 180° out of phase + metachronal wave + left/right stagger
+      const legPhase = (l % 2) * Math.PI + l * 0.42 + (side > 0 ? 0.0 : Math.PI * 0.55);
+
+      const femurGeo = setLegGradientUv(
+        new THREE.CylinderGeometry(0.0125, 0.016, 1.0, 5),
+        0.0,
+        0.48,
+        legPhase
+      );
+      const kneeGeo = setConstantUv(new THREE.SphereGeometry(0.014, 5, 4), 0.48, legPhase);
+      const tibiaGeo = setLegGradientUv(
+        new THREE.ConeGeometry(0.013, 1.0, 5),
+        0.48,
+        1.0,
+        legPhase
+      );
+
       parts.push({
-        geo: femurUnit,
+        geo: femurGeo,
         matrix: makeSegmentMatrix(hipX, hipY, hipZ, kneeX, kneeY, kneeZ),
         colorRgb: 0xc24b25,
       });
       parts.push({
-        geo: kneeJoint,
+        geo: kneeGeo,
         matrix: new THREE.Matrix4().makeTranslation(kneeX, kneeY, kneeZ),
         colorRgb: 0xd15c31,
       });
       parts.push({
-        geo: tibiaUnit,
+        geo: tibiaGeo,
         matrix: makeSegmentMatrix(kneeX, kneeY, kneeZ, footX, footY, footZ),
         colorRgb: 0xe29f6e,
       });
@@ -1746,7 +1775,7 @@ function getSharedLifeGeometries() {
 // ---------------------------------------------------------------------------
 
 function createGpuAnimatedWildlifeMaterial({
-  mode, // 'bird' | 'fish' | 'turtle' | 'butterfly' | 'bob'
+  mode, // 'bird' | 'fish' | 'turtle' | 'butterfly' | 'crab' | 'bob'
   timeUniform,
   roughness = 0.72,
   side = THREE.FrontSide,
@@ -1887,7 +1916,29 @@ function createGpuAnimatedWildlifeMaterial({
             transformed.y -= bodyBeat * 0.013 * amp * flutterMix;
           }
           `
-                    : /* glsl */ `
+                    : mode === 'crab'
+                      ? /* glsl */ `
+          // Alternating tetrapod sideways crab-leg walking gait (traveling along local -X)
+          if (uv.x > 0.001 && amp > 0.001) {
+            float flex = uv.x;
+            float stepCycle = uWildTime * freq + phase + uv.y;
+            float stride = sin(stepCycle);
+            float lift = max(0.0, cos(stepCycle));
+            // Foot lifts off sand on swing phase (cos > 0) and plants flat on stance phase (cos <= 0)
+            transformed.y += (lift * flex * 0.044 + lift * sin(flex * 3.14159) * 0.020) * amp;
+            // Swing reaches toward -X travel direction while lifted, then pushes +X while planted
+            transformed.x -= stride * flex * 0.048 * amp;
+            transformed.z += stride * flex * 0.015 * amp;
+          } else if (uv.x < -0.1 && amp > 0.001) {
+            // Subtle alert claw guard bob while scuttling
+            float clawBob = sin(uWildTime * freq * 0.5 + phase) * 0.007 * amp;
+            transformed.y += 0.009 * amp + clawBob;
+          } else if (amp > 0.001) {
+            // Subtle rhythmic carapace micro-bob as legs step
+            transformed.y += abs(sin(uWildTime * freq + phase)) * 0.005 * amp;
+          }
+          `
+                      : /* glsl */ `
           // Gentle head-peck / foraging bob on ground animals
           float headMask = clamp((-position.z - 0.06) / 0.35, 0.0, 1.0);
           float peck = max(0.0, sin(uWildTime * freq + phase));
@@ -2513,163 +2564,10 @@ export function buildWalkableIslandLife({
   );
 
   // =========================================================================
-  // PHASE 3: GPU-Animated Instanced Wildlife (Seabirds, Fish, Turtles, Crabs,
+  // PHASE 3: GPU-Animated Instanced Wildlife (Fish, Turtles, Crabs,
   //          Butterflies, and Inhabited Village Chickens & Pigs)
+  //          (Seabird flocks use full articulated WorldCuesRenderer.createSeabird)
   // =========================================================================
-
-  // --- 3a. Instanced GPU-Flapping Seabird Flocks (replaces 12-mesh-per-bird loop!) ---
-  const isManuaeKura = islandId === 'manuae' || islDef?.birdSpecies === 'red_kura';
-  const isKiritimatiFlock = islandId === 'kiritimati';
-  const isRapaNuiSooty = islandId === 'rapa_nui';
-  const useLargeRookery = isManuaeKura || isKiritimatiFlock;
-  const totalBirds = isKiritimatiFlock
-    ? 22
-    : isManuaeKura
-      ? 18
-      : isRapaNuiSooty
-        ? 16
-        : 10;
-  const birdScale = isManuaeKura
-    ? 1.45
-    : isKiritimatiFlock
-      ? 1.32
-      : isRapaNuiSooty
-        ? 1.38
-        : 1.25;
-
-  const rapaOrbits = [
-    { cx: -124.0, cz: 39.0, radius: 18.0, altY: 28.5, speed: 0.34 },
-    { cx: -140.0, cz: 41.5, radius: 22.0, altY: 24.0, speed: 0.29 },
-    { cx: -114.0, cz: 42.0, radius: 14.0, altY: 31.5, speed: 0.38 },
-    { cx: -136.0, cz: 38.0, radius: 24.0, altY: 21.5, speed: 0.31 },
-    { cx: -102.0, cz: 26.0, radius: 19.0, altY: 27.5, speed: 0.33 },
-    { cx: -8.0, cz: 38.0, radius: 20.0, altY: 18.0, speed: 0.32 },
-    { cx: 14.0, cz: 48.0, radius: 18.0, altY: 16.5, speed: 0.35 },
-  ];
-
-  const birdsBySpecies = new Map();
-  const spawnX = spec?.initialSpawn?.x ?? 0;
-  const spawnZ = spec?.initialSpawn?.z ?? 45;
-  const canoeZ = spec?.mooredCanoe?.z ?? 65;
-
-  for (let i = 0; i < totalBirds; i += 1) {
-    const sp = isKiritimatiFlock
-      ? i % 3 === 0
-        ? 'red_kura'
-        : i % 3 === 1
-          ? 'white_tern'
-          : 'brown_booby'
-      : isManuaeKura
-        ? 'red_kura'
-        : isRapaNuiSooty
-          ? 'sooty_tern'
-          : i % 3 === 0
-            ? 'brown_booby'
-            : 'white_tern';
-    if (!birdsBySpecies.has(sp)) birdsBySpecies.set(sp, []);
-
-    const rOrbit = isRapaNuiSooty ? rapaOrbits[i % rapaOrbits.length] : null;
-    const slot = i % 4;
-    const band = Math.floor(i / 4);
-    const cx = rOrbit
-      ? rOrbit.cx + (rng() - 0.5) * 14.0
-      : useLargeRookery
-        ? -26.0 + slot * 18.0 + (band - 1) * 7.0
-        : -16.0 + (i % 5) * 11.0;
-    const cz = rOrbit
-      ? rOrbit.cz + (rng() - 0.5) * 14.0
-      : useLargeRookery
-        ? canoeZ - 14.0 - band * 24.0
-        : canoeZ - 8.0 - (i % 4) * 12.0;
-    const radius = rOrbit
-      ? rOrbit.radius + rng() * 6.0
-      : 14.0 + (i % 5) * 5.0;
-    const altY = rOrbit
-      ? rOrbit.altY + (rng() - 0.5) * 4.0
-      : useLargeRookery
-        ? 5.0 + (i % 5) * 1.8
-        : 12.0 + (i % 5) * 2.8;
-    const speed = (rOrbit ? rOrbit.speed : 0.28 + (i % 5) * 0.045) * (i % 2 === 0 ? 1 : -1);
-    const orbitAngle = (i / totalBirds) * Math.PI * 2.0 + rng() * 0.4;
-
-    // Seed up to 4 rookery birds already perched on open sandbars
-    let state = 'flying';
-    let perchSpot = null;
-    let px = cx + Math.cos(orbitAngle) * radius;
-    let py = altY;
-    let pz = cz + Math.sin(orbitAngle) * radius;
-    let yaw = 0;
-    let timer = 3.0 + rng() * 6.0;
-
-    if (useLargeRookery && i < 4 && birdPerchSpots.length > 0) {
-      const spot = birdPerchSpots.find(
-        (s) => !s.occupiedBy && Math.hypot(s.x - spawnX, s.z - spawnZ) > 7.0
-      );
-      if (spot) {
-        spot.occupiedBy = true;
-        state = 'standing';
-        perchSpot = spot;
-        px = spot.x;
-        py = spot.y + 0.12;
-        pz = spot.z;
-        yaw = rng() * Math.PI * 2.0;
-        timer = 5.0 + rng() * 5.0;
-      }
-    }
-
-    birdsBySpecies.get(sp).push({
-      cx,
-      cz,
-      radius,
-      altY,
-      speed,
-      orbitAngle,
-      phase: rng() * Math.PI * 2.0,
-      flapFreq: 7.4 + rng() * 2.2,
-      scale: birdScale * (0.9 + rng() * 0.22),
-      state,
-      perchSpot,
-      x: px,
-      y: py,
-      z: pz,
-      yaw,
-      roll: 0,
-      pitch: 0,
-      timer,
-      landT: 0,
-      startPos: new THREE.Vector3(),
-      flapAmp: state === 'standing' ? 0.0 : 0.65,
-    });
-  }
-
-  const birdGroups = [];
-  const birdMat = trackOwnedMat(
-    createGpuAnimatedWildlifeMaterial({
-      mode: 'bird',
-      timeUniform: wildTimeUniform,
-      roughness: 0.68,
-    })
-  );
-
-  for (const [spKey, list] of birdsBySpecies.entries()) {
-    const baseGeo = geos.birdGeoBySpecies[spKey] || geos.birdGeoBySpecies.white_tern;
-    // Clone geometry wrapper only (shares underlying position/normal/color/index buffers!)
-    const instGeo = baseGeo.clone();
-    const animArr = new Float32Array(list.length * 3);
-    for (let i = 0; i < list.length; i += 1) {
-      animArr[i * 3] = list[i].phase;
-      animArr[i * 3 + 1] = list[i].flapFreq;
-      animArr[i * 3 + 2] = list[i].flapAmp;
-    }
-    const animAttr = new THREE.InstancedBufferAttribute(animArr, 3);
-    instGeo.setAttribute('aAnim', animAttr);
-
-    const inst = new THREE.InstancedMesh(instGeo, birdMat, list.length);
-    inst.name = `life_birds_${spKey}`;
-    inst.frustumCulled = false; // Birds orbit widely around the island
-    group.add(inst);
-    birdGroups.push({ inst, instGeo, animAttr, animArr, list });
-  }
 
   // --- 3b. Shallow Lagoon Tropical Reef Fish Schools (1 InstancedMesh) ---
   // Note: OceanRenderer is opaque at y = 0.0 while translucent lagoon sheets sit at y = 0.16..0.255.
@@ -2790,16 +2688,19 @@ export function buildWalkableIslandLife({
     group.add(turtleInst);
   }
 
-  // --- 3d. Scurrying Beach Crabs (1 InstancedMesh, proximity-reactive!) ---
+  // --- 3d. Scurrying Beach Crabs (1 InstancedMesh, GPU alternating leg gait + proximity-reactive!) ---
   const crabEntries = [];
   let crabInst = null;
-  const targetCrabs = biome.isAtoll ? 22 : 16;
-  // Pass 1: Seed 6-8 crabs right along the landing beach near initialSpawn & mooredCanoe!
+  let crabInstGeo = null;
+  let crabAnimArr = null;
+  let crabAnimAttr = null;
+  const targetCrabs = biome.isAtoll ? 10 : 7;
+  // Pass 1: Seed 3 crabs along the landing beach near initialSpawn & mooredCanoe
   const beachAnchorX = spec?.initialSpawn?.x ?? 0;
   const beachAnchorZ = spec?.initialSpawn?.z ?? 50;
-  for (let a = 0; a < 240 && crabEntries.length < 8; a += 1) {
+  for (let a = 0; a < 240 && crabEntries.length < 3; a += 1) {
     const ang = rng() * Math.PI * 2.0;
-    const dist = 4.2 + rng() * 20.0;
+    const dist = 5.0 + rng() * 18.0;
     const cx = beachAnchorX + Math.cos(ang) * dist;
     const cz = beachAnchorZ + Math.sin(ang) * dist;
     const cy = getGroundHeight(cx, cz);
@@ -2810,11 +2711,15 @@ export function buildWalkableIslandLife({
       x: cx,
       y: cy,
       z: cz,
+      targetX: cx,
+      targetZ: cz,
       yaw: rng() * Math.PI * 2.0,
       phase: rng() * Math.PI * 2.0,
-      sc: 1.35 + rng() * 0.45,
+      sc: 1.25 + rng() * 0.35,
       vx: 0,
       vz: 0,
+      pauseTimer: 0.6 + rng() * 2.2,
+      walkAmp: 0.0,
     });
   }
   // Pass 2: Scatter remaining crabs around the island's sandy & rocky shoreline
@@ -2831,28 +2736,42 @@ export function buildWalkableIslandLife({
       x: cx,
       y: cy,
       z: cz,
+      targetX: cx,
+      targetZ: cz,
       yaw: rng() * Math.PI * 2.0,
       phase: rng() * Math.PI * 2.0,
-      sc: 1.35 + rng() * 0.45,
+      sc: 1.25 + rng() * 0.35,
       vx: 0,
       vz: 0,
+      pauseTimer: 0.6 + rng() * 2.2,
+      walkAmp: 0.0,
     });
   }
   if (crabEntries.length > 0) {
+    crabInstGeo = geos.crabGeo.clone();
+    crabAnimArr = new Float32Array(crabEntries.length * 3);
+    for (let i = 0; i < crabEntries.length; i += 1) {
+      crabAnimArr[i * 3] = crabEntries[i].phase;
+      crabAnimArr[i * 3 + 1] = 16.0 + (i % 4) * 1.4;
+      crabAnimArr[i * 3 + 2] = 0.0;
+    }
+    crabAnimAttr = new THREE.InstancedBufferAttribute(crabAnimArr, 3);
+    crabInstGeo.setAttribute('aAnim', crabAnimAttr);
+
     const crabMat = trackOwnedMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        vertexColors: true,
+      createGpuAnimatedWildlifeMaterial({
+        mode: 'crab',
+        timeUniform: wildTimeUniform,
         roughness: 0.55,
       })
     );
-    crabInst = new THREE.InstancedMesh(geos.crabGeo, crabMat, crabEntries.length);
+    crabInst = new THREE.InstancedMesh(crabInstGeo, crabMat, crabEntries.length);
     crabInst.name = 'life_beach_crabs';
     crabInst.frustumCulled = false;
     for (let i = 0; i < crabEntries.length; i += 1) {
       const c = crabEntries[i];
       dummyMat.compose(
-        dummyPos.set(c.x, c.y + 0.02, c.z),
+        dummyPos.set(c.x, c.y + 0.01, c.z),
         dummyQuat.setFromEuler(dummyEuler.set(0, c.yaw, 0)),
         dummyScale.setScalar(c.sc)
       );
@@ -3065,116 +2984,6 @@ export function buildWalkableIslandLife({
     const px = playerPos ? playerPos.x : 0;
     const pz = playerPos ? playerPos.z : 0;
 
-    // 1. Seabird flocks (orbit + soar/perch/takeoff lifecycle)
-    for (let g = 0; g < birdGroups.length; g += 1) {
-      const bg = birdGroups[g];
-      const { inst, animAttr, animArr, list } = bg;
-      let animDirty = false;
-
-      for (let i = 0; i < list.length; i += 1) {
-        const b = list[i];
-        b.timer -= dt;
-
-        if (b.state === 'flying') {
-          b.orbitAngle += b.speed * dt;
-          const prevX = b.x;
-          const prevZ = b.z;
-          b.x = b.cx + Math.cos(b.orbitAngle) * b.radius;
-          b.y = b.altY + Math.sin(b.orbitAngle * 2.0 + b.phase) * 0.75;
-          b.z = b.cz + Math.sin(b.orbitAngle) * b.radius;
-          b.yaw = Math.atan2(prevX - b.x, prevZ - b.z);
-          b.roll = b.speed > 0 ? 0.22 : -0.22;
-          b.pitch = 0.0;
-
-          // Gentle glide vs active flap modulation
-          const wantFlap = Math.sin(elapsedSec * 0.55 + b.phase) > -0.25 ? 0.68 : 0.14;
-          if (Math.abs(b.flapAmp - wantFlap) > 0.04) {
-            b.flapAmp += (wantFlap - b.flapAmp) * Math.min(1.0, dt * 4.0);
-            animArr[i * 3 + 2] = b.flapAmp;
-            animDirty = true;
-          }
-
-          if (b.timer <= 0 && birdPerchSpots.length > 0 && !isRapaNuiSooty) {
-            const spot = birdPerchSpots.find(
-              (s) => !s.occupiedBy && Math.hypot(s.x - px, s.z - pz) > 8.0
-            );
-            if (spot) {
-              spot.occupiedBy = true;
-              b.perchSpot = spot;
-              b.state = 'landing';
-              b.landT = 0;
-              b.startPos.set(b.x, b.y, b.z);
-            } else {
-              b.timer = 4.0 + (i % 4) * 1.5;
-            }
-          }
-        } else if (b.state === 'landing') {
-          b.landT = Math.min(1.0, b.landT + dt * 0.36);
-          const u = b.landT * b.landT * (3.0 - 2.0 * b.landT);
-          const tx = b.perchSpot.x;
-          const ty = b.perchSpot.y + 0.12;
-          const tz = b.perchSpot.z;
-          b.x = b.startPos.x + (tx - b.startPos.x) * u;
-          b.y = b.startPos.y + (ty - b.startPos.y) * u + Math.sin(b.landT * Math.PI) * 1.2;
-          b.z = b.startPos.z + (tz - b.startPos.z) * u;
-          b.yaw = Math.atan2(b.startPos.x - tx, b.startPos.z - tz);
-          b.roll = 0;
-          b.pitch = -0.2 * (1.0 - b.landT);
-          b.flapAmp = 0.85 * (1.0 - b.landT * 0.85);
-          animArr[i * 3 + 2] = b.flapAmp;
-          animDirty = true;
-          if (b.landT >= 1.0) {
-            b.state = 'standing';
-            b.timer = 5.5 + (i % 5) * 1.8;
-            b.flapAmp = 0.0;
-            animArr[i * 3 + 2] = 0.0;
-          }
-        } else if (b.state === 'standing') {
-          b.roll = 0;
-          b.pitch = 0;
-          b.yaw += Math.sin(elapsedSec * 1.1 + b.phase) * dt * 0.25;
-          const playerNear = Math.hypot(b.x - px, b.z - pz) < 6.0;
-          if (b.timer <= 0 || playerNear) {
-            b.state = 'takeoff';
-            b.landT = 0;
-            b.startPos.set(b.x, b.y, b.z);
-            if (b.perchSpot) {
-              b.perchSpot.occupiedBy = false;
-              b.perchSpot = null;
-            }
-          }
-        } else if (b.state === 'takeoff') {
-          b.landT = Math.min(1.0, b.landT + dt * 0.45);
-          const u = b.landT * b.landT * (3.0 - 2.0 * b.landT);
-          const tx = b.cx + Math.cos(b.orbitAngle) * b.radius;
-          const ty = b.altY;
-          const tz = b.cz + Math.sin(b.orbitAngle) * b.radius;
-          b.x = b.startPos.x + (tx - b.startPos.x) * u;
-          b.y = b.startPos.y + (ty - b.startPos.y) * u;
-          b.z = b.startPos.z + (tz - b.startPos.z) * u;
-          b.yaw = Math.atan2(b.startPos.x - tx, b.startPos.z - tz);
-          b.pitch = 0.22 * (1.0 - u);
-          b.flapAmp = 0.9;
-          animArr[i * 3 + 2] = b.flapAmp;
-          animDirty = true;
-          if (b.landT >= 1.0) {
-            b.state = 'flying';
-            b.timer = 6.0 + (i % 5) * 2.0;
-          }
-        }
-
-        dummyMat.compose(
-          dummyPos.set(b.x, b.y, b.z),
-          dummyQuat.setFromEuler(dummyEuler.set(b.pitch, b.yaw, b.roll, 'YXZ')),
-          dummyScale.setScalar(b.scale)
-        );
-        inst.setMatrixAt(i, dummyMat);
-      }
-
-      inst.instanceMatrix.needsUpdate = true;
-      if (animDirty) animAttr.needsUpdate = true;
-    }
-
     // 2. Lagoon Fish Schools (smooth circular swim)
     if (fishInst && fishEntries.length > 0) {
       for (let i = 0; i < fishEntries.length; i += 1) {
@@ -3284,9 +3093,10 @@ export function buildWalkableIslandLife({
       bfInst.instanceMatrix.needsUpdate = true;
     }
 
-    // 5. Proximity-Gated Beach Crabs (only simulate within 32m of player!)
+    // 5. Proximity-Gated Beach Crabs (natural pause-and-scurry + GPU leg gait synchronized to speed!)
     if (crabInst && crabEntries.length > 0) {
       let anyCrabMoved = false;
+      let anyCrabAnim = false;
       for (let i = 0; i < crabEntries.length; i += 1) {
         const c = crabEntries[i];
         const dxP = c.x - px;
@@ -3294,37 +3104,92 @@ export function buildWalkableIslandLife({
         const dPlayerSq = dxP * dxP + dzP * dzP;
         if (dPlayerSq > 1024.0) continue; // > 32m away
 
-        if (dPlayerSq < 22.0 && dPlayerSq > 0.01) {
-          // Dart sideways away from approaching player
+        let desiredAmp = 0.0;
+        let desiredFreq = 16.0 + (i % 4) * 1.4;
+
+        if (dPlayerSq < 23.0 && dPlayerSq > 0.01) {
+          // Startled: dart briskly sideways away from approaching player!
           const invD = 1.0 / Math.sqrt(dPlayerSq);
-          c.vx = dxP * invD * 2.4;
-          c.vz = dzP * invD * 2.4;
+          c.vx = dxP * invD * 2.15;
+          c.vz = dzP * invD * 2.15;
+          c.targetX = c.x + c.vx * 0.8;
+          c.targetZ = c.z + c.vz * 0.8;
+          c.pauseTimer = 0.0;
+          desiredAmp = 1.0;
+          desiredFreq = 25.0 + (i % 4) * 1.6;
         } else {
-          // Gentle sideways wander around home beach patch
-          const toHomeX = c.homeX - c.x;
-          const toHomeZ = c.homeZ - c.z;
-          c.vx = (Math.sin(elapsedSec * 0.9 + c.phase) * 0.35 + toHomeX * 0.22);
-          c.vz = (Math.cos(elapsedSec * 0.8 + c.phase) * 0.35 + toHomeZ * 0.22);
+          // Natural crab cadence: alert pause on sand -> brisk sideways scurry to new beach spot
+          const dxT = c.targetX - c.x;
+          const dzT = c.targetZ - c.z;
+          const distT = Math.hypot(dxT, dzT);
+          if (distT < 0.16) {
+            c.vx = 0;
+            c.vz = 0;
+            c.pauseTimer -= dt;
+            if (c.pauseTimer <= 0) {
+              const ang = (elapsedSec * 1.9 + c.phase * 3.1 + i * 1.7) % (Math.PI * 2.0);
+              const r = 0.85 + ((i * 23 + Math.floor(elapsedSec)) % 10) * 0.16;
+              const tx = c.homeX + Math.cos(ang) * r;
+              const tz = c.homeZ + Math.sin(ang) * r;
+              const ty = getGroundHeight(tx, tz);
+              if (ty >= 0.20 && ty <= 2.9 && getSlope(tx, tz) < 0.42) {
+                c.targetX = tx;
+                c.targetZ = tz;
+              } else {
+                c.targetX = c.homeX;
+                c.targetZ = c.homeZ;
+              }
+              c.pauseTimer = 1.4 + ((i * 17) % 10) * 0.22;
+            }
+          } else {
+            const scurrySpd = 0.68;
+            c.vx = (dxT / distT) * scurrySpd;
+            c.vz = (dzT / distT) * scurrySpd;
+            desiredAmp = 0.72;
+            desiredFreq = 16.5 + (i % 4) * 1.3;
+          }
         }
 
-        const nx = c.x + c.vx * dt;
-        const nz = c.z + c.vz * dt;
-        const ny = getGroundHeight(nx, nz);
-        if (ny >= 0.16 && ny <= 3.0) {
-          c.x = nx;
-          c.z = nz;
-          c.y = ny;
-          c.yaw = Math.atan2(c.vx, c.vz) + Math.PI * 0.5;
-          dummyMat.compose(
-            dummyPos.set(c.x, c.y + 0.02, c.z),
-            dummyQuat.setFromEuler(dummyEuler.set(0, c.yaw, 0)),
-            dummyScale.setScalar(c.sc)
-          );
-          crabInst.setMatrixAt(i, dummyMat);
-          anyCrabMoved = true;
+        const spd = Math.hypot(c.vx, c.vz);
+        if (spd > 0.02) {
+          const nx = c.x + c.vx * dt;
+          const nz = c.z + c.vz * dt;
+          const ny = getGroundHeight(nx, nz);
+          if (ny >= 0.16 && ny <= 3.0) {
+            c.x = nx;
+            c.z = nz;
+            c.y = ny;
+            // Align local -X axis with travel direction (vx, vz) so legs step biomechanically sideways
+            const desiredYaw = Math.atan2(c.vx, c.vz) + Math.PI * 0.5;
+            let dYaw = desiredYaw - c.yaw;
+            while (dYaw > Math.PI) dYaw -= Math.PI * 2.0;
+            while (dYaw < -Math.PI) dYaw += Math.PI * 2.0;
+            c.yaw += dYaw * Math.min(1.0, dt * 11.0);
+            dummyMat.compose(
+              dummyPos.set(c.x, c.y + 0.01, c.z),
+              dummyQuat.setFromEuler(dummyEuler.set(0, c.yaw, 0)),
+              dummyScale.setScalar(c.sc)
+            );
+            crabInst.setMatrixAt(i, dummyMat);
+            anyCrabMoved = true;
+          } else {
+            c.targetX = c.homeX;
+            c.targetZ = c.homeZ;
+            desiredAmp = 0.0;
+          }
+        }
+
+        // Smoothly ramp GPU leg amplitude so legs start/stop naturally instead of snapping
+        const nextAmp = c.walkAmp + (desiredAmp - c.walkAmp) * Math.min(1.0, dt * 10.0);
+        if (Math.abs(nextAmp - c.walkAmp) > 0.005 || Math.abs(crabAnimArr[i * 3 + 1] - desiredFreq) > 0.5) {
+          c.walkAmp = nextAmp < 0.01 && desiredAmp === 0 ? 0.0 : nextAmp;
+          crabAnimArr[i * 3 + 1] = desiredFreq;
+          crabAnimArr[i * 3 + 2] = c.walkAmp;
+          anyCrabAnim = true;
         }
       }
       if (anyCrabMoved) crabInst.instanceMatrix.needsUpdate = true;
+      if (anyCrabAnim && crabAnimAttr) crabAnimAttr.needsUpdate = true;
     }
 
     // 6. Village Chickens & Pigs (update every 2nd frame for ultra-low CPU)
@@ -3388,9 +3253,9 @@ export function buildWalkableIslandLife({
   update(0.016, 0.0, spec?.initialSpawn || null);
 
   const dispose = () => {
-    for (const bg of birdGroups) bg.instGeo.dispose?.();
     fishInstGeo?.dispose?.();
     turtleInstGeo?.dispose?.();
+    crabInstGeo?.dispose?.();
     bfInstGeo?.dispose?.();
     chickenInstGeo?.dispose?.();
     pigInstGeo?.dispose?.();
@@ -3404,7 +3269,6 @@ export function buildWalkableIslandLife({
     stats: {
       huts: placedHutCenters.length,
       flora: grassPts.length + fernPts.length + bananaPts.length + shrubPts.length,
-      birds: totalBirds,
       fish: fishEntries.length,
       turtles: turtleEntries.length,
       crabs: crabEntries.length,
@@ -3446,24 +3310,33 @@ export function createWalkableLifeShowcaseAsset(assetId) {
     sandPad.receiveShadow = true;
     group.add(sandPad);
 
-    const crabMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
+    const placements = [
+      { cx: 0.0, cz: 0.0, rad: 0.28, sc: 1.85, phase: 0.0, ang: 0.0, spd: 1.35, walkAmp: 0.9 },
+      { cx: -0.62, cz: 0.35, rad: 0.24, sc: 1.5, phase: 1.7, ang: 1.2, spd: 1.55, walkAmp: 0.9 },
+      { cx: 0.62, cz: -0.25, rad: 0.24, sc: 1.6, phase: 3.1, ang: 2.8, spd: 1.45, walkAmp: 0.9 },
+      { cx: -0.28, cz: -0.58, rad: 0.22, sc: 1.38, phase: 4.5, ang: 4.1, spd: 1.6, walkAmp: 0.9 },
+    ];
+    const cg = geos.crabGeo.clone();
+    const animArr = new Float32Array(placements.length * 3);
+    for (let i = 0; i < placements.length; i += 1) {
+      animArr[i * 3] = placements[i].phase;
+      animArr[i * 3 + 1] = 17.5 + i * 1.4;
+      animArr[i * 3 + 2] = 0.85;
+    }
+    const animAttr = new THREE.InstancedBufferAttribute(animArr, 3);
+    cg.setAttribute('aAnim', animAttr);
+
+    const crabMat = createGpuAnimatedWildlifeMaterial({
+      mode: 'crab',
+      timeUniform,
       roughness: 0.55,
     });
-    const inst = new THREE.InstancedMesh(geos.crabGeo, crabMat, 5);
-    const placements = [
-      { x: 0.0, z: 0.0, sc: 1.85, phase: 0.0 },
-      { x: -0.65, z: 0.35, sc: 1.5, phase: 1.4 },
-      { x: 0.62, z: -0.25, sc: 1.6, phase: 2.7 },
-      { x: -0.35, z: -0.58, sc: 1.35, phase: 4.1 },
-      { x: 0.45, z: 0.52, sc: 1.45, phase: 5.2 },
-    ];
+    const inst = new THREE.InstancedMesh(cg, crabMat, placements.length);
     for (let i = 0; i < placements.length; i += 1) {
       const c = placements[i];
       dummyMat.compose(
-        dummyPos.set(c.x, 0.02, c.z),
-        dummyQuat.setFromEuler(dummyEuler.set(0, c.phase, 0)),
+        dummyPos.set(c.cx + Math.cos(c.ang) * c.rad, 0.01, c.cz + Math.sin(c.ang) * c.rad),
+        dummyQuat.setFromEuler(dummyEuler.set(0, -c.ang, 0)),
         dummyScale.setScalar(c.sc)
       );
       inst.setMatrixAt(i, dummyMat);
@@ -3473,20 +3346,34 @@ export function createWalkableLifeShowcaseAsset(assetId) {
     inst.computeBoundingSphere?.();
     group.add(inst);
 
-    updateFn = (_dt, elapsed) => {
+    updateFn = (dt, elapsed) => {
+      timeUniform.value = elapsed;
       for (let i = 0; i < placements.length; i += 1) {
         const c = placements[i];
-        const sideShift = Math.sin(elapsed * 1.4 + c.phase) * 0.22;
-        const fwdShift = Math.cos(elapsed * 0.9 + c.phase) * 0.08;
-        const yaw = c.phase + Math.sin(elapsed * 0.7 + c.phase) * 0.35;
+        // Alternate brisk sideways scurries with brief alert pauses so the leg gait clearly starts & stops
+        const cycle = (elapsed * 0.42 + c.phase) % 1.0;
+        const moving = cycle < 0.72;
+        const targetAmp = moving ? 0.9 : 0.0;
+        c.walkAmp += (targetAmp - c.walkAmp) * Math.min(1.0, dt * 10.0);
+        if (moving) c.ang += c.spd * dt;
+
+        const x = c.cx + Math.cos(c.ang) * c.rad;
+        const z = c.cz + Math.sin(c.ang) * c.rad;
+        // Tangent vector of (cos a, sin a) is (-sin a, cos a); align crab's local -X with that tangent!
+        const vx = -Math.sin(c.ang);
+        const vz = Math.cos(c.ang);
+        const yaw = Math.atan2(vx, vz) + Math.PI * 0.5;
+
         dummyMat.compose(
-          dummyPos.set(c.x + sideShift, 0.02, c.z + fwdShift),
+          dummyPos.set(x, 0.01, z),
           dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
           dummyScale.setScalar(c.sc)
         );
         inst.setMatrixAt(i, dummyMat);
+        animArr[i * 3 + 2] = c.walkAmp;
       }
       inst.instanceMatrix.needsUpdate = true;
+      animAttr.needsUpdate = true;
     };
   } else if (assetId === 'life_sea_turtles') {
     const waterPad = new THREE.Mesh(

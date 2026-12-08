@@ -527,15 +527,6 @@ function buildAssetCatalog() {
       tag: 'Village',
       kind: 'walk_life',
     },
-    {
-      id: 'life_instanced_seabirds',
-      category: 'Walkable Island Wildlife',
-      name: 'GPU-Flapping Instanced Seabird Flock (All 4 Species)',
-      subtitle:
-        'Single-draw-call instanced White Tern, Brown Booby, Red Kura & Sooty Tern (Manutara) with GPU vertex-shader wing flapping used across Walk Shore',
-      tag: 'GPU Birds',
-      kind: 'walk_life',
-    },
   ];
 
   // 5. Secret Island — Rapa Nui (Wide Low-Shield Island + Close-Up Moai & Ahu Inspection)

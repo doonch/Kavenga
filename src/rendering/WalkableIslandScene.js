@@ -976,16 +976,143 @@ export class WalkableIslandScene {
       }
     }
 
-    // Perch spots used by GPU-flapping instanced seabird flocks (WalkableIslandLifeBuilder)
+    // Sculpted articulated seabirds (WorldCuesRenderer.createSeabird, 7 draw calls each)
+    // with full 2-joint wingbeats, wing-folding, standing, head-looking & takeoff lifecycle!
+    // Counts: 6 Red Kura on Manuae, 8 mixed on Kiritimati, 5 Sooty Terns on Rapa Nui, 3 on other islands.
     const isManuaeKura =
       this.builtIslandId === 'manuae' || islDef?.birdSpecies === 'red_kura';
     const isKiritimatiFlock = this.builtIslandId === 'kiritimati';
+    const isRapaNuiSooty = this.builtIslandId === 'rapa_nui';
     const useLargeRookery = isManuaeKura || isKiritimatiFlock;
+    const birdCount = isKiritimatiFlock
+      ? 8
+      : isManuaeKura
+        ? 6
+        : isRapaNuiSooty
+          ? 5
+          : 3;
+    const birdScale = isManuaeKura
+      ? 1.45
+      : isKiritimatiFlock
+        ? 1.32
+        : isRapaNuiSooty
+          ? 1.4
+          : 1.25;
     this.birdPerchSpots = this._findPerchSpots(
       useLargeRookery ? 16 : 6,
       useLargeRookery ? { minZ: -64.0, maxZ: 92.0, minX: -86.0, maxX: 86.0 } : null
     );
     if (this.worldCues) {
+      const rapaOrbits = [
+        { cx: -124.0, cz: 39.0, radius: 18.0, altY: 28.5, speed: 0.34 }, // Motu Kao Kao & 'Orongo cliff
+        { cx: -140.0, cz: 41.5, radius: 22.0, altY: 24.0, speed: 0.29 }, // Motu Nui rookery
+        { cx: -114.0, cz: 42.0, radius: 14.0, altY: 31.5, speed: 0.38 }, // Above 'Orongo Tangata Manu rim
+        { cx: -8.0, cz: 38.0, radius: 20.0, altY: 18.0, speed: 0.32 },   // Southern bay surf
+        { cx: 14.0, cz: 48.0, radius: 18.0, altY: 16.5, speed: 0.35 },   // Ahu Tongariki approach
+      ];
+      for (let i = 0; i < birdCount; i += 1) {
+        const species = isKiritimatiFlock
+          ? i % 3 === 0
+            ? 'red_kura'
+            : i % 3 === 1
+              ? 'white_tern'
+              : 'brown_booby'
+          : isManuaeKura
+            ? 'red_kura'
+            : isRapaNuiSooty
+              ? 'sooty_tern'
+              : i === 1
+                ? 'brown_booby'
+                : 'white_tern';
+        const entry = this.worldCues.createSeabird(species, { opaque: true });
+        entry.root.userData.sharedGeometries = true;
+        entry.root.scale.setScalar(birdScale);
+        this.root.add(entry.root);
+
+        const slot = i % 3;
+        const band = Math.floor(i / 3);
+        const rOrbit = isRapaNuiSooty ? rapaOrbits[i % rapaOrbits.length] : null;
+        const cx = rOrbit
+          ? rOrbit.cx
+          : useLargeRookery
+            ? -18.0 + slot * 24.0 + (band - 1) * 6.0
+            : -4.0 + i * 14.0;
+        const cz = rOrbit
+          ? rOrbit.cz
+          : useLargeRookery
+            ? this.spec.mooredCanoe.z - 14.0 - band * 32.0 - slot * 5.0
+            : this.spec.mooredCanoe.z - 4.0 - i * 5.0;
+        const radius = rOrbit
+          ? rOrbit.radius
+          : useLargeRookery
+            ? 16.0 + slot * 5.0 + band * 3.0
+            : 14.0 + i * 4.5;
+        const altY = rOrbit
+          ? rOrbit.altY
+          : useLargeRookery
+            ? 4.6 + (i % 4) * 1.35
+            : 14.5 + i * 2.4;
+        const speed = rOrbit
+          ? rOrbit.speed
+          : useLargeRookery
+            ? 0.32 + (i % 5) * 0.045
+            : 0.34 + i * 0.05;
+        const orbitAngle =
+          useLargeRookery || isRapaNuiSooty
+            ? i * ((Math.PI * 2.0) / birdCount)
+            : i * 2.1;
+
+        let initState = 'flying';
+        let initPerch = null;
+        let initYaw = orbitAngle;
+        let stateTimer = useLargeRookery ? 1.5 + (i % 5) * 2.2 : 3.5 + i * 4.5;
+
+        // Seed up to 3 birds already perched/standing on sandy flats & rookery sandbars!
+        if (useLargeRookery && i < 3 && this.birdPerchSpots.length > 0) {
+          const openSpot = this.birdPerchSpots.find(
+            (s) =>
+              !s.occupiedBy &&
+              Math.hypot(s.x - this.spec.initialSpawn.x, s.z - this.spec.initialSpawn.z) > 6.5
+          );
+          if (openSpot) {
+            openSpot.occupiedBy = true;
+            initState = 'standing';
+            initPerch = openSpot;
+            initYaw = (i * 1.9) % (Math.PI * 2.0);
+            stateTimer = 5.0 + i * 2.4;
+            entry.root.position.set(
+              openSpot.x,
+              openSpot.y + (entry.standFootHeight ?? 0.13) * birdScale,
+              openSpot.z
+            );
+            entry.root.rotation.set(0.0, initYaw, 0.0);
+          }
+        }
+
+        const birdRecord = {
+          entry,
+          group: entry.root,
+          scale: birdScale,
+          cx,
+          cz,
+          radius,
+          altY,
+          speed,
+          phase: i * 1.45,
+          orbitAngle,
+          state: initState,
+          stateTimer,
+          stateProgress: 0.0,
+          stateDur: 1.0,
+          perchSpot: initPerch,
+          currentYaw: initYaw,
+        };
+        if (initPerch) {
+          initPerch.occupiedBy = birdRecord;
+        }
+        this.lagoonTerns.push(birdRecord);
+      }
+
       // On strictly Kaua'i and Rapa Nui, spawn 2 pelagic Ka'upu (Black-footed Albatross)
       // riding cliff & ocean updrafts in long dynamic-soaring banks without landing.
       if (this.builtIslandId === 'kauai' || this.builtIslandId === 'rapa_nui') {
