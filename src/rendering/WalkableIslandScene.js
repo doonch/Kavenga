@@ -329,6 +329,8 @@ export class WalkableIslandScene {
     applyDetailedIslandAlpha(asm, 1.0);
     asm.group.rotation.y = getIslandApproachOrientationRad(resolvedId);
     asm.group.scale.setScalar(scale);
+    // Limit shadow receiving to primary ground terrain & walkable stone/timber platforms
+    // rather than every palm frond, distant reef, or rock (prevents shadow-shader explosion!)
     asm.group.traverse((obj) => {
       if (!obj.isMesh || !obj.material) return;
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
@@ -340,7 +342,10 @@ export class WalkableIslandScene {
       ) {
         return;
       }
-      obj.receiveShadow = true;
+      const isGroundOrPlatform =
+        Boolean(obj.userData?.walkableSurface) ||
+        Boolean(mat?.userData?.hasTerrainDetailSplat);
+      obj.receiveShadow = isGroundOrPlatform;
     });
     this.root.add(asm.group);
 
@@ -351,6 +356,7 @@ export class WalkableIslandScene {
     let peakCloudMesh = null;
     if (islDef?.hasPeakCloud) {
       const peakSculpt = createSculptedCloudMesh('peak', { opacity: 0.95 });
+      peakSculpt.mesh.userData.sharedGeometries = true;
       peakSculpt.mesh.position.set(
         this.islandPeakPos.x,
         this.islandPeakPos.y + 30.0,
@@ -2166,6 +2172,7 @@ export class WalkableIslandScene {
           Math.floor(Math.random() * TRADE_CLOUD_VARIANT_KEYS.length)
         ] || 'trade_0';
       const sculpted = createSculptedCloudMesh(variantKey, { opacity: 0.0 });
+      sculpted.mesh.userData.sharedGeometries = true;
       this.root.add(sculpted.mesh);
 
       const mc = {

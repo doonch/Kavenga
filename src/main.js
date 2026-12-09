@@ -205,9 +205,13 @@ class KavengaApp {
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this._webglContextLost = true;
+      console.warn('[Kavenga] WebGL context lost — pausing render until restored.');
+      this._showWebGLContextLostToast?.();
     });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       this._webglContextLost = false;
+      console.info('[Kavenga] WebGL context restored.');
+      this._hideWebGLContextLostToast?.();
     });
     this.container.appendChild(this.renderer.domElement);
 
@@ -1316,6 +1320,19 @@ class KavengaApp {
       gameState: this.gameState,
       restorePose,
     });
+    // Non-blocking shader pre-warm scoped strictly to Walk Shore (avoiding hidden scenes!)
+    if (
+      !this._webglContextLost &&
+      typeof this.renderer?.compileAsync === 'function'
+    ) {
+      this.renderer
+        .compileAsync(
+          this.walkableIslandScene.root,
+          this.cameraCtrl.camera,
+          this.scene
+        )
+        .catch(() => {});
+    }
     this.walkableIslandUI.show();
     this._syncShoreTopControls();
   }
@@ -1820,6 +1837,31 @@ class KavengaApp {
       }
     }
     return null;
+  }
+
+  _showWebGLContextLostToast() {
+    if (this._ctxLostBannerEl) return;
+    const banner = document.createElement('div');
+    banner.style.cssText =
+      'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;' +
+      'background:rgba(14,24,38,0.94);color:#f3ead8;border:1px solid rgba(230,184,114,0.5);' +
+      'border-radius:12px;padding:12px 18px;font:500 14px/1.4 system-ui,sans-serif;' +
+      'display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,0.45);';
+    banner.innerHTML =
+      '<span>Graphics paused (WebGL context lost). Waiting to recover…</span>' +
+      '<button type="button" style="background:#e6b872;color:#111b26;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;">Reload</button>';
+    banner.querySelector('button')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+    document.body.appendChild(banner);
+    this._ctxLostBannerEl = banner;
+  }
+
+  _hideWebGLContextLostToast() {
+    if (this._ctxLostBannerEl) {
+      this._ctxLostBannerEl.remove();
+      this._ctxLostBannerEl = null;
+    }
   }
 
   _showWebGLErrorBanner() {

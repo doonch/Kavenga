@@ -1791,27 +1791,40 @@ function getSharedLifeGeometries() {
 function createGpuAnimatedWildlifeMaterial({
   mode, // 'bird' | 'fish' | 'turtle' | 'butterfly' | 'crab' | 'bob'
   timeUniform,
-  roughness = 0.72,
   side = THREE.FrontSide,
 }) {
   const isButterfly = mode === 'butterfly';
-  const mat = new THREE.MeshStandardMaterial({
+  const modeId =
+    mode === 'fish'
+      ? 1.0
+      : mode === 'turtle'
+        ? 2.0
+        : mode === 'crab'
+          ? 3.0
+          : mode === 'bird'
+            ? 4.0
+            : 0.0;
+  // MeshLambertMaterial compiles 3-4x faster on Chrome ANGLE than full PBR MeshStandardMaterial
+  // while preserving vertexColors, butterfly wing texture map, and smooth lighting.
+  const mat = new THREE.MeshLambertMaterial({
     color: 0xffffff,
     vertexColors: true,
     map: isButterfly ? getButterflyWingTexture() : null,
-    roughness: isButterfly ? 0.42 : roughness,
-    metalness: isButterfly ? 0.12 : 0.04,
     side,
   });
+  const modeUniform = { value: modeId };
+  // All non-butterfly wildlife modes share ONE single compiled shader program via uWildMode!
   mat.customProgramCacheKey = () =>
-    isButterfly ? 'kavenga_wildlife_butterfly_v2' : `kavenga_wildlife_${mode}_v1`;
+    isButterfly ? 'kavenga_wildlife_butterfly_lambert_v3' : 'kavenga_wildlife_unified_lambert_v2';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWildTime = timeUniform;
+    shader.uniforms.uWildMode = modeUniform;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       /* glsl */ `
         #include <common>
         uniform float uWildTime;
+        uniform float uWildMode;
         attribute vec3 aAnim;
         ${
           isButterfly
@@ -1821,10 +1834,8 @@ function createGpuAnimatedWildlifeMaterial({
           float freq = anim.y;
           float amp = anim.z;
           float wingU = clamp((vUv.x - 0.06) / 0.90, 0.0, 1.0);
-          // Organic intermittent flutter-and-glide cadence (~70% rapid strokes, ~30% open V-glide)
           float glideWave = sin(uWildTime * 1.35 + phase * 1.9);
           float flutterMix = smoothstep(-0.46, 0.20, glideWave);
-          // Spanwise & hindwing phase lag for supple gossamer wing flex
           float wingLag = wingU * 0.52 + max(0.0, pos.z) * 3.0;
           float beat = sin(uWildTime * freq + phase - wingLag);
           float activeAngle = 0.24 + beat * 0.94 * amp;
@@ -1883,32 +1894,8 @@ function createGpuAnimatedWildlifeMaterial({
           float freq = aAnim.y;
           float amp = aAnim.z;
           ${
-            mode === 'bird'
+            isButterfly
               ? /* glsl */ `
-          float wingSpan = max(0.0, abs(position.x) - 0.14);
-          if (wingSpan > 0.001 && amp > 0.001) {
-            float beat = sin(uWildTime * freq + phase);
-            float bend = beat * amp * wingSpan * 0.92;
-            transformed.y += bend;
-            transformed.x -= sign(position.x) * abs(bend) * 0.22;
-          }
-          `
-              : mode === 'fish'
-                ? /* glsl */ `
-          float tailMask = clamp((position.z + 0.12) / 0.42, 0.0, 1.0);
-          transformed.x += sin(uWildTime * freq + phase - position.z * 9.5) * amp * tailMask * tailMask;
-          `
-                : mode === 'turtle'
-                  ? /* glsl */ `
-          float flipSpan = max(0.0, abs(position.x) - 0.24);
-          if (flipSpan > 0.001) {
-            float stroke = sin(uWildTime * freq + phase);
-            transformed.y += stroke * amp * flipSpan;
-            transformed.z += cos(uWildTime * freq + phase) * amp * flipSpan * 0.45;
-          }
-          `
-                  : mode === 'butterfly'
-                    ? /* glsl */ `
           float isWing = step(0.04, uv.x);
           vec3 bfSt = kavengaButterflyFlapState(position, uv, aAnim);
           float flapAngle = bfSt.x;
@@ -1925,38 +1912,54 @@ function createGpuAnimatedWildlifeMaterial({
             transformed.y = spanX * sF + localY * cF;
             transformed.z += sin(uWildTime * freq + phase - wingU * 0.52 + 1.2) * 0.0075 * wingU * flutterMix;
           } else {
-            // Subtle aerodynamic body counter-bob opposite each wing downstroke
             float bodyBeat = sin(uWildTime * freq + phase);
             transformed.y -= bodyBeat * 0.013 * amp * flutterMix;
           }
           `
-                    : mode === 'crab'
-                      ? /* glsl */ `
-          // Alternating tetrapod sideways crab-leg walking gait (traveling along local -X)
-          if (uv.x > 0.001 && amp > 0.001) {
-            float flex = uv.x;
-            float stepCycle = uWildTime * freq + phase + uv.y;
-            float stride = sin(stepCycle);
-            float lift = max(0.0, cos(stepCycle));
-            // Foot lifts off sand on swing phase (cos > 0) and plants flat on stance phase (cos <= 0)
-            transformed.y += (lift * flex * 0.044 + lift * sin(flex * 3.14159) * 0.020) * amp;
-            // Swing reaches toward -X travel direction while lifted, then pushes +X while planted
-            transformed.x -= stride * flex * 0.048 * amp;
-            transformed.z += stride * flex * 0.015 * amp;
-          } else if (uv.x < -0.1 && amp > 0.001) {
-            // Subtle alert claw guard bob while scuttling
-            float clawBob = sin(uWildTime * freq * 0.5 + phase) * 0.007 * amp;
-            transformed.y += 0.009 * amp + clawBob;
-          } else if (amp > 0.001) {
-            // Subtle rhythmic carapace micro-bob as legs step
-            transformed.y += abs(sin(uWildTime * freq + phase)) * 0.005 * amp;
+              : /* glsl */ `
+          if (uWildMode < 0.5) {
+            // Mode 0: Gentle head-peck / foraging bob on ground animals (chickens & pigs)
+            float headMask = clamp((-position.z - 0.06) / 0.35, 0.0, 1.0);
+            float peck = max(0.0, sin(uWildTime * freq + phase));
+            transformed.y -= peck * peck * amp * headMask;
+          } else if (uWildMode < 1.5) {
+            // Mode 1: Lagoon reef fish tail undulation
+            float tailMask = clamp((position.z + 0.12) / 0.42, 0.0, 1.0);
+            transformed.x += sin(uWildTime * freq + phase - position.z * 9.5) * amp * tailMask * tailMask;
+          } else if (uWildMode < 2.5) {
+            // Mode 2: Green sea turtle flipper strokes
+            float flipSpan = max(0.0, abs(position.x) - 0.24);
+            if (flipSpan > 0.001) {
+              float stroke = sin(uWildTime * freq + phase);
+              transformed.y += stroke * amp * flipSpan;
+              transformed.z += cos(uWildTime * freq + phase) * amp * flipSpan * 0.45;
+            }
+          } else if (uWildMode < 3.5) {
+            // Mode 3: Alternating tetrapod sideways crab-leg walking gait (traveling along local -X)
+            if (uv.x > 0.001 && amp > 0.001) {
+              float flex = uv.x;
+              float stepCycle = uWildTime * freq + phase + uv.y;
+              float stride = sin(stepCycle);
+              float lift = max(0.0, cos(stepCycle));
+              transformed.y += (lift * flex * 0.044 + lift * sin(flex * 3.14159) * 0.020) * amp;
+              transformed.x -= stride * flex * 0.048 * amp;
+              transformed.z += stride * flex * 0.015 * amp;
+            } else if (uv.x < -0.1 && amp > 0.001) {
+              float clawBob = sin(uWildTime * freq * 0.5 + phase) * 0.007 * amp;
+              transformed.y += 0.009 * amp + clawBob;
+            } else if (amp > 0.001) {
+              transformed.y += abs(sin(uWildTime * freq + phase)) * 0.005 * amp;
+            }
+          } else {
+            // Mode 4: Seabird wing flap
+            float wingSpan = max(0.0, abs(position.x) - 0.14);
+            if (wingSpan > 0.001 && amp > 0.001) {
+              float beat = sin(uWildTime * freq + phase);
+              float bend = beat * amp * wingSpan * 0.92;
+              transformed.y += bend;
+              transformed.x -= sign(position.x) * abs(bend) * 0.22;
+            }
           }
-          `
-                      : /* glsl */ `
-          // Gentle head-peck / foraging bob on ground animals
-          float headMask = clamp((-position.z - 0.06) / 0.35, 0.0, 1.0);
-          float peck = max(0.0, sin(uWildTime * freq + phase));
-          transformed.y -= peck * peck * amp * headMask;
           `
           }
         }
@@ -2508,12 +2511,12 @@ export function buildWalkableIslandLife({
 
   const buildWindInstancedFlora = (geo, pts, paletteHexes, matOpts, windOpts) => {
     if (pts.length === 0) return null;
+    // MeshLambertMaterial + unified uWindParams compiles 1 fast program for all instanced flora
     const mat = trackOwnedMat(
       enhanceFoliageMaterialWithWind(
-        new THREE.MeshStandardMaterial({
+        new THREE.MeshLambertMaterial({
           color: 0xffffff,
           vertexColors: Boolean(matOpts.vertexColors),
-          roughness: matOpts.roughness ?? 0.78,
           side: matOpts.side ?? THREE.DoubleSide,
         }),
         windOpts
@@ -3706,7 +3709,7 @@ export function createWalkableLifeShowcaseAsset(assetId) {
   } else if (assetId === 'prop_walkable_undergrowth') {
     const addRow = (geo, pts, hexes, windOpts, side = THREE.DoubleSide) => {
       const mat = enhanceFoliageMaterialWithWind(
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.76, side }),
+        new THREE.MeshLambertMaterial({ color: 0xffffff, side }),
         windOpts
       );
       const inst = new THREE.InstancedMesh(geo, mat, pts.length);

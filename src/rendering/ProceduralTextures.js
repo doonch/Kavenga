@@ -572,20 +572,29 @@ export function enhanceFoliageMaterialWithWind(
   mat,
   { swayAmp = 0.09, swayFreq = 1.85, maxHeight = 1.4 } = {}
 ) {
-  if (!mat || !mat.isMeshStandardMaterial || mat.userData?.hasWindSway) {
+  if (
+    !mat ||
+    (!mat.isMeshStandardMaterial && !mat.isMeshLambertMaterial) ||
+    mat.userData?.hasWindSway
+  ) {
     return mat;
   }
   mat.userData.hasWindSway = true;
-  const cacheKey = `kavenga_foliage_wind_${swayAmp.toFixed(3)}_${swayFreq.toFixed(2)}_${maxHeight.toFixed(2)}`;
-  mat.customProgramCacheKey = () => cacheKey;
+  // Pass sway params via uniform so ALL foliage types share ONE compiled WebGL program!
+  const windParamsUniform = {
+    value: new THREE.Vector3(swayAmp, swayFreq, Math.max(0.05, maxHeight)),
+  };
+  mat.customProgramCacheKey = () => 'kavenga_foliage_wind_v2';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = SHARED_FOLIAGE_WIND_UNIFORMS.uWindTime;
+    shader.uniforms.uWindParams = windParamsUniform;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         /* glsl */ `
         #include <common>
         uniform float uWindTime;
+        uniform vec3 uWindParams;
         `
       )
       .replace(
@@ -593,17 +602,20 @@ export function enhanceFoliageMaterialWithWind(
         /* glsl */ `
         #include <begin_vertex>
         {
-          float kvH = clamp(position.y / ${maxHeight.toFixed(3)}, 0.0, 1.0);
+          float kvAmp = uWindParams.x;
+          float kvFreq = uWindParams.y;
+          float kvMaxH = uWindParams.z;
+          float kvH = clamp(position.y / kvMaxH, 0.0, 1.0);
           float kvBend = kvH * kvH;
           #ifdef USE_INSTANCING
             float kvPhase = instanceMatrix[3].x * 0.27 + instanceMatrix[3].z * 0.31;
           #else
             float kvPhase = position.x * 0.27 + position.z * 0.31;
           #endif
-          float kvGust = sin(uWindTime * ${swayFreq.toFixed(3)} + kvPhase)
-            + 0.35 * sin(uWindTime * ${(swayFreq * 1.93).toFixed(3)} + kvPhase * 1.7);
-          transformed.x += kvGust * ${swayAmp.toFixed(4)} * kvBend;
-          transformed.z += kvGust * ${(swayAmp * 0.55).toFixed(4)} * kvBend;
+          float kvGust = sin(uWindTime * kvFreq + kvPhase)
+            + 0.35 * sin(uWindTime * (kvFreq * 1.93) + kvPhase * 1.7);
+          transformed.x += kvGust * kvAmp * kvBend;
+          transformed.z += kvGust * (kvAmp * 0.55) * kvBend;
         }
         `
       );
