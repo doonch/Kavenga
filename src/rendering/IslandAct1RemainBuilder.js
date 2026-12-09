@@ -24,6 +24,7 @@ import {
   addRegionalHuts,
   addStarStoneCircle,
   addTimberPier,
+  angDiffSigned,
   arcMask,
   buildPolarTerrainGeometry,
   clamp01,
@@ -801,12 +802,12 @@ function evalMaupitiPoint(x, z) {
   const r = Math.hypot(x, z);
   const theta = Math.atan2(z, x);
 
-  // Asymmetric volcanic main-island coastline:
+  // Asymmetric volcanic main-island coastline (periodic across +-PI via angDiffSigned):
   // - +X canon (walkable +Z) harbor cove cape ~61.5m
   // - SE headland cape (theta ~ -1.13, walkable +38,+14) bulging to ~68m so cliff bluff stays inland
-  const harborCape = 5.5 * Math.exp(-Math.pow((theta - 0.1) / 0.42, 2.0));
-  const bluffCape = 13.5 * Math.exp(-Math.pow((theta + 1.05) / 0.46, 2.0));
-  const westCape = 6.5 * Math.exp(-Math.pow((theta - 2.3) / 0.45, 2.0));
+  const harborCape = 5.5 * Math.exp(-Math.pow(angDiffSigned(theta, 0.1) / 0.42, 2.0));
+  const bluffCape = 13.5 * Math.exp(-Math.pow(angDiffSigned(theta, -1.05) / 0.46, 2.0));
+  const westCape = 6.5 * Math.exp(-Math.pow(angDiffSigned(theta, 2.3) / 0.45, 2.0));
   const centralCoastR =
     55.0 +
     harborCape +
@@ -817,14 +818,16 @@ function evalMaupitiPoint(x, z) {
 
   // Te Ava Onoiau foaming pass cutting along canonical +X (walkable +Z) outside the harbor shore
   const passChannel =
-    Math.exp(-Math.pow((theta - 0.04) / 0.14, 2.0)) * smoothstep(58.0, 72.0, r);
+    Math.exp(-Math.pow(angDiffSigned(theta, 0.04) / 0.14, 2.0)) * smoothstep(58.0, 72.0, r);
 
   if (r <= centralCoastR) {
     const u = r / centralCoastR;
     const inland = 1.0 - u;
 
     // 1. Coastal valley apron on harbor side vs sheer basalt sea-cliffs on back ocean side
-    const backCliffMask = smoothstep(1.35, 2.35, Math.abs(theta));
+    // Radial pole fade ensures C1 continuity across the center (r = 0) with zero seam crack!
+    const poleFade = smoothstep(0.05, 0.34, u);
+    const backCliffMask = smoothstep(1.35, 2.35, Math.abs(theta)) * poleFade;
     const seaCliffDrop = lerp(
       12.5 * Math.pow(smoothstep(0.02, 0.56, inland), 1.32),
       28.0 * Math.pow(smoothstep(0.0, 0.22, inland), 0.72),

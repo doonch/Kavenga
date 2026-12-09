@@ -105,15 +105,41 @@ export function buildPolarTerrainGeometry({
   const grid = [];
   const eps = 0.8;
 
-  for (let i = 0; i <= nRings; i += 1) {
+  // Single watertight center pole vertex (0, centerH, 0) averaged over a tiny ring
+  // so there is never an open pinhole crack or split normal at r = 0!
+  let centerH = 0.0;
+  let cR = 0.0;
+  let cG = 0.0;
+  let cB = 0.0;
+  const poleSamples = 8;
+  for (let k = 0; k < poleSamples; k += 1) {
+    const a = (k / poleSamples) * Math.PI * 2.0;
+    const px = 0.15 * Math.cos(a);
+    const pz = 0.15 * Math.sin(a);
+    const s = evalPoint(px, pz);
+    centerH += s.h;
+    let rgb = s.rgb;
+    if (colorFn) {
+      const hx = evalPoint(px + eps, pz).h - s.h;
+      const hz = evalPoint(px, pz + eps).h - s.h;
+      const slope = Math.hypot(hx, hz) / eps;
+      rgb = colorFn(s, slope, px, pz, 0.15, a);
+    }
+    cR += rgb[0];
+    cG += rgb[1];
+    cB += rgb[2];
+  }
+  const vCenter = 0;
+  positions.push(0.0, centerH / poleSamples, 0.0);
+  colors.push(cR / poleSamples, cG / poleSamples, cB / poleSamples);
+
+  for (let i = 1; i <= nRings; i += 1) {
     const t = i / nRings;
-    const r = Math.max(
-      0.04,
+    const r =
       maxRadius *
-        (radialPower === 1.0
-          ? t
-          : lerp(t, Math.pow(t, radialPower), 0.25))
-    );
+      (radialPower === 1.0
+        ? t
+        : lerp(t, Math.pow(t, radialPower), 0.25));
     const row = [];
 
     for (let j = 0; j < nSegs; j += 1) {
@@ -138,7 +164,14 @@ export function buildPolarTerrainGeometry({
     grid.push(row);
   }
 
-  for (let i = 0; i < nRings; i += 1) {
+  // Closed triangle fan from watertight center vertex to innermost ring (same +Y winding)
+  const ring1 = grid[0];
+  for (let j = 0; j < nSegs; j += 1) {
+    const jNext = (j + 1) % nSegs;
+    indices.push(vCenter, ring1[jNext], ring1[j]);
+  }
+
+  for (let i = 0; i < grid.length - 1; i += 1) {
     for (let j = 0; j < nSegs; j += 1) {
       const jNext = (j + 1) % nSegs;
       const v00 = grid[i][j];

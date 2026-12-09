@@ -32,6 +32,8 @@ import {
   addRegionalHuts,
   addStarStoneCircle,
   addTimberPier,
+  angDiffAbs,
+  angDiffSigned,
   arcMask,
   buildPolarTerrainGeometry,
   clamp01,
@@ -68,8 +70,8 @@ function kauaiDistToSeg(px, pz, ax, az, bx, bz) {
 }
 
 function kauaiCoastR(theta) {
-  const coveIndent = 9.0 * Math.exp(-Math.pow((theta - 0.05) / 0.34, 2.0));
-  const starboardSpur = 10.5 * Math.exp(-Math.pow((theta + 0.72) / 0.38, 2.0));
+  const coveIndent = 9.0 * Math.exp(-Math.pow(angDiffSigned(theta, 0.05) / 0.34, 2.0));
+  const starboardSpur = 10.5 * Math.exp(-Math.pow(angDiffSigned(theta, -0.72) / 0.38, 2.0));
   const paliPleats =
     3.6 * Math.cos(14.0 * theta) * smoothstep(0.28, 0.75, Math.abs(theta));
   const macroLobes =
@@ -96,8 +98,8 @@ function evalKauaiPoint(x, z) {
   const waialealePeak = 49.0 * gaussian2D(x, z, -28.0, 22.0, 22.0, 24.0, 0.25);
   const secondaryRidge = 34.0 * gaussian2D(x, z, -22.0, -14.0, 20.0, 18.0, -0.3);
   const pleatWave = Math.pow(0.5 + 0.5 * Math.cos(14.0 * theta), 2.15);
-  // Smooth coastal headland cliffs on the Na Pali flanks & back, tapering gently into the broad front harbor
-  const flankCliffMask = smoothstep(0.32, 0.96, Math.abs(theta - 0.04));
+  // Smooth coastal headland cliffs on the Na Pali flanks & back (smooth across r = 0, no center crease!)
+  const flankCliffMask = smoothstep(0.32, 0.96, angDiffAbs(theta, 0.04)) * smoothstep(0.04, 0.26, u);
   const pleatEnv = smoothstep(0.14, 0.44, 1.0 - u) * smoothstep(0.95, 0.32, 1.0 - u) * flankCliffMask;
   const pleatRelief = (pleatWave - 0.28) * 18.0 * pleatEnv;
 

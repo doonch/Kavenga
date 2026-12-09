@@ -33,6 +33,8 @@ import {
   addOutriggerCanoe,
   addRegionalHuts,
   addTimberPier,
+  angDiffAbs,
+  angDiffSigned,
   arcMask,
   buildPolarTerrainGeometry,
   clamp01,
@@ -107,8 +109,8 @@ function evalNukuHivaPoint(x, z) {
   // framed by twin towering sea-cliff headlands jutting out with a bold PORT (-X / theta>0) cape!
   const bayIndent = 16.5 * Math.exp(-Math.pow(theta / 0.36, 2.0));
   const headlandJut =
-    23.5 * Math.exp(-Math.pow((theta - 0.72) / 0.38, 2.0)) +
-    15.0 * Math.exp(-Math.pow((theta + 0.65) / 0.32, 2.0));
+    23.5 * Math.exp(-Math.pow(angDiffSigned(theta, 0.72) / 0.38, 2.0)) +
+    15.0 * Math.exp(-Math.pow(angDiffSigned(theta, -0.65) / 0.32, 2.0));
   const backBulge = 10.0 * Math.exp(-Math.pow((Math.abs(theta) - 2.4) / 0.55, 2.0));
   const cliffWave = 3.4 * Math.cos(5.0 * theta + 0.7) + 1.8 * Math.sin(8.0 * theta);
   const coastR = Math.max(54.0, 72.0 - bayIndent + headlandJut + backBulge + cliffWave);
@@ -120,13 +122,15 @@ function evalNukuHivaPoint(x, z) {
 
   const u = r / coastR;
   const inBay = Math.abs(theta) < 0.42;
+  const poleFade = smoothstep(0.04, 0.28, u);
 
   // Sweeping semicircular horseshoe caldera wall wrapping around Taiohae Valley (~86m summit),
   // stepping down smoothly toward the PORT (-X) headland so the Star Circle stays panoramic
   const wallCenterDist = Math.abs(Math.hypot(x + 26.0, z - 10.0) - 46.0);
   const wallBackMask =
     smoothstep(0.45, 1.15, Math.abs(theta)) *
-    (1.0 - 0.92 * Math.exp(-Math.pow((theta - 1.22) / 0.68, 2.0)));
+    (1.0 - 0.92 * Math.exp(-Math.pow(angDiffSigned(theta, 1.22) / 0.68, 2.0))) *
+    poleFade;
   const calderaRim =
     49.0 * Math.exp(-Math.pow(wallCenterDist / 17.5, 1.75)) * wallBackMask;
 
@@ -137,8 +141,8 @@ function evalNukuHivaPoint(x, z) {
   const fluteRaw = Math.pow(0.5 + 0.5 * Math.cos(14.0 * theta + 0.25 * Math.sin(3.0 * theta)), 2.1);
   const flute = fluteRaw * smoothstep(0.95, 0.34, u) * wallBackMask;
 
-  // Smooth coastal sea-cliffs outside Taiohae Bay (no sharp polar-wedge cut or circular bay bowl)
-  const bayOpen = smoothstep(0.22, 0.78, Math.abs(theta + 0.14));
+  // Smooth coastal sea-cliffs outside Taiohae Bay (periodic across +-PI and smooth across r = 0)
+  const bayOpen = smoothstep(0.22, 0.78, angDiffAbs(theta, -0.14)) * poleFade;
   const cliffEdge =
     23.0 * Math.pow(smoothstep(1.0, 0.82, u), 0.58) * bayOpen +
     3.5 * smoothstep(1.0, 0.65, u) * (1.0 - bayOpen);
@@ -146,7 +150,7 @@ function evalNukuHivaPoint(x, z) {
   let h = cliffEdge + calderaRim * 0.84 + backMassif * 0.45 + flute * 12.0;
 
   // Smooth harbor valley floor sloping organically from Taiohae shore into the amphitheater
-  const harborFan = (1.0 - smoothstep(0.18, 0.68, Math.abs(theta + 0.18))) * smoothstep(0.18, 0.52, u);
+  const harborFan = (1.0 - smoothstep(0.18, 0.68, angDiffAbs(theta, -0.18))) * smoothstep(0.18, 0.52, u);
   if (harborFan > 0.02) {
     const valleyTarget = lerp(1.1, 6.2, smoothstep(0.95, 0.42, u));
     h = lerp(h, valleyTarget, clamp01(harborFan * 0.92));
@@ -506,15 +510,15 @@ function evalUaPouPoint(x, z) {
     spireIntensity = Math.max(spireIntensity, needle);
   }
 
-  // Open seaward piedmont apron; steep basalt cliffs only on the back & lateral flanks
-  const flankCliffMask = smoothstep(0.42, 1.28, Math.abs(theta - 0.1));
+  // Open seaward piedmont apron; steep basalt cliffs only on the back & lateral flanks (smooth at r = 0)
+  const flankCliffMask = smoothstep(0.42, 1.28, angDiffAbs(theta, 0.1)) * smoothstep(0.04, 0.26, u);
   const cliffApron =
     11.5 * smoothstep(1.0, 0.82, u) * flankCliffMask +
     2.6 * (1.0 - u) * (1.0 - flankCliffMask);
   let h = shield + spireLift + cliffApron;
 
   // Smooth, broad Pebble Cove & Sail-Tenders' coastal slope (no circular crater depression)
-  const piedmontSlope = (1.0 - smoothstep(0.25, 0.72, Math.abs(theta + 0.16))) * smoothstep(0.24, 0.58, u);
+  const piedmontSlope = (1.0 - smoothstep(0.25, 0.72, angDiffAbs(theta, -0.16))) * smoothstep(0.24, 0.58, u);
   if (piedmontSlope > 0.02) {
     const coveTarget = lerp(1.1, 5.8, smoothstep(0.96, 0.38, u));
     h = lerp(h, coveTarget, clamp01(piedmontSlope * 0.9));
@@ -1145,14 +1149,14 @@ function evalHivaOaPoint(x, z) {
     24.0 * gaussian2D(x, z, -12.0, -24.0, 18.0, 16.0, 0.2);
 
   // Smooth asymmetric cliffs on the astern & western flanks; open terraced slope on the harbor side
-  const flankMask = smoothstep(0.32, 1.12, Math.abs(theta + 0.22));
+  const flankMask = smoothstep(0.32, 1.12, angDiffAbs(theta, -0.22)) * smoothstep(0.04, 0.26, u);
   const cliffWall =
     18.5 * smoothstep(1.0, 0.83, u) * flankMask +
     3.0 * (1.0 - u) * (1.0 - flankMask);
   let h = ridgeSpine + cliffWall;
 
   // Broad, natural coastal terrace on the harbor side (no circular crater bowl)
-  const harborSlope = (1.0 - smoothstep(0.22, 0.66, Math.abs(theta + 0.24))) * smoothstep(0.22, 0.52, u);
+  const harborSlope = (1.0 - smoothstep(0.22, 0.66, angDiffAbs(theta, -0.24))) * smoothstep(0.22, 0.52, u);
   if (harborSlope > 0.02) {
     const bayTarget = lerp(1.0, 6.2, smoothstep(0.96, 0.36, u));
     h = lerp(h, bayTarget, clamp01(harborSlope * 0.9));
@@ -1437,15 +1441,15 @@ function evalFatuHivaPoint(x, z) {
   const eastWall = 40.0 * gaussian2D(x, z, -12.0, -28.0, 22.0, 14.0, -0.25);
   const westWall = 19.0 * gaussian2D(x, z, -36.0, 16.0, 18.0, 14.0, 0.2);
 
-  // Smooth gorge-opening sea cliffs (no sharp polar-wedge triangle or circular crater)
-  const gorgeOpen = smoothstep(0.24, 0.88, Math.abs(theta + 0.06));
+  // Smooth gorge-opening sea cliffs (periodic across +-PI and smooth across r = 0)
+  const gorgeOpen = smoothstep(0.24, 0.88, angDiffAbs(theta, -0.06)) * smoothstep(0.04, 0.26, u);
   const seaCliff =
     16.5 * smoothstep(1.0, 0.83, u) * gorgeOpen +
     2.8 * (1.0 - u) * (1.0 - gorgeOpen);
   let h = seaCliff + Math.max(backHeadwall, eastWall, westWall);
 
   // V-shaped Waterfall Bay river-mouth floor sloping naturally up into the gorge
-  const gorgeFloor = (1.0 - smoothstep(0.18, 0.62, Math.abs(theta + 0.08))) * smoothstep(0.22, 0.52, u);
+  const gorgeFloor = (1.0 - smoothstep(0.18, 0.62, angDiffAbs(theta, -0.08))) * smoothstep(0.22, 0.52, u);
   if (gorgeFloor > 0.02) {
     const bayTarget = lerp(1.0, 6.4, smoothstep(0.95, 0.34, u));
     h = lerp(h, bayTarget, clamp01(gorgeFloor * 0.88));
