@@ -25,6 +25,10 @@
 
 import * as THREE from 'three';
 import {
+  applyBasaltMaterialTextures,
+  applyThatchMaterialTextures,
+} from './ProceduralTextures.js';
+import {
   buildCircularBreakingSurfGeometry,
   createBreakingSurfShaderMaterial,
 } from './IslandSurfBuilder.js';
@@ -1237,19 +1241,34 @@ function createRapaNuiMaterials(trackMat) {
       new THREE.MeshStandardMaterial({ color: 0x16151a, roughness: 0.22, metalness: 0.18 })
     ),
     ahuBasaltMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x353338, roughness: 0.92, metalness: 0.04 })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x353338, roughness: 0.92, metalness: 0.04 }),
+        { bumpScale: 0.4 }
+      )
     ),
     ahuDressedSlabMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x4d4847, roughness: 0.86, metalness: 0.04 })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x4d4847, roughness: 0.86, metalness: 0.04 }),
+        { bumpScale: 0.34 }
+      )
     ),
     poroCobbleMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x625d58, roughness: 0.9, metalness: 0.03 })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x625d58, roughness: 0.9, metalness: 0.03 }),
+        { bumpScale: 0.36 }
+      )
     ),
     totoraThatchMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xb59352, roughness: 0.88 })
+      applyThatchMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xb59352, roughness: 0.88 }),
+        { bumpScale: 0.34 }
+      )
     ),
     totoraGoldMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x9c7d43, roughness: 0.9 })
+      applyThatchMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x9c7d43, roughness: 0.9 }),
+        { bumpScale: 0.34 }
+      )
     ),
     manavaiGreenMat: trackMat(
       new THREE.MeshStandardMaterial({ color: 0x387028, roughness: 0.82 })

@@ -16,6 +16,10 @@
 
 import * as THREE from 'three';
 import {
+  applyBasaltMaterialTextures,
+  applyTimberMaterialTextures,
+} from './ProceduralTextures.js';
+import {
   buildCircularBreakingSurfGeometry,
   createBreakingSurfShaderMaterial,
 } from './IslandSurfBuilder.js';
@@ -1255,10 +1259,16 @@ function buildHivaOaAssembly() {
 
   // Tahia's Colossal Carved Red-Tuff Marquesan Tiki Statues grounded on the Quarry Plaza!
   const redTuffMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xa84330, roughness: 0.86 })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xa84330, roughness: 0.86 }),
+      { bumpScale: 0.34 }
+    )
   );
   const darkBasaltMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x302e2d, roughness: 0.92 })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x302e2d, roughness: 0.92 }),
+      { bumpScale: 0.38 }
+    )
   );
 
   for (const [wx, wz, rotY, sc] of [
@@ -1571,7 +1581,10 @@ function buildFatuHivaAssembly() {
 
   // Oihanu's Great Vaka Moana Shipwright Shed & Timber Careening Slipway grounded solidly!
   const timberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x694224, roughness: 0.85 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x694224, roughness: 0.85 }),
+      { bumpScale: 0.28 }
+    )
   );
   const [shedCx, shedCz] = toCanon(31.0, 56.0);
   const shedY = evalFatuHivaPoint(shedCx, shedCz).h;

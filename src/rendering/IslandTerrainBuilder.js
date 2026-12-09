@@ -22,7 +22,11 @@ import { createAct3IslandAssembly } from './IslandAct3Builder.js';
 import { createRapaNuiIslandAssembly } from './IslandRapaNuiBuilder.js';
 import { enhanceIslandAssemblyWithLivingSurf } from './IslandSurfBuilder.js';
 import {
+  applyBasaltMaterialTextures,
   applyCoralSandMaterialTextures,
+  applyThatchMaterialTextures,
+  applyTimberMaterialTextures,
+  applyWovenPandanusMaterialTextures,
   enhanceTerrainMaterialWithSandAndBasalt,
 } from './ProceduralTextures.js';
 import {
@@ -953,44 +957,59 @@ function _buildDetailedIslandAssemblyCore(islandId) {
 
     // 3. Sacred Marae Taputapuatea Stone Courtyard, Stepped Coral Ahu & Thatched Fare Pote'e
     const basaltStoneMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x45413d,
-        roughness: 0.92,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0x45413d,
+          roughness: 0.92,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.38 }
+      )
     );
     const coralSlabMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xd8cdb4,
-        roughness: 0.85,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyCoralSandMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0xd8cdb4,
+          roughness: 0.85,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.28 }
+      )
     );
     const maraeTimberMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x5c3a21,
-        roughness: 0.86,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyTimberMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0x5c3a21,
+          roughness: 0.86,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.26 }
+      )
     );
     const maraeThatchMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xc29c5a,
-        roughness: 0.9,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyThatchMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0xc29c5a,
+          roughness: 0.9,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.36 }
+      )
     );
     const maraeUnuRedMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x8f2d1f,
-        roughness: 0.82,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyTimberMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0x8f2d1f,
+          roughness: 0.82,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.22 }
+      )
     );
     const maraeFlameMat = trackMat(
       new THREE.MeshBasicMaterial({
@@ -1389,52 +1408,70 @@ function _buildDetailedIslandAssemblyCore(islandId) {
 
     // 4. Shared Atoll Architectural, Coral-Stone & Foliage Materials
     const thatchGoldMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xc89d5c,
-        roughness: 0.88,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyThatchMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0xc89d5c,
+          roughness: 0.88,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.34 }
+      )
     );
     const thatchWeatherMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xb08850,
-        roughness: 0.9,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyThatchMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0xb08850,
+          roughness: 0.9,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.34 }
+      )
     );
     const aitoTimberMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x684528,
-        roughness: 0.85,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyTimberMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0x684528,
+          roughness: 0.85,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.26 }
+      )
     );
     const wovenReedMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x9c784c,
-        roughness: 0.86,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyWovenPandanusMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0x9c784c,
+          roughness: 0.86,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.22 }
+      )
     );
     const coralStoneMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xe4dcc8,
-        roughness: 0.88,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyCoralSandMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0xe4dcc8,
+          roughness: 0.88,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.26 }
+      )
     );
     const weatheredCoralMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xbdb49f,
-        roughness: 0.92,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyCoralSandMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0xbdb49f,
+          roughness: 0.92,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.28 }
+      )
     );
     const pearlShellMat = trackMat(
       new THREE.MeshStandardMaterial({
@@ -1455,12 +1492,15 @@ function _buildDetailedIslandAssemblyCore(islandId) {
     hearthEmberMat.userData.baseOpacity = 0.92;
 
     const canoeHullMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x8b522c,
-        roughness: 0.78,
-        transparent: true,
-        opacity: 1.0,
-      })
+      applyTimberMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0x8b522c,
+          roughness: 0.78,
+          transparent: true,
+          opacity: 1.0,
+        }),
+        { bumpScale: 0.2 }
+      )
     );
 
     // 5. Twin Stacked White-Coral Pass Marker Cairns (Ti'ahu Ava) on Both Pass Shoulders

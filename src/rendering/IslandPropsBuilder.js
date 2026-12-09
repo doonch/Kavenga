@@ -92,7 +92,10 @@ export function createSculptedTridacnaAltarGroup(trackMat) {
   const grp = new THREE.Group();
 
   const plinthMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.88 })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.88 }),
+      { bumpScale: 0.24 }
+    )
   );
   const plinth = new THREE.Mesh(
     new THREE.CylinderGeometry(1.18, 1.38, 0.34, 12),
@@ -218,7 +221,10 @@ export function createPandanusSailFrameGroup(
 ) {
   const grp = new THREE.Group();
   const timberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6b4728, roughness: 0.86 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x6b4728, roughness: 0.86 }),
+      { bumpScale: 0.26 }
+    )
   );
   const lashingMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xc29e68, roughness: 0.9 })
@@ -553,7 +559,10 @@ export function createWhaleJawArchGroup(trackMat) {
     new THREE.MeshStandardMaterial({ color: 0xf1ebd8, roughness: 0.62 })
   );
   const stoneMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b3836, roughness: 0.92 })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x3b3836, roughness: 0.92 }),
+      { bumpScale: 0.36 }
+    )
   );
   const lashMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x9b7444, roughness: 0.88 })
@@ -612,10 +621,16 @@ export function createWhaleJawArchGroup(trackMat) {
 export function createBasaltFishWeirGroup(trackMat) {
   const grp = new THREE.Group();
   const stoneMatA = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b3d40, roughness: 0.94 })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x3b3d40, roughness: 0.94 }),
+      { bumpScale: 0.38 }
+    )
   );
   const stoneMatB = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x4c4a46, roughness: 0.92 })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x4c4a46, roughness: 0.92 }),
+      { bumpScale: 0.36 }
+    )
   );
   const stakeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.88 })
@@ -755,7 +770,10 @@ export function createVillageHearthGroup(trackMat, { scale = 1.0 } = {}) {
   grp.scale.setScalar(scale);
 
   const stoneMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xbab09c, roughness: 0.92 })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xbab09c, roughness: 0.92 }),
+      { bumpScale: 0.28 }
+    )
   );
   const logMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x3a2518, roughness: 0.92 })
@@ -848,10 +866,16 @@ export function createSculptedShipwrightShedGroup(
 ) {
   const grp = new THREE.Group();
   const timberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: timberHex, roughness: 0.85 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: timberHex, roughness: 0.85 }),
+      { bumpScale: 0.28 }
+    )
   );
   const thatchMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: thatchHex, roughness: 0.88 })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: thatchHex, roughness: 0.88 }),
+      { bumpScale: 0.36 }
+    )
   );
 
   const postH = 1.95;
@@ -1187,7 +1211,10 @@ export function createHawaiianLokoIaFishpondGroup(trackMat, { radius = 8.4 } = {
     new THREE.MeshStandardMaterial({ color: 0x2c2b2f, roughness: 0.92, flatShading: true })
   );
   const timberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6b4728, roughness: 0.86 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x6b4728, roughness: 0.86 }),
+      { bumpScale: 0.26 }
+    )
   );
   const waterMat = trackMat(
     new THREE.MeshBasicMaterial({ color: 0x2198a0, depthWrite: false }),

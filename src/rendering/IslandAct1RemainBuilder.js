@@ -10,6 +10,10 @@
 
 import * as THREE from 'three';
 import {
+  applyThatchMaterialTextures,
+  applyTimberMaterialTextures,
+} from './ProceduralTextures.js';
+import {
   addBarrierReefArc,
   addBroadleafTrees,
   addCoconutGroves,
@@ -659,10 +663,16 @@ function buildMooreaAssembly() {
   canoeYard.rotation.y = -shedTheta;
 
   const timberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 0.85 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 0.85 }),
+      { bumpScale: 0.28 }
+    )
   );
   const thatchMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc29556, roughness: 0.88 })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xc29556, roughness: 0.88 }),
+      { bumpScale: 0.36 }
+    )
   );
 
   // Open-ended high-pitched Fare Va'a canoe house

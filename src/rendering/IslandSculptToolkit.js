@@ -981,24 +981,30 @@ export function createHippedRoofGeometry(baseWidth, baseDepth, height, ridgeDept
     uvs.push(...uva, ...uvb, ...uvc);
   };
 
+  // Metric-proportional UVs so layered thatch courses tile evenly across wide shipwright sheds & fares
+  const slopeLen = Math.hypot(hw, height);
+  const uRepSide = Math.max(1.0, baseDepth / 2.8);
+  const uRepHip = Math.max(1.0, baseWidth / 2.8);
+  const vRep = Math.max(1.0, slopeLen / 2.1);
+
   // Right slope (+X): quad FR, BR, RB, RF
   const rInset = (hd - hr) / Math.max(0.001, baseDepth);
-  pushTri(FR, BR, RB, [0, 0], [1, 0], [1 - rInset, 1]);
-  pushTri(FR, RB, RF, [0, 0], [1 - rInset, 1], [rInset, 1]);
+  pushTri(FR, BR, RB, [0, 0], [uRepSide, 0], [(1 - rInset) * uRepSide, vRep]);
+  pushTri(FR, RB, RF, [0, 0], [(1 - rInset) * uRepSide, vRep], [rInset * uRepSide, vRep]);
 
   // Left slope (-X): quad BL, FL, RF, RB
-  pushTri(BL, FL, RF, [0, 0], [1, 0], [1 - rInset, 1]);
-  pushTri(BL, RF, RB, [0, 0], [1 - rInset, 1], [rInset, 1]);
+  pushTri(BL, FL, RF, [0, 0], [uRepSide, 0], [(1 - rInset) * uRepSide, vRep]);
+  pushTri(BL, RF, RB, [0, 0], [(1 - rInset) * uRepSide, vRep], [rInset * uRepSide, vRep]);
 
   // Front hip (+Z): triangle FL, FR, RF
-  pushTri(FL, FR, RF, [0, 0], [1, 0], [0.5, 1]);
+  pushTri(FL, FR, RF, [0, 0], [uRepHip, 0], [0.5 * uRepHip, vRep]);
 
   // Back hip (-Z): triangle BR, BL, RB
-  pushTri(BR, BL, RB, [0, 0], [1, 0], [0.5, 1]);
+  pushTri(BR, BL, RB, [0, 0], [uRepHip, 0], [0.5 * uRepHip, vRep]);
 
   // Bottom cap (-Y) so open sheds remain solid from below
-  pushTri(BL, BR, FR, [0, 0], [1, 0], [1, 1]);
-  pushTri(BL, FR, FL, [0, 0], [1, 1], [0, 1]);
+  pushTri(BL, BR, FR, [0, 0], [uRepHip, 0], [uRepHip, uRepSide]);
+  pushTri(BL, FR, FL, [0, 0], [uRepHip, uRepSide], [0, uRepSide]);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -1134,7 +1140,10 @@ export function addTimberPier(
   { x, y = 0.72, z, rotY = 0.0, length = 7.6, width = 1.5, timberHex = 0x684528 }
 ) {
   const mat = trackMat(
-    new THREE.MeshStandardMaterial({ color: timberHex, roughness: 0.86 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: timberHex, roughness: 0.86 }),
+      { bumpScale: 0.24 }
+    )
   );
   const pier = new THREE.Group();
   pier.position.set(x, y, z);
@@ -1166,10 +1175,16 @@ export function addOutriggerCanoe(
   { x, y, z, rotY = 0.0, scale = 1.0, hullHex = 0x8b522c, trimHex = 0x654326 }
 ) {
   const hullMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: hullHex, roughness: 0.78 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: hullHex, roughness: 0.78 }),
+      { bumpScale: 0.2 }
+    )
   );
   const trimMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.84 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.84 }),
+      { bumpScale: 0.22 }
+    )
   );
 
   const vaa = new THREE.Group();
@@ -1232,6 +1247,28 @@ export function createBeveledStoneSlabGeometry(
     }
   }
   geo.computeVertexNormals();
+  // Metric box-projected UVs (~1 basalt/coral tile per 2.6m) so huge courtyards & small curb stones match scale
+  const nrm = geo.attributes.normal;
+  const uv = geo.attributes.uv;
+  if (uv && nrm) {
+    const invTile = 1.0 / 2.6;
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const ax = Math.abs(nrm.getX(i));
+      const ay = Math.abs(nrm.getY(i));
+      const az = Math.abs(nrm.getZ(i));
+      if (ay >= ax && ay >= az) {
+        uv.setXY(i, x * invTile, z * invTile);
+      } else if (ax >= az) {
+        uv.setXY(i, z * invTile, y * invTile);
+      } else {
+        uv.setXY(i, x * invTile, y * invTile);
+      }
+    }
+    uv.needsUpdate = true;
+  }
   return geo;
 }
 
@@ -1304,31 +1341,60 @@ export function addMaraePlatform(
     withBraziers = false,
   }
 ) {
-  const courtMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: courtHex, roughness: 0.92 })
-  );
   const baseColor = new THREE.Color(courtHex);
   const ahuColor = new THREE.Color(ahuHex);
   const midColor = baseColor.clone().lerp(ahuColor, 0.35);
   const pavingColor = baseColor.clone().lerp(ahuColor, 0.18);
+  const baseHsl = {};
+  const ahuHsl = {};
+  baseColor.getHSL(baseHsl);
+  ahuColor.getHSL(ahuHsl);
+  const applyCourtStoneTex =
+    baseHsl.l > 0.56
+      ? (m) => applyCoralSandMaterialTextures(m, { bumpScale: 0.26 })
+      : (m) => applyBasaltMaterialTextures(m, { bumpScale: 0.38 });
+  const applyAhuStoneTex =
+    ahuHsl.l > 0.54
+      ? (m) => applyCoralSandMaterialTextures(m, { bumpScale: 0.28 })
+      : (m) => applyBasaltMaterialTextures(m, { bumpScale: 0.36 });
 
+  const courtMat = trackMat(
+    applyCourtStoneTex(
+      new THREE.MeshStandardMaterial({ color: courtHex, roughness: 0.92 })
+    )
+  );
   const midStoneMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: midColor, roughness: 0.89 })
+    applyCourtStoneTex(
+      new THREE.MeshStandardMaterial({ color: midColor, roughness: 0.89 })
+    )
   );
   const pavingMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: pavingColor, roughness: 0.94 })
+    applyCourtStoneTex(
+      new THREE.MeshStandardMaterial({ color: pavingColor, roughness: 0.94 })
+    )
   );
   const ahuMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: ahuHex, roughness: 0.86 })
+    applyAhuStoneTex(
+      new THREE.MeshStandardMaterial({ color: ahuHex, roughness: 0.86 })
+    )
   );
   const ochreUnuMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x9b3322, roughness: 0.82 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x9b3322, roughness: 0.82 }),
+      { bumpScale: 0.22 }
+    )
   );
   const timberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c3a1f, roughness: 0.86 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x5c3a1f, roughness: 0.86 }),
+      { bumpScale: 0.26 }
+    )
   );
   const lashingMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc29e68, roughness: 0.9 })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xc29e68, roughness: 0.9 }),
+      { bumpScale: 0.2 }
+    )
   );
 
   const marae = new THREE.Group();
@@ -1496,10 +1562,16 @@ export function addMaraePlatform(
   if (withOracleTower) {
     // Tall sculpted Hawaiian 'anu'u timber-framed & white-tapa draped oracle tower
     const tapaMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xf1ebdc, roughness: 0.84 })
+      applyWovenPandanusMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xf1ebdc, roughness: 0.84 }),
+        { bumpScale: 0.16 }
+      )
     );
     const thatchCapMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xa68149, roughness: 0.9 })
+      applyThatchMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xa68149, roughness: 0.9 }),
+        { bumpScale: 0.34 }
+      )
     );
     const towerGrp = new THREE.Group();
     towerGrp.position.set(0.35, 0.58, -2.55);
@@ -1641,8 +1713,14 @@ export function addStarStoneCircle(
   trackMat,
   { x, y, z, radius = 3.2, stoneHex = 0xdad2be, withBraziers = true }
 ) {
+  const sCol = new THREE.Color(stoneHex);
+  const sHsl = {};
+  sCol.getHSL(sHsl);
   const stoneMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: stoneHex, roughness: 0.88 })
+    (sHsl.l > 0.56 ? applyCoralSandMaterialTextures : applyBasaltMaterialTextures)(
+      new THREE.MeshStandardMaterial({ color: stoneHex, roughness: 0.88 }),
+      { bumpScale: sHsl.l > 0.56 ? 0.24 : 0.36 }
+    )
   );
   const ring = new THREE.Group();
   ring.position.set(x, y, z);

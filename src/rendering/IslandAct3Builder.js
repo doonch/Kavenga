@@ -13,6 +13,10 @@
 
 import * as THREE from 'three';
 import {
+  applyBasaltMaterialTextures,
+  applyTimberMaterialTextures,
+} from './ProceduralTextures.js';
+import {
   createSculptedCloudMesh,
   TRADE_CLOUD_VARIANT_KEYS,
   updateCloudMaterialUniforms,
@@ -645,7 +649,10 @@ function buildOahuAssembly() {
 
   // Stacked Seasoned Red Miro Drum-Wood Logs on Beach Skids near Forester Malia's Timber Store
   const miroLogMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8a3820, roughness: 0.78 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x8a3820, roughness: 0.78 }),
+      { bumpScale: 0.24 }
+    )
   );
   const logStack = new THREE.Group();
   const lx = 41.0;
@@ -1817,7 +1824,10 @@ function buildHawaiiAssembly() {
 
   // Dramatic black-basalt Sea Arch off the tip of Lava-Point Peninsula (canon (74, -49))
   const basaltMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1d1d21, roughness: 0.94 })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x1d1d21, roughness: 0.94 }),
+      { bumpScale: 0.42 }
+    )
   );
   const archLeft = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 1), basaltMat);
   archLeft.scale.set(0.9, 1.75, 1.0);
