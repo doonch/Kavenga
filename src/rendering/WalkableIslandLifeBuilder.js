@@ -2760,6 +2760,14 @@ export function buildWalkableIslandLife({
   const propBoxes = [];
   if (detailedAssembly?.group) {
     detailedAssembly.group.updateMatrixWorld(true);
+    // Block all freshwater features (waterfalls, plunge pools, springheads, creeks) from huts, props & NPCs
+    if (Array.isArray(detailedAssembly.group.userData?.waterExclusionZones)) {
+      const wzPt = new THREE.Vector3();
+      for (const wz of detailedAssembly.group.userData.waterExclusionZones) {
+        wzPt.set(wz.x, 0.0, wz.z).applyMatrix4(detailedAssembly.group.matrixWorld);
+        addBlocked(wzPt.x, wzPt.z, wz.r);
+      }
+    }
     let terrainMesh = null;
     let maxVerts = 0;
     detailedAssembly.group.traverse((obj) => {

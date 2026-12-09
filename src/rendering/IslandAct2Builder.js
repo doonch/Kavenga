@@ -33,7 +33,6 @@ import {
   addOutriggerCanoe,
   addRegionalHuts,
   addTimberPier,
-  addWaterfallCascade,
   arcMask,
   buildPolarTerrainGeometry,
   clamp01,
@@ -54,6 +53,7 @@ import {
   createWhaleJawArchGroup,
   makeStoneRockGeometry,
 } from './IslandPropsBuilder.js';
+import { addTerrainWaterfallAndCreek } from './IslandWaterFeaturesBuilder.js';
 
 // Helper for reefless Marquesan cliff surf collar (animated breaking waves hugging rocky coast, open at bay mouth)
 function addCliffSurfCollar(group, foamMat, radius, startRad, endRad, segs = 56) {
@@ -204,7 +204,33 @@ function evalNukuHivaPoint(x, z) {
     h = lerp(h, 8.2, 1.0 - smoothstep(5.0, 8.2, dMarae));
   }
 
-  return { h, flute, isBlackBeach: inBay && u > 0.82 };
+  // Sculpted broad Hakaui River channel sweeping in an S-bend from caldera plunge pool to Taiohae Bay
+  const riverLegs = [
+    [23.0, -10.0, 30.5, -5.0, 4.3, 3.4],
+    [30.5, -5.0, 39.5, -1.5, 3.4, 2.5],
+    [39.5, -1.5, 48.5, -3.5, 2.5, 1.7],
+    [48.5, -3.5, 56.5, -7.8, 1.7, 0.7],
+    [56.5, -7.8, 64.0, -9.2, 0.7, -0.7],
+  ];
+  let riverBed = 0.0;
+  for (const [ax, az, bx, bz, h0, h1] of riverLegs) {
+    const seg = nukuDistToSeg(x, z, ax, az, bx, bz);
+    if (seg.d < 7.2) {
+      const m = 1.0 - smoothstep(2.8, 7.2, seg.d);
+      if (m > riverBed) {
+        riverBed = m;
+        h = lerp(h, lerp(h0, h1, seg.t), m * 0.96);
+      }
+    }
+  }
+  // Wet volcanic basalt chute behind the towering Hakaui caldera cataract
+  const chuteSeg = nukuDistToSeg(x, z, 7.5, -18.0, 23.0, -10.0);
+  if (chuteSeg.d < 5.0) {
+    const cm = 1.0 - smoothstep(2.0, 5.0, chuteSeg.d);
+    if (cm > riverBed) riverBed = cm;
+  }
+
+  return { h, flute, isBlackBeach: inBay && u > 0.82, riverBed };
 }
 
 function buildNukuHivaAssembly() {
@@ -234,6 +260,9 @@ function buildNukuHivaAssembly() {
       const scoriaBand = smoothstep(52.0, 74.0, s.h) * (1.0 - smoothstep(78.0, 96.0, s.h));
       rgb = mixRgb(rgb, colRedScoria, scoriaBand * 0.34);
       rgb = mixRgb(rgb, colDarkBasalt, smoothstep(0.75, 1.6, slope) * 0.92);
+      if (s.riverBed > 0.05) {
+        rgb = mixRgb(rgb, colDarkBasalt, smoothstep(0.15, 0.65, s.riverBed) * 0.92);
+      }
       return rgb;
     },
   });
@@ -274,15 +303,37 @@ function buildNukuHivaAssembly() {
     group.add(stack);
   }
 
-  // Towering 50m Hakaui Silver Waterfall plunging down the caldera cliff facing the bay
-  addWaterfallCascade(group, trackMat, {
-    x: 18.4,
-    y: 33.9,
-    z: -15.7,
-    width: 3.0,
-    height: 51.0,
-    rotY: 1.094,
-    tiltX: -0.197,
+  // Monumental single Hakaui Caldera Cataract + broad sweeping S-bend Marquesan river into Taiohae Bay
+  addTerrainWaterfallAndCreek(group, trackMat, {
+    evalGroundY: (gx, gz) => evalNukuHivaPoint(gx, gz).h,
+    falls: [
+      {
+        waypoints: [
+          [7.5, -18.0, 1.9],
+          [12.5, -15.5, 2.5],
+          [17.5, -13.0, 3.3],
+          [22.5, -10.4, 4.4],
+        ],
+        poolCenter: [23.2, -10.0],
+        poolRadius: 4.9,
+        mistRadius: 3.9,
+      },
+    ],
+    creek: {
+      waypoints: [
+        [23.5, -9.8, 3.6],
+        [30.5, -5.0, 3.9],
+        [39.5, -1.5, 4.1],
+        [48.5, -3.5, 4.3],
+        [56.5, -7.8, 4.6],
+        [63.5, -9.2, 5.2],
+      ],
+      steppingStoneCrossing: [47.5, -3.2, 0.92, -0.38, 4.4],
+      stoneStep: 4,
+    },
+    calmness: 0.2,
+    boulderScale: 1.15,
+    seed: 311,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)
@@ -302,6 +353,10 @@ function buildNukuHivaAssembly() {
     { x: ciCx, z: ciCz, r: 12.5 },
     { x: mid1Cx, z: mid1Cz, r: 6.0 },
     { x: mid2Cx, z: mid2Cz, r: 6.0 },
+    { x: 24.0, z: -9.5, r: 8.5 },
+    { x: 35.0, z: -3.0, r: 6.5 },
+    { x: 48.0, z: -2.5, r: 6.0 },
+    { x: 56.5, z: -5.5, r: 5.5 },
   ];
   const nukuIsClear = (px, pz) => {
     for (const bz of nukuClearZones) {
@@ -1448,10 +1503,44 @@ function evalFatuHivaPoint(x, z) {
     h = lerp(h, 4.6, 1.0 - smoothstep(6.2, 9.5, dShed));
   }
 
+  // Sculpted shallow rocky streambed meandering from twin plunge pools out into Waterfall Bay
+  const creekLegs = [
+    [9.5, -1.0, 16.5, -2.5, 2.5, 2.3],
+    [16.5, -2.5, 25.0, -1.2, 2.3, 2.0],
+    [25.0, -1.2, 35.0, 0.8, 2.0, 1.6],
+    [35.0, 0.8, 45.0, 1.6, 1.6, 1.15],
+    [45.0, 1.6, 54.0, 1.5, 1.15, 0.5],
+    [54.0, 1.5, 63.0, 2.0, 0.5, -0.45],
+  ];
+  let creekBed = 0.0;
+  for (const [ax, az, bx, bz, h0, h1] of creekLegs) {
+    const seg = uaPouDistToSeg(x, z, ax, az, bx, bz);
+    if (seg.d < 6.4) {
+      const m = 1.0 - smoothstep(2.4, 6.4, seg.d);
+      if (m > creekBed) {
+        creekBed = m;
+        h = lerp(h, lerp(h0, h1, seg.t), m * 0.96);
+      }
+    }
+  }
+  // Wet volcanic basalt rock chute tint along both amphitheater waterfall descents
+  const chuteLegs = [
+    [-20.0, 1.4, 9.8, -0.9],
+    [-8.0, -22.0, 15.0, -5.2],
+  ];
+  for (const [ax, az, bx, bz] of chuteLegs) {
+    const seg = uaPouDistToSeg(x, z, ax, az, bx, bz);
+    if (seg.d < 4.5) {
+      const cm = 1.0 - smoothstep(1.8, 4.5, seg.d);
+      if (cm > creekBed) creekBed = cm;
+    }
+  }
+
   return {
     h,
     canyonLush: clamp01(1.0 - Math.abs(z) / 38.0),
     isLanding: inBay && u > 0.8,
+    creekBed,
   };
 }
 
@@ -1477,6 +1566,9 @@ function buildFatuHivaAssembly() {
       }
       let rgb = mixRgb(colRainforest, colBrightFern, s.canyonLush * 0.55);
       rgb = mixRgb(rgb, colWetBasalt, smoothstep(0.85, 1.75, slope) * 0.88);
+      if (s.creekBed > 0.05) {
+        rgb = mixRgb(rgb, colWetBasalt, smoothstep(0.15, 0.65, s.creekBed) * 0.9);
+      }
       return rgb;
     },
   });
@@ -1534,24 +1626,51 @@ function buildFatuHivaAssembly() {
   );
   addCliffSurfCollar(group, foamMat, 80.0, 0.4, Math.PI * 2.0 - 0.4, 54);
 
-  // Twin Hanging Rainforest Waterfalls Cascading down the amphitheater cliffs into Waterfall Bay
-  addWaterfallCascade(group, trackMat, {
-    x: -2.4,
-    y: 33.9,
-    z: -15.9,
-    width: 2.3,
-    height: 34.1,
-    rotY: 0.67,
-    tiltX: -0.557,
-  });
-  addWaterfallCascade(group, trackMat, {
-    x: -31.2,
-    y: 36.8,
-    z: -7.2,
-    width: 2.4,
-    height: 29.5,
-    rotY: 1.485,
-    tiltX: -0.655,
+  // Option 2 Prototype: Terrain-Hugging Animated Amphitheater Waterfalls + Meandering Mountain Creek
+  addTerrainWaterfallAndCreek(group, trackMat, {
+    evalGroundY: (gx, gz) => evalFatuHivaPoint(gx, gz).h,
+    falls: [
+      {
+        // West canyon headwall cascade fanning into the gorge plunge pool
+        waypoints: [
+          [-18.0, 1.4, 1.45],
+          [-9.5, 1.0, 1.85],
+          [-2.0, 0.6, 2.45],
+          [4.5, 0.0, 3.25],
+          [9.8, -0.9, 3.85],
+        ],
+        poolCenter: [10.0, -1.0],
+        poolRadius: 4.0,
+        mistRadius: 3.0,
+      },
+      {
+        // High northern amphitheater rainforest falls descending wet basalt cliffs to join the creek
+        waypoints: [
+          [-8.0, -22.0, 1.4],
+          [-2.0, -17.5, 1.85],
+          [4.0, -13.5, 2.4],
+          [9.5, -9.5, 3.05],
+          [14.0, -5.8, 3.65],
+          [16.5, -2.5, 3.0],
+        ],
+        poolCenter: [14.5, -5.5],
+        poolRadius: 3.6,
+        mistRadius: 2.8,
+      },
+    ],
+    creek: {
+      waypoints: [
+        [10.0, -1.0, 3.1],
+        [16.5, -2.5, 3.3],
+        [25.0, -1.2, 3.4],
+        [35.0, 0.8, 3.5],
+        [45.0, 1.6, 3.7],
+        [54.0, 1.5, 4.0],
+        [62.5, 2.0, 4.6],
+      ],
+      steppingStoneCrossing: [46.5, 1.6, 1.0, 0.0, 3.8],
+    },
+    seed: 207,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)
@@ -1571,6 +1690,10 @@ function buildFatuHivaAssembly() {
     { x: ciCx, z: ciCz, r: 12.5 },
     { x: mid1Cx, z: mid1Cz, r: 6.0 },
     { x: mid2Cx, z: mid2Cz, r: 6.0 },
+    { x: 14.0, z: -2.5, r: 8.0 },
+    { x: 28.0, z: -0.5, r: 5.5 },
+    { x: 42.0, z: 1.2, r: 5.5 },
+    { x: 54.0, z: -0.4, r: 5.0 },
   ];
   const fatuIsClear = (px, pz) => {
     for (const bz of fatuClearZones) {

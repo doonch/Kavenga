@@ -37,6 +37,7 @@ import {
 import {
   applyBasaltMaterialTextures,
   applyCoralSandMaterialTextures,
+  updateSharedFoliageWindTime,
 } from './ProceduralTextures.js';
 
 function clamp(v, lo, hi) {
@@ -789,6 +790,7 @@ export class ShoreDioramaRenderer {
     // Update island cloud lighting
     const sun = oceanSim.sunState;
     const sunVec = altAzToDirectionVec3(sun.altDeg, sun.azDeg, 0.0);
+    updateSharedFoliageWindTime(elapsedSec);
     if (this._activeAssembly?.update) {
       this._activeAssembly.update(elapsedSec, {
         sunDir: sunVec,

@@ -20,6 +20,7 @@ import {
   updateCloudMaterialUniforms,
 } from './rendering/CloudSculptBuilder.js';
 import { createRapaNuiMoaiShowcaseAssembly } from './rendering/IslandRapaNuiBuilder.js';
+import { updateSharedFoliageWindTime } from './rendering/ProceduralTextures.js';
 import {
   addBroadleafTrees,
   addCoastalScrub,
@@ -2472,6 +2473,7 @@ class AssetDebugViewer {
 
     if (!this.paused) {
       this.animElapsedSec += dt;
+      updateSharedFoliageWindTime(this.animElapsedSec);
       if (this.activeTickFn) {
         this.activeTickFn(dt, this.animElapsedSec);
       }

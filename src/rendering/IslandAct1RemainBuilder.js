@@ -24,7 +24,6 @@ import {
   addRegionalHuts,
   addStarStoneCircle,
   addTimberPier,
-  addWaterfallCascade,
   arcMask,
   buildPolarTerrainGeometry,
   clamp01,
@@ -42,6 +41,7 @@ import {
   createPandanusSailFrameGroup,
   makeStoneRockGeometry,
 } from './IslandPropsBuilder.js';
+import { addTerrainWaterfallAndCreek } from './IslandWaterFeaturesBuilder.js';
 
 // ============================================================================
 // 1. HUAHINE — Twin Islands Split by Turquoise Maroe Strait + Stone Fish Traps
@@ -923,6 +923,27 @@ function evalMaupitiPoint(x, z) {
       h = lerp(h, -2.4, ch);
     }
 
+    // Gentle shallow mossy creek channel from hillside spring (34.5, 4.8) to harbor mouth (61.5, -1.6)
+    const brookLegs = [
+      [34.5, 4.8, 40.2, 5.1, 7.6, 5.2],
+      [40.2, 5.1, 45.6, 3.6, 5.2, 3.5],
+      [45.6, 3.6, 50.6, 1.6, 3.5, 2.2],
+      [50.6, 1.6, 55.5, -0.4, 2.2, 1.0],
+      [55.5, -0.4, 61.5, -1.6, 1.0, -0.3],
+    ];
+    let brookMask = 0.0;
+    for (const [ax, az, bx, bz, h0, h1] of brookLegs) {
+      const seg = maupitiDistToSeg(x, z, ax, az, bx, bz);
+      if (seg.d < 4.2) {
+        const m = 1.0 - smoothstep(1.5, 4.2, seg.d);
+        if (m > brookMask) {
+          brookMask = m;
+          h = lerp(h, lerp(h0, h1, seg.t), m * 0.92);
+        }
+      }
+    }
+    const ravineMask = 0.0;
+
     const slopeHint = cragDist < 21.0 || crag2Dist < 17.0 ? 1.0 : 0.0;
     let zone = 'foothill';
     if (h < 0.05) zone = 'lagoon';
@@ -930,7 +951,7 @@ function evalMaupitiPoint(x, z) {
     else if (u > 0.89 && backCliffMask < 0.45 && h < 2.4) zone = 'beach';
     else if (h > 28.0 && dCircle < 16.0) zone = 'bluff';
 
-    return { h, zone, spireHint: slopeHint, backCliff: backCliffMask };
+    return { h, zone, spireHint: slopeHint, backCliff: backCliffMask, brookMask };
   }
 
   // Organic Barrier Reef Lagoon + Ring of Outer Coral Motu Islets
@@ -1017,7 +1038,12 @@ function buildMaupitiAssembly() {
       }
       const rockT = smoothstep(0.65, 1.45, slope);
       const lush = mixRgb(colFoothillGreen, colValleyLush, smoothstep(6.0, 26.0, s.h));
-      return mixRgb(lush, colFortressBasalt, rockT * 0.88);
+      let c = mixRgb(lush, colFortressBasalt, rockT * 0.88);
+      if (s.brookMask > 0.04) {
+        const wetBank = mixRgb(colValleyLush, colFortressBasalt, 0.58);
+        c = mixRgb(c, wetBank, smoothstep(0.1, 0.72, s.brookMask) * 0.82);
+      }
+      return c;
     },
   });
 
@@ -1097,15 +1123,31 @@ function buildMaupitiAssembly() {
     group.add(stack);
   }
 
-  // Plunging Cascade Waterfall hugging Mount Teurafa'atiu's sheer basalt cliff face into the gorge
-  addWaterfallCascade(group, trackMat, {
-    x: -20.8,
-    y: 17.1,
-    z: 46.5,
-    width: 2.6,
-    height: 31.3,
-    rotY: 0.92,
-    tiltX: -0.612,
+  // Modest hillside mossy spring & slender meandering village creek flowing to Te Ava Onoiau bay
+  addTerrainWaterfallAndCreek(group, trackMat, {
+    evalGroundY: (gx, gz) => evalMaupitiPoint(gx, gz).h,
+    springHead: {
+      x: 34.5,
+      z: 4.8,
+      radius: 1.9,
+      outDirX: 0.95,
+      outDirZ: 0.08,
+    },
+    creek: {
+      waypoints: [
+        [35.2, 4.8, 1.3],
+        [40.2, 5.1, 1.45],
+        [45.6, 3.6, 1.55],
+        [50.6, 1.6, 1.65],
+        [55.5, -0.4, 1.85],
+        [60.8, -1.6, 2.3],
+      ],
+      steppingStoneCrossing: [52.6, 0.7, 0.93, -0.36, 1.85],
+      stoneStep: 5,
+    },
+    calmness: 0.42,
+    boulderScale: 0.66,
+    seed: 109,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)
@@ -1125,6 +1167,9 @@ function buildMaupitiAssembly() {
     { x: ciCx, z: ciCz, r: 12.5 },
     { x: mid1Cx, z: mid1Cz, r: 5.5 },
     { x: mid2Cx, z: mid2Cz, r: 5.5 },
+    { x: 30.0, z: 4.2, r: 8.0 },
+    { x: 42.0, z: 3.0, r: 7.5 },
+    { x: 53.0, z: 0.4, r: 4.5 },
   ];
   const maupitiIsClear = (px, pz) => {
     for (const bz of maupitiClearZones) {

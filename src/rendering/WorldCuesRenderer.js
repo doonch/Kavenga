@@ -30,6 +30,7 @@ import {
   getIslandShoreRadiusM,
   hasDetailedIslandModel,
 } from './IslandTerrainBuilder.js';
+import { updateSharedFoliageWindTime } from './ProceduralTextures.js';
 
 function clamp01(v) {
   return Math.max(0.0, Math.min(1.0, v));
@@ -2511,6 +2512,7 @@ export class WorldCuesRenderer {
     // -----------------------------------------------------------------------
     // 2. Concentric Island Beacons (persistent per-island slots with smooth fade & rise)
     // -----------------------------------------------------------------------
+    updateSharedFoliageWindTime(elapsedSec);
     const r1 = Math.max(0.5, oceanSim.ringRadii.ring1);
     const r2 = Math.max(0.35, oceanSim.ringRadii.ring2);
     const r3 = Math.max(0.25, oceanSim.ringRadii.ring3);

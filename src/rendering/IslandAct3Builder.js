@@ -32,7 +32,6 @@ import {
   addRegionalHuts,
   addStarStoneCircle,
   addTimberPier,
-  addWaterfallCascade,
   arcMask,
   buildPolarTerrainGeometry,
   clamp01,
@@ -53,6 +52,7 @@ import {
   createSculptedTridacnaAltarGroup,
   createVillageHearthGroup,
 } from './IslandPropsBuilder.js';
+import { addTerrainWaterfallAndCreek } from './IslandWaterFeaturesBuilder.js';
 
 // ============================================================================
 // 1. KAUA'I — 14-Pleat Na Pali Cathedral Razor-Cliffs & High Crag Pa Sanctuary
@@ -164,10 +164,38 @@ function evalKauaiPoint(x, z) {
     h = lerp(h, 22.5, 1.0 - smoothstep(5.6, 7.8, dCircle));
   }
 
+  // Sculpted horseshoe-bend Na Pali highland creek curving across the lush sunken meadow to Black-Sand Cove
+  const kauaiCreekLegs = [
+    [17.2, 8.5, 22.0, 1.5, 2.5, 2.0],
+    [22.0, 1.5, 28.5, -4.2, 2.0, 1.65],
+    [28.5, -4.2, 37.5, -0.5, 1.65, 1.35],
+    [37.5, -0.5, 45.5, 4.4, 1.35, 1.05],
+    [45.5, 4.4, 54.5, 1.8, 1.05, 0.5],
+    [54.5, 1.8, 63.0, 0.4, 0.5, -0.45],
+  ];
+  let creekBed = 0.0;
+  for (const [ax, az, bx, bz, h0, h1] of kauaiCreekLegs) {
+    const seg = kauaiDistToSeg(x, z, ax, az, bx, bz);
+    if (seg.d < 5.6) {
+      const m = 1.0 - smoothstep(2.0, 5.6, seg.d);
+      if (m > creekBed) {
+        creekBed = m;
+        h = lerp(h, lerp(h0, h1, seg.t), m * 0.95);
+      }
+    }
+  }
+  // Wet volcanic basalt cliff chute behind the two-stage terraced Na Pali waterfall
+  const chuteSeg = kauaiDistToSeg(x, z, -18.0, 16.0, 17.2, 8.5);
+  if (chuteSeg.d < 4.5) {
+    const cm = 1.0 - smoothstep(1.7, 4.5, chuteSeg.d);
+    if (cm > creekBed) creekBed = cm;
+  }
+
   return {
     h,
     pleat: pleatWave * pleatEnv,
     isBlackCove: Math.abs(theta - 0.04) < 0.45 && u > 0.78,
+    creekBed,
   };
 }
 
@@ -196,6 +224,9 @@ function buildKauaiAssembly() {
       const redStreak = Math.max(0.0, Math.sin(7.0 * theta + 1.1)) * smoothstep(0.95, 1.75, slope);
       rgb = mixRgb(rgb, colRedDirt, redStreak * 0.48);
       rgb = mixRgb(rgb, colDarkBasalt, smoothstep(1.05, 1.95, slope) * 0.82);
+      if (s.creekBed > 0.05) {
+        rgb = mixRgb(rgb, colDarkBasalt, smoothstep(0.15, 0.65, s.creekBed) * 0.88);
+      }
       return rgb;
     },
   });
@@ -227,24 +258,39 @@ function buildKauaiAssembly() {
     foamOffset: 1.5,
   });
 
-  // Twin Weeping Wai'ale'ale Highland Waterfalls hugging the sheer pleated cliff walls
-  addWaterfallCascade(group, trackMat, {
-    x: -8.7,
-    y: 40.2,
-    z: 17.9,
-    width: 2.0,
-    height: 38.0,
-    rotY: 1.898,
-    tiltX: -0.494,
-  });
-  addWaterfallCascade(group, trackMat, {
-    x: -5.4,
-    y: 28.3,
-    z: -15.5,
-    width: 1.9,
-    height: 24.4,
-    rotY: 1.289,
-    tiltX: -0.83,
+  // Two-stage terraced Wai'ale'ale Na Pali cascade feeding a sweeping horseshoe-bend highland creek
+  addTerrainWaterfallAndCreek(group, trackMat, {
+    evalGroundY: (gx, gz) => evalKauaiPoint(gx, gz).h,
+    falls: [
+      {
+        waypoints: [
+          [-18.0, 16.0, 1.55],
+          [-9.0, 14.5, 1.9],
+          [0.0, 12.5, 2.35],
+          [9.0, 10.5, 2.8],
+          [16.8, 8.7, 3.2],
+        ],
+        poolCenter: [17.4, 8.3],
+        poolRadius: 3.7,
+        mistRadius: 2.9,
+      },
+    ],
+    creek: {
+      waypoints: [
+        [17.5, 8.0, 2.5],
+        [22.0, 1.5, 2.75],
+        [28.5, -4.2, 3.0],
+        [37.5, -0.5, 3.1],
+        [45.5, 4.4, 3.25],
+        [54.5, 1.8, 3.65],
+        [62.5, 0.4, 4.4],
+      ],
+      steppingStoneCrossing: [46.5, 4.1, 0.94, -0.32, 3.3],
+      stoneStep: 4,
+    },
+    calmness: 0.34,
+    boulderScale: 0.9,
+    seed: 419,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)
@@ -262,6 +308,10 @@ function buildKauaiAssembly() {
     { x: elCx, z: elCz, r: 10.0 },
     { x: ciCx, z: ciCz, r: 12.5 },
     { x: midCx, z: midCz, r: 5.5 },
+    { x: 24.0, z: 8.8, r: 5.0 },
+    { x: 24.0, z: -2.0, r: 5.0 },
+    { x: 35.0, z: 4.2, r: 5.5 },
+    { x: 47.0, z: 4.4, r: 5.0 },
   ];
   const kauaiIsClear = (px, pz) => {
     for (const bz of kauaiClearZones) {
@@ -498,8 +548,48 @@ function evalOahuPoint(x, z) {
     h = lerp(h, -1.6, smoothstep(0.08, 0.55, moorCove));
   }
 
+  // Long, calm windward Ko'olau Pali coastal-plain river & twin Miro-forest tributaries -> Kane'ohe Lagoon
+  const oahuRiverLegs = [
+    // North Konahuanui Pali tributary
+    [-10.0, 10.4, 0.0, 10.8, 8.2, 7.2],
+    [0.0, 10.8, 10.0, 8.6, 7.2, 6.2],
+    [10.0, 8.6, 20.0, 4.8, 6.2, 5.1],
+    // South Central Pali tributary
+    [-9.5, -1.5, 1.0, -2.2, 7.8, 6.9],
+    [1.0, -2.2, 11.0, 0.8, 6.9, 6.0],
+    [11.0, 0.8, 20.0, 4.8, 6.0, 5.1],
+    // Broad Miro-forest main stream gliding between Malia's Village & Manu's Hamlet to the turquoise bay
+    [20.0, 4.8, 31.0, 6.2, 5.1, 3.8],
+    [31.0, 6.2, 42.0, 3.2, 3.8, 2.3],
+    [42.0, 3.2, 51.5, 1.2, 2.3, 1.1],
+    [51.5, 1.2, 59.5, 2.2, 1.1, 0.35],
+    [59.5, 2.2, 66.0, 3.0, 0.35, -0.5],
+  ];
+  let riverBed = 0.0;
+  for (const [ax, az, bx, bz, h0, h1] of oahuRiverLegs) {
+    const seg = kauaiDistToSeg(x, z, ax, az, bx, bz);
+    if (seg.d < 5.6) {
+      const m = 1.0 - smoothstep(2.0, 5.6, seg.d);
+      if (m > riverBed) {
+        riverBed = m;
+        h = lerp(h, lerp(h0, h1, seg.t), m * 0.94);
+      }
+    }
+  }
+  // Wet volcanic Pali chutes behind the twin windward escarpment falls
+  for (const [ax, az, bx, bz] of [
+    [-31.0, 14.0, -10.0, 10.4],
+    [-29.0, -3.0, -9.5, -1.5],
+  ]) {
+    const seg = kauaiDistToSeg(x, z, ax, az, bx, bz);
+    if (seg.d < 4.4) {
+      const cm = 1.0 - smoothstep(1.7, 4.4, seg.d);
+      if (cm > riverBed) riverBed = cm;
+    }
+  }
+
   const miroZone = clamp01(gaussian2D(x, z, 28.0, 22.0, 18.0, 20.0, 0.15));
-  return { h, paliFlute, miroZone, inBay: false };
+  return { h, paliFlute, miroZone, inBay: false, riverBed };
 }
 
 function buildOahuAssembly() {
@@ -530,6 +620,9 @@ function buildOahuAssembly() {
       let rgb = mixRgb(colPaliGreen, colPaliRib, s.paliFlute * 0.7);
       rgb = mixRgb(rgb, colMiroForest, s.miroZone * 0.65);
       rgb = mixRgb(rgb, colCliffGrey, smoothstep(1.05, 1.95, slope) * 0.76);
+      if (s.riverBed > 0.05) {
+        rgb = mixRgb(rgb, colCliffGrey, smoothstep(0.15, 0.65, s.riverBed) * 0.86);
+      }
       return rgb;
     },
   });
@@ -566,24 +659,63 @@ function buildOahuAssembly() {
   );
   addOrganicBarrierReefArc(group, reefMat, foamMat, oahuReefR, 0.14, Math.PI * 2.0 - 0.26, 84);
 
-  // Twin misty Ko'olau Pali windward waterfalls (hugging the Pali cliff facing the bay)
-  addWaterfallCascade(group, trackMat, {
-    x: -20.9,
-    y: 32.6,
-    z: 21.6,
-    width: 2.0,
-    height: 37.2,
-    rotY: 2.081,
-    tiltX: -0.386,
-  });
-  addWaterfallCascade(group, trackMat, {
-    x: -21.0,
-    y: 36.6,
-    z: -20.5,
-    width: 1.9,
-    height: 50.6,
-    rotY: 1.631,
-    tiltX: -0.364,
+  // Twin lofty Ko'olau Pali windward mist-falls feeding a long calm coastal-plain river to Kane'ohe Bay
+  addTerrainWaterfallAndCreek(group, trackMat, {
+    evalGroundY: (gx, gz) => evalOahuPoint(gx, gz).h,
+    falls: [
+      {
+        waypoints: [
+          [-31.0, 14.0, 1.4],
+          [-24.0, 12.8, 1.8],
+          [-17.0, 11.6, 2.3],
+          [-10.4, 10.5, 2.9],
+        ],
+        poolCenter: [-10.0, 10.4],
+        poolRadius: 3.4,
+        mistRadius: 3.0,
+      },
+      {
+        waypoints: [
+          [-29.0, -3.0, 1.35],
+          [-22.5, -2.5, 1.75],
+          [-16.0, -2.0, 2.25],
+          [-9.8, -1.6, 2.8],
+        ],
+        poolCenter: [-9.5, -1.5],
+        poolRadius: 3.2,
+        mistRadius: 2.8,
+      },
+    ],
+    creeks: [
+      {
+        isTributary: true,
+        waypoints: [
+          [-10.0, 10.4, 2.2],
+          [0.0, 10.8, 2.4],
+          [10.0, 8.6, 2.55],
+          [20.0, 4.8, 2.75],
+        ],
+        stoneStep: 6,
+      },
+      {
+        waypoints: [
+          [-9.5, -1.5, 2.15],
+          [1.0, -2.2, 2.35],
+          [11.0, 0.8, 2.55],
+          [20.0, 4.8, 3.2],
+          [31.0, 6.2, 3.5],
+          [42.0, 3.2, 3.7],
+          [51.5, 1.2, 4.0],
+          [59.5, 2.2, 4.6],
+          [65.5, 3.0, 5.4],
+        ],
+        steppingStoneCrossing: [43.5, 2.8, 0.96, -0.26, 3.8],
+        stoneStep: 5,
+      },
+    ],
+    calmness: 0.62,
+    boulderScale: 0.82,
+    seed: 523,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)
@@ -599,6 +731,10 @@ function buildOahuAssembly() {
     { x: huCx, z: huCz, r: 9.0 },
     { x: elCx, z: elCz, r: 9.0 },
     { x: ciCx, z: ciCz, r: 12.5 },
+    { x: 18.0, z: 5.5, r: 6.5 },
+    { x: 31.0, z: 6.2, r: 6.0 },
+    { x: 43.0, z: 2.8, r: 5.5 },
+    { x: 52.0, z: 1.2, r: 5.0 },
   ];
   const oahuIsClear = (px, pz) => {
     for (const bz of oahuClearZones) {
