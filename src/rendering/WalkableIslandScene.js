@@ -121,6 +121,7 @@ export class WalkableIslandScene {
     this._marchWindYawRad = 0.52;
     this.builtIslandId = null;
     this.islandLife = null;
+    this.resolvedMooredCanoe = null;
     this._trailSamples = [];
     this._shoreSunDir = new THREE.Vector3(0.4, 0.72, -0.55).normalize();
     this._projTmp = new THREE.Vector3();
@@ -164,6 +165,7 @@ export class WalkableIslandScene {
     this.marchingClouds = [];
     this.dyeBannerMat = null;
     this.detailedAssembly = null;
+    this.resolvedMooredCanoe = null;
     this._trailSamples = [];
   }
 
@@ -352,6 +354,10 @@ export class WalkableIslandScene {
     // 2. Bake walkable ground heightmap directly from canonical terrain triangles
     this._bakeHeightGridFromCanonicalAssembly(asm.group);
 
+    // 2b. Resolve a 100%-unobstructed open-water mooring for the full 16.4m x 6.0m Vaka
+    //     so neither prow, stern, nor crossbeam ever clips into sand, cliffs, reefs, or piers
+    this.resolvedMooredCanoe = this._resolveClearMooredCanoePose(asm.group);
+
     // 3. Crown island with its stationary peak cumulus 30m above the island's true high point
     let peakCloudMesh = null;
     if (islDef?.hasPeakCloud) {
@@ -375,10 +381,13 @@ export class WalkableIslandScene {
     this._buildPoiMarkersAndAshoreProps(resolvedId);
 
     // 4b. Mount Walk-Only Living Island Layer (Phases 1-3: instanced flora, village huts, GPU wildlife)
+    const lifeSpec = this.resolvedMooredCanoe
+      ? { ...this.spec, mooredCanoe: this.resolvedMooredCanoe }
+      : this.spec;
     this.islandLife = buildWalkableIslandLife({
       islandId: resolvedId,
       islDef,
-      spec: this.spec,
+      spec: lifeSpec,
       detailedAssembly: asm,
       getGroundHeight: (x, z) => this.getGroundHeight(x, z),
       obstacles: this.obstacles,
@@ -738,8 +747,8 @@ export class WalkableIslandScene {
     });
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xff9d3b });
 
-    const mc = this.spec.mooredCanoe;
-    this.obstacles.push({ x: mc.x, z: mc.z, r: 4.0 });
+    const mc = this.resolvedMooredCanoe || this.spec.mooredCanoe;
+    this.obstacles.push({ x: mc.x, z: mc.z, r: 4.5 });
 
     const tMat = (m) => m;
     const addKukuiTorch = (x, z, height = 1.65) => {
@@ -1165,7 +1174,7 @@ export class WalkableIslandScene {
   _findPerchSpots(maxSpots = 6, scanRange = null) {
     const spots = [];
     const pois = this.spec?.pois || [];
-    const mc = this.spec?.mooredCanoe;
+    const mc = this.resolvedMooredCanoe || this.spec?.mooredCanoe;
     const minSpacingSq = 36.0; // >= 6m between perch spots
     const minZ = scanRange?.minZ ?? 12.0;
     const maxZ = scanRange?.maxZ ?? 74.0;
@@ -1730,10 +1739,227 @@ export class WalkableIslandScene {
     }
   }
 
+  /**
+   * Computes a collision-free open-water mooring pose `{ x, z, yawRad, baseY }` for the
+   * full 16.4m x 6.0m double-hulled voyaging canoe (`VakaRenderer`) so the entire vessel
+   * floats visibly clear of beaches, cliffs, coral motus, piers, and anchored outriggers.
+   */
+  _resolveClearMooredCanoePose(assemblyGroup) {
+    const nominal = this.spec?.mooredCanoe || { x: 0, z: 68, yawRad: 2.54 };
+    const x0 = nominal.x;
+    const z0 = nominal.z;
+    const landingPoi = this.spec?.pois?.find((p) => p.kind === 'canoe') || this.spec?.initialSpawn;
+
+    // Collect solid shore prop bounding boxes (piers, outriggers, rocks, motus, sea-stacks)
+    // AND any large solid barrier-reef ring meshes (>85m span) for exact downward raycast clearance!
+    const propBoxes = [];
+    const largeSolidMeshes = [];
+    if (assemblyGroup) {
+      assemblyGroup.updateMatrixWorld(true);
+      let terrainMesh = null;
+      let maxVerts = 0;
+      assemblyGroup.traverse((obj) => {
+        if (
+          obj.isMesh &&
+          !obj.isInstancedMesh &&
+          obj.geometry?.index &&
+          obj.geometry?.getAttribute('color') &&
+          !obj.userData?.isSurfEffect
+        ) {
+          const cnt = obj.geometry.getAttribute('position')?.count || 0;
+          if (cnt > maxVerts) {
+            maxVerts = cnt;
+            terrainMesh = obj;
+          }
+        }
+      });
+
+      const box = new THREE.Box3();
+      const sz = new THREE.Vector3();
+      const pad = 1.1;
+      const pushBox = (b, sourceMesh = null) => {
+        b.getSize(sz);
+        // Ignore tiny decorative underwater objects far below sea surface
+        if (b.max.y < -0.5) return;
+        // Huge outer circular barrier-reef rings (> 85m span) cannot use a single AABB;
+        // keep them in `largeSolidMeshes` so winning candidates raycast cleanly against the actual ring!
+        if (sz.x > 85.0 || sz.z > 85.0) {
+          if (sourceMesh && b.max.y > -0.25 && !largeSolidMeshes.includes(sourceMesh)) {
+            largeSolidMeshes.push(sourceMesh);
+          }
+          return;
+        }
+        // Only keep props reasonably close to the mooring area
+        const cx = (b.min.x + b.max.x) * 0.5;
+        const cz = (b.min.z + b.max.z) * 0.5;
+        if (Math.hypot(cx - x0, cz - z0) > 65.0) return;
+        propBoxes.push({
+          minX: b.min.x - pad,
+          maxX: b.max.x + pad,
+          minZ: b.min.z - pad,
+          maxZ: b.max.z + pad,
+        });
+      };
+
+      const iMat = new THREE.Matrix4();
+      const wMat = new THREE.Matrix4();
+      assemblyGroup.traverse((obj) => {
+        if (!obj.isMesh || obj === terrainMesh) return;
+        if (obj.userData?.isSurfEffect || obj.material?.depthWrite === false) return;
+        if (Array.isArray(obj.userData?.propBoxes)) {
+          for (const pb of obj.userData.propBoxes) {
+            box.min.set(pb.minX, pb.minY, pb.minZ);
+            box.max.set(pb.maxX, pb.maxY, pb.maxZ);
+            box.applyMatrix4(obj.matrixWorld);
+            pushBox(box, obj);
+          }
+          return;
+        }
+        if (!obj.geometry?.boundingBox) obj.geometry?.computeBoundingBox();
+        if (!obj.geometry?.boundingBox) return;
+        if (obj.isInstancedMesh) {
+          for (let i = 0; i < obj.count; i += 1) {
+            obj.getMatrixAt(i, iMat);
+            wMat.multiplyMatrices(obj.matrixWorld, iMat);
+            box.copy(obj.geometry.boundingBox).applyMatrix4(wMat);
+            pushBox(box, obj);
+          }
+        } else {
+          box.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+          pushBox(box, obj);
+        }
+      });
+    }
+
+    // Seaward vector pointing away from landing beach toward open ocean
+    let seaX = landingPoi ? x0 - landingPoi.x : 0.0;
+    let seaZ = landingPoi ? z0 - landingPoi.z : 1.0;
+    const seaLen = Math.hypot(seaX, seaZ);
+    if (seaLen > 1.0) {
+      seaX /= seaLen;
+      seaZ /= seaLen;
+    } else {
+      // Fallback: radially outward from island center
+      const rLen = Math.max(1.0, Math.hypot(x0, z0));
+      seaX = x0 / rLen;
+      seaZ = z0 / rLen;
+    }
+    const tanX = -seaZ;
+    const tanZ = seaX;
+    // Broadside orientation parallel to shoreline displays the entire 16.4m canoe profile cleanly!
+    const broadsideA = Math.atan2(tanX, tanZ);
+    const broadsideB = broadsideA + Math.PI;
+
+    const candidateYaws = [
+      { yaw: broadsideA, pen: 0.0 },
+      { yaw: broadsideB, pen: 0.1 },
+      { yaw: broadsideA + 0.3, pen: 0.45 },
+      { yaw: broadsideA - 0.3, pen: 0.45 },
+      { yaw: broadsideB + 0.3, pen: 0.55 },
+      { yaw: broadsideB - 0.3, pen: 0.55 },
+      { yaw: nominal.yawRad, pen: 1.2 },
+    ];
+
+    // Full Vaka footprint sample grid: bow finial (-8.6m) to stern finial (+7.8m), crossbeams (+-3.0m) + margin
+    const sampleLz = [-9.0, -6.0, -3.0, 0.0, 3.0, 5.8, 8.2];
+    const sampleLx = [-3.3, -1.6, 0.0, 1.6, 3.3];
+    const reefRay = largeSolidMeshes.length ? new THREE.Raycaster() : null;
+    const reefOrigin = new THREE.Vector3();
+    const reefDown = new THREE.Vector3(0, -1, 0);
+
+    const evalCandidate = (cx, cz, yawRad, maxAllowedGroundY) => {
+      const cy = Math.cos(yawRad);
+      const sy = Math.sin(yawRad);
+      let maxGroundY = -99.0;
+      for (let iz = 0; iz < sampleLz.length; iz += 1) {
+        const lz = sampleLz[iz];
+        for (let ix = 0; ix < sampleLx.length; ix += 1) {
+          const lx = sampleLx[ix];
+          const wx = cx + lx * cy + lz * sy;
+          const wz = cz - lx * sy + lz * cy;
+          const gy = this.getGroundHeight(wx, wz);
+          if (gy > maxGroundY) maxGroundY = gy;
+          if (gy > maxAllowedGroundY) return { clear: false, propHit: false, maxGroundY };
+          for (let p = 0; p < propBoxes.length; p += 1) {
+            const b = propBoxes[p];
+            if (wx >= b.minX && wx <= b.maxX && wz >= b.minZ && wz <= b.maxZ) {
+              return { clear: false, propHit: true, maxGroundY };
+            }
+          }
+        }
+      }
+      // Only raycast against large barrier-reef ring meshes when terrain + small props already passed!
+      if (reefRay) {
+        for (let iz = 0; iz < sampleLz.length; iz += 2) {
+          const lz = sampleLz[iz];
+          for (let ix = 0; ix < sampleLx.length; ix += 2) {
+            const lx = sampleLx[ix];
+            const wx = cx + lx * cy + lz * sy;
+            const wz = cz - lx * sy + lz * cy;
+            reefOrigin.set(wx, 40.0, wz);
+            reefRay.set(reefOrigin, reefDown);
+            const hits = reefRay.intersectObjects(largeSolidMeshes, false);
+            if (hits.length && hits[0].point.y > maxAllowedGroundY) {
+              return { clear: false, propHit: true, maxGroundY: hits[0].point.y };
+            }
+          }
+        }
+      }
+      return { clear: true, propHit: false, maxGroundY };
+    };
+
+    const searchPass = (maxAllowedGroundY, maxSeaStep) => {
+      let best = null;
+      const latSteps = [0, -3, 3, -6, 6, -10, 10, -14, 14, -18, 18];
+      for (let sea = -1.5; sea <= maxSeaStep; sea += 1.5) {
+        for (let li = 0; li < latSteps.length; li += 1) {
+          const lat = latSteps[li];
+          const cx = x0 + seaX * sea + tanX * lat;
+          const cz = z0 + seaZ * sea + tanZ * lat;
+          const distFromNominal = Math.hypot(cx - x0, cz - z0);
+          if (best && distFromNominal >= best.score) continue;
+
+          for (let yi = 0; yi < candidateYaws.length; yi += 1) {
+            const { yaw, pen } = candidateYaws[yi];
+            const score = distFromNominal + pen + Math.abs(lat) * 0.25;
+            if (best && score >= best.score) continue;
+            const res = evalCandidate(cx, cz, yaw, maxAllowedGroundY);
+            if (res.clear) {
+              best = {
+                x: cx,
+                z: cz,
+                yawRad: yaw,
+                baseY: res.maxGroundY > -0.15 ? Math.max(0.0, res.maxGroundY + 0.16) : 0.0,
+                maxGroundY: res.maxGroundY,
+                score,
+              };
+            }
+          }
+        }
+      }
+      return best;
+    };
+
+    // Pass 1: Deep open water (ground <= -0.35m) near the landing cove
+    const deepNear = searchPass(-0.35, 30.0);
+    if (deepNear) return deepNear;
+
+    // Pass 2: Deep open water further seaward (up to 64m, e.g. wide outer reef/motu)
+    const deepFar = searchPass(-0.35, 64.0);
+    if (deepFar) return deepFar;
+
+    // Pass 3: Calm shallow turquoise lagoon water (below lagoon water surface y=0.255m, raised cleanly above sand)
+    const lagoonNear = searchPass(0.23, 36.0);
+    if (lagoonNear) return lagoonNear;
+
+    return { x: x0, z: z0, yawRad: broadsideA, baseY: 0.0, maxGroundY: 0.0 };
+  }
+
   _dockVakaAtLanding(elapsedSec, gameState) {
     if (!this.vakaRenderer?.root) return;
-    const mc = this.spec.mooredCanoe;
-    const gentleBob = Math.sin(elapsedSec * 1.45) * 0.035;
+    const mc = this.resolvedMooredCanoe || this.spec.mooredCanoe;
+    const baseY = mc.baseY ?? 0.0;
+    const gentleBob = baseY + Math.sin(elapsedSec * 1.45) * 0.035;
     const gentleRoll = Math.sin(elapsedSec * 1.1) * 0.014;
     this.vakaRenderer.root.visible = true;
     this.vakaRenderer.root.position.set(mc.x, gentleBob, mc.z);
