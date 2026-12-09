@@ -65,6 +65,7 @@ import {
 } from './simulation/oceanSim.js';
 import { AchievementsUI } from './ui/AchievementsUI.js';
 import { CanoeModalUI } from './ui/CanoeModalUI.js';
+import { CargoStowToastUI } from './ui/CargoStowToastUI.js';
 import { CrewSplashUI } from './ui/CrewSplashUI.js';
 import { ElderVigilPromptUI } from './ui/ElderVigilPromptUI.js';
 import { IslandHubUI } from './ui/IslandHubUI.js';
@@ -285,6 +286,13 @@ class KavengaApp {
           this.voiceEngine.play(pendingVoiceId);
         }
       },
+    });
+
+    this.cargoStowToastUI = new CargoStowToastUI({
+      anchorBtnEl: this.btnShoreCanoeModal,
+      onOpenCanoeModal: () => this.openCanoeModal(),
+      shouldDefer: () =>
+        Boolean(this.crewSplashRootEl && !this.crewSplashRootEl.classList.contains('hidden')),
     });
 
     this.onboardingTourUI = new OnboardingTourUI(this.onboardingRootEl, {
@@ -1497,6 +1505,9 @@ class KavengaApp {
     if (sanctuaryResult?.newlyUpgradedVakaTier === 3) {
       this._pendingPostCrewSplashVoiceId = sanctuaryResult?.voiceId || null;
       this.crewSplashUI.enqueueVakaUpgrade(3);
+    }
+    if (sanctuaryResult?.newlyGrantedCargo?.length > 0) {
+      this.cargoStowToastUI.enqueue(sanctuaryResult.newlyGrantedCargo);
     }
     this.achievementsManager.evaluateAshoreState(
       this.gameState,
