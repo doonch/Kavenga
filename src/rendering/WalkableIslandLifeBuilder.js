@@ -4988,3 +4988,188 @@ export function createWalkableLifeShowcaseAsset(assetId) {
 
   return { group, update: updateFn };
 }
+
+/**
+ * Lightweight GPU-animated seabird flock & coastal beach-crab layer for aerial
+ * island flyovers (`islands_demo.html`). Reuses the canonical per-island seabird
+ * species geometry (`white_tern`, `brown_booby`, `red_kura`, `sooty_tern`) and
+ * sculpted coastal shore-crab geometry without mounting full walkable undergrowth.
+ */
+export function createFlyoverWildlifeLayer({
+  islandId,
+  birdSpecies = 'white_tern',
+  shoreRadiusM = 64.0,
+  birdCount = 5,
+  crabCount = 3,
+  sampleBeachHeight = null,
+} = {}) {
+  const geos = getSharedLifeGeometries();
+  const group = new THREE.Group();
+  group.name = `flyover_wildlife_${islandId || 'island'}`;
+
+  const rng = makeRng(hashString(`flyover_wild_${islandId || 'island'}`));
+  const timeUniform = { value: 0.0 };
+  const ownedGeos = [];
+  const ownedMats = [];
+
+  const dummyPos = new THREE.Vector3();
+  const dummyQuat = new THREE.Quaternion();
+  const dummyScale = new THREE.Vector3();
+  const dummyEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const dummyMat = new THREE.Matrix4();
+
+  // 1. Canonical species seabird flock wheeling across the front landing face & lagoon
+  const resolvedSpecies = geos.birdGeoBySpecies[birdSpecies] ? birdSpecies : 'white_tern';
+  const resolvedBirdCount = Math.max(1, Math.min(6, birdCount));
+  const birdInstGeo = geos.birdGeoBySpecies[resolvedSpecies].clone();
+  ownedGeos.push(birdInstGeo);
+  const birdAnimArr = new Float32Array(resolvedBirdCount * 3);
+  const birdMat = createGpuAnimatedWildlifeMaterial({
+    mode: 'bird',
+    timeUniform,
+    roughness: 0.66,
+  });
+  ownedMats.push(birdMat);
+
+  const birdInst = new THREE.InstancedMesh(birdInstGeo, birdMat, resolvedBirdCount);
+  birdInst.name = `flyover_birds_${resolvedSpecies}`;
+  birdInst.frustumCulled = false;
+
+  const birdEntries = [];
+  const isLargerBird = resolvedSpecies === 'brown_booby' || resolvedSpecies === 'red_kura';
+  for (let i = 0; i < resolvedBirdCount; i += 1) {
+    const cluster = i % 3;
+    const cx = (cluster - 1) * (shoreRadiusM * 0.42) + (rng() - 0.5) * 18.0;
+    const cz = shoreRadiusM * (0.35 + rng() * 0.55);
+    const rx = 14.0 + rng() * 24.0;
+    const rz = 12.0 + rng() * 20.0;
+    const baseY = 12.0 + rng() * 22.0;
+    const spd = (0.38 + rng() * 0.34) * (i % 2 === 0 ? 1 : -1);
+    const phase = rng() * Math.PI * 2.0;
+    const sc = (isLargerBird ? 1.75 : 1.55) + rng() * 0.55;
+    birdEntries.push({ cx, cz, rx, rz, baseY, spd, phase, sc, bobAmp: 1.2 + rng() * 1.6 });
+
+    birdAnimArr[i * 3] = rng() * Math.PI * 2.0;
+    birdAnimArr[i * 3 + 1] = (isLargerBird ? 6.2 : 7.8) + rng() * 1.6;
+    birdAnimArr[i * 3 + 2] = 0.68 + rng() * 0.16;
+  }
+  birdInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(birdAnimArr, 3));
+  group.add(birdInst);
+
+  // 2. Scurrying coastal beach crabs along the front (+Z) sandy shoreline
+  const crabEntries = [];
+  let crabInst = null;
+  const maxCrabs = Math.max(0, Math.min(4, crabCount));
+  if (typeof sampleBeachHeight === 'function') {
+    for (let attempt = 0; attempt < 260 && crabEntries.length < maxCrabs; attempt += 1) {
+      // Focus on the front landing hemisphere (-65 deg .. +65 deg around +Z)
+      const theta = (rng() - 0.5) * 2.25;
+      const r = shoreRadiusM * (0.48 + rng() * 0.56);
+      const x = Math.sin(theta) * r;
+      const z = Math.cos(theta) * r;
+      const y = sampleBeachHeight(x, z);
+      if (y === null || y < 0.18 || y > 2.8) continue;
+
+      const tangentX = Math.cos(theta);
+      const tangentZ = -Math.sin(theta);
+      const range = 1.6 + rng() * 2.4;
+      const yNeg = sampleBeachHeight(x - tangentX * range, z - tangentZ * range);
+      const yPos = sampleBeachHeight(x + tangentX * range, z + tangentZ * range);
+      crabEntries.push({
+        homeX: x,
+        homeZ: z,
+        baseY: y,
+        yNeg: yNeg !== null && yNeg >= 0.12 && yNeg <= 3.0 ? yNeg : y,
+        yPos: yPos !== null && yPos >= 0.12 && yPos <= 3.0 ? yPos : y,
+        dirX: tangentX,
+        dirZ: tangentZ,
+        range,
+        speed: 0.75 + rng() * 0.65,
+        phase: rng() * Math.PI * 2.0,
+        sc: 2.3 + rng() * 0.7,
+      });
+    }
+  }
+
+  if (crabEntries.length > 0) {
+    const crabInstGeo = geos.crabGeo.clone();
+    ownedGeos.push(crabInstGeo);
+    const crabAnimArr = new Float32Array(crabEntries.length * 3);
+    const crabMat = createGpuAnimatedWildlifeMaterial({
+      mode: 'crab',
+      timeUniform,
+      roughness: 0.56,
+    });
+    ownedMats.push(crabMat);
+
+    crabInst = new THREE.InstancedMesh(crabInstGeo, crabMat, crabEntries.length);
+    crabInst.name = 'flyover_beach_crabs';
+    crabInst.frustumCulled = false;
+
+    for (let i = 0; i < crabEntries.length; i += 1) {
+      crabAnimArr[i * 3] = crabEntries[i].phase;
+      crabAnimArr[i * 3 + 1] = 15.0 + rng() * 3.5;
+      crabAnimArr[i * 3 + 2] = 0.85;
+    }
+    crabInstGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(crabAnimArr, 3));
+    group.add(crabInst);
+  }
+
+  const update = (elapsedSec) => {
+    timeUniform.value = elapsedSec;
+
+    for (let i = 0; i < birdEntries.length; i += 1) {
+      const b = birdEntries[i];
+      const ang = b.phase + elapsedSec * b.spd;
+      const x = b.cx + Math.cos(ang) * b.rx;
+      const z = b.cz + Math.sin(ang) * b.rz;
+      const vx = -Math.sin(ang) * b.rx * b.spd;
+      const vz = Math.cos(ang) * b.rz * b.spd;
+      const y = b.baseY + Math.sin(elapsedSec * 0.9 + b.phase) * b.bobAmp;
+      const yaw = Math.atan2(-vx, -vz);
+      const bank = b.spd > 0 ? -0.26 : 0.26;
+      const pitch = Math.cos(elapsedSec * 0.9 + b.phase) * 0.08;
+
+      dummyMat.compose(
+        dummyPos.set(x, y, z),
+        dummyQuat.setFromEuler(dummyEuler.set(pitch, yaw, bank)),
+        dummyScale.setScalar(b.sc)
+      );
+      birdInst.setMatrixAt(i, dummyMat);
+    }
+    birdInst.instanceMatrix.needsUpdate = true;
+
+    if (crabInst) {
+      for (let i = 0; i < crabEntries.length; i += 1) {
+        const c = crabEntries[i];
+        const s = Math.sin(elapsedSec * c.speed + c.phase);
+        const ds = Math.cos(elapsedSec * c.speed + c.phase);
+        const x = c.homeX + c.dirX * s * c.range;
+        const z = c.homeZ + c.dirZ * s * c.range;
+        const y =
+          s >= 0
+            ? c.baseY + (c.yPos - c.baseY) * s
+            : c.baseY + (c.yNeg - c.baseY) * -s;
+        const moveSign = ds >= 0 ? 1 : -1;
+        // Crab geometry walks sideways along local -X, so face perpendicular to travel
+        const yaw = Math.atan2(-(c.dirZ * moveSign), c.dirX * moveSign);
+
+        dummyMat.compose(
+          dummyPos.set(x, y + 0.04, z),
+          dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
+          dummyScale.setScalar(c.sc)
+        );
+        crabInst.setMatrixAt(i, dummyMat);
+      }
+      crabInst.instanceMatrix.needsUpdate = true;
+    }
+  };
+
+  const dispose = () => {
+    for (const g of ownedGeos) g.dispose();
+    for (const m of ownedMats) m.dispose();
+  };
+
+  update(0);
+  return { group, update, dispose };
+}
