@@ -1444,6 +1444,589 @@ function buildPigGeometry() {
   return pigGeo;
 }
 
+function setVillagerPartUv(geo, limbId, startFlex, endFlex, isCloth = false) {
+  const p = geo.getAttribute('position');
+  const uv = new Float32Array(p.count * 2);
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < p.count; i += 1) {
+    const y = p.getY(i);
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const span = Math.max(0.001, maxY - minY);
+  const clothOff = isCloth ? 10.0 : 0.0;
+  for (let i = 0; i < p.count; i += 1) {
+    const t = clamp((p.getY(i) - minY) / span, 0.0, 1.0);
+    // startFlex at top (t=1) or bottom (t=0) — caller passes (topFlex, bottomFlex) for limbs!
+    const flex = startFlex + (endFlex - startFlex) * (1.0 - t);
+    uv[i * 2] = limbId;
+    uv[i * 2 + 1] = clamp(flex, 0.0, 1.0) + clothOff;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+function buildStandingVillagerGeometry() {
+  // Proportioned ~1.68m Polynesian villager (facing -Z, standing firmly on y = 0).
+  // uv.x = limbId (0=pelvis/core, 1=L leg, 2=R leg, 3=L arm, 4=R arm, 5=head/upper torso)
+  // uv.y = flex [0..1] (+10.0 for pareu/malo/headband cloth tinted per-instance!)
+  const parts = [];
+  const skinCol = 0xa96f48;
+  const skinShade = 0x97603c;
+  const hairCol = 0x1e1815;
+  const eyeCol = 0x141110;
+  const leiCol = 0xf2ead6;
+  const sashCol = 0xeadbc0;
+
+  // 1. Draped Pareu / Malo waist wrap (cloth-tinted via instanceColor, uv.y += 10)
+  const pareu = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.165, 0.215, 0.50, 10),
+    0.0,
+    0.0,
+    0.0,
+    true
+  );
+  pareu.scale(1.06, 1.0, 0.82);
+  parts.push({
+    geo: pareu,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.69, 0.0),
+    colorRgb: 0xffffff,
+  });
+
+  // Woven pandanus/tapa waist sash band
+  const sash = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.172, 0.174, 0.075, 10),
+    0.0,
+    0.0,
+    0.0,
+    false
+  );
+  sash.scale(1.08, 1.0, 0.84);
+  parts.push({
+    geo: sash,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.93, 0.0),
+    colorRgb: sashCol,
+  });
+
+  // 2. Sculpted athletic torso, chest, shoulders & neck (limbId = 5 for breathing/sway)
+  const torso = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.185, 0.145, 0.44, 10),
+    5.0,
+    0.55,
+    0.05,
+    false
+  );
+  torso.scale(1.08, 1.0, 0.72);
+  parts.push({
+    geo: torso,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.16, 0.0),
+    colorRgb: skinCol,
+  });
+
+  const shoulders = setVillagerPartUv(
+    new THREE.SphereGeometry(0.155, 8, 6),
+    5.0,
+    0.55,
+    0.45,
+    false
+  );
+  shoulders.scale(1.52, 0.52, 0.82);
+  parts.push({
+    geo: shoulders,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.36, 0.0),
+    colorRgb: skinCol,
+  });
+
+  // Traditional shell-bead lei necklace
+  const lei = setVillagerPartUv(
+    new THREE.TorusGeometry(0.105, 0.018, 5, 12),
+    5.0,
+    0.6,
+    0.6,
+    false
+  );
+  lei.rotateX(Math.PI * 0.5 + 0.22);
+  parts.push({
+    geo: lei,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.385, -0.02),
+    colorRgb: leiCol,
+  });
+
+  const neck = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.052, 0.064, 0.11, 7),
+    5.0,
+    0.75,
+    0.6,
+    false
+  );
+  parts.push({
+    geo: neck,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.44, -0.005),
+    colorRgb: skinShade,
+  });
+
+  // 3. Sculpted Head, Nose, Glossy Eyes, Lush Polynesian Hair + Topknot + Tinted Headband
+  const head = setVillagerPartUv(
+    new THREE.SphereGeometry(0.108, 9, 7),
+    5.0,
+    1.0,
+    0.85,
+    false
+  );
+  head.scale(0.92, 1.08, 1.02);
+  parts.push({
+    geo: head,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.565, -0.01),
+    colorRgb: skinCol,
+  });
+
+  const nose = setVillagerPartUv(
+    new THREE.ConeGeometry(0.016, 0.036, 4),
+    5.0,
+    0.95,
+    0.95,
+    false
+  );
+  nose.rotateX(-Math.PI * 0.45);
+  parts.push({
+    geo: nose,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.555, -0.118),
+    colorRgb: skinShade,
+  });
+
+  const eye = setVillagerPartUv(
+    new THREE.SphereGeometry(0.013, 5, 4),
+    5.0,
+    0.96,
+    0.96,
+    false
+  );
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: eye,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.038, 1.578, -0.102),
+      colorRgb: eyeCol,
+    });
+  }
+
+  const hairCrown = setVillagerPartUv(
+    new THREE.SphereGeometry(0.116, 9, 6),
+    5.0,
+    1.0,
+    0.92,
+    false
+  );
+  hairCrown.scale(0.96, 0.94, 1.06);
+  parts.push({
+    geo: hairCrown,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.595, 0.014),
+    colorRgb: hairCol,
+  });
+
+  const topknot = setVillagerPartUv(
+    new THREE.SphereGeometry(0.052, 7, 5),
+    5.0,
+    1.0,
+    1.0,
+    false
+  );
+  topknot.scale(0.95, 0.85, 1.05);
+  parts.push({
+    geo: topknot,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.69, 0.045),
+    colorRgb: hairCol,
+  });
+
+  // Floral / braided tapa headband tinted by instanceColor
+  const headband = setVillagerPartUv(
+    new THREE.TorusGeometry(0.102, 0.016, 5, 12),
+    5.0,
+    0.98,
+    0.98,
+    true
+  );
+  headband.rotateX(Math.PI * 0.5 - 0.14);
+  parts.push({
+    geo: headband,
+    matrix: new THREE.Matrix4().makeTranslation(0, 1.622, -0.008),
+    colorRgb: 0xffffff,
+  });
+
+  // 4. Articulated Left (limbId=3) & Right (limbId=4) Arms & Hands
+  for (const side of [-1, 1]) {
+    const limbId = side < 0 ? 3.0 : 4.0;
+    const upperArm = setVillagerPartUv(
+      new THREE.CylinderGeometry(0.044, 0.038, 0.28, 6),
+      limbId,
+      0.0,
+      0.52,
+      false
+    );
+    parts.push({
+      geo: upperArm,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.228, 1.21, 0.0),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, 0, side * 0.12)),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: skinCol,
+    });
+    const foreArm = setVillagerPartUv(
+      new THREE.CylinderGeometry(0.036, 0.028, 0.26, 6),
+      limbId,
+      0.52,
+      0.95,
+      false
+    );
+    parts.push({
+      geo: foreArm,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.242, 0.96, -0.035),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.26, 0, side * -0.05)),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: skinShade,
+    });
+    const hand = setVillagerPartUv(
+      new THREE.SphereGeometry(0.033, 5, 4),
+      limbId,
+      0.95,
+      1.0,
+      false
+    );
+    hand.scale(0.85, 1.2, 0.72);
+    parts.push({
+      geo: hand,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.236, 0.82, -0.068),
+      colorRgb: skinCol,
+    });
+  }
+
+  // 5. Articulated Left (limbId=1) & Right (limbId=2) Legs & Bare Feet resting on y = 0
+  for (const side of [-1, 1]) {
+    const limbId = side < 0 ? 1.0 : 2.0;
+    const legUpper = setVillagerPartUv(
+      new THREE.CylinderGeometry(0.064, 0.052, 0.24, 6),
+      limbId,
+      0.22,
+      0.55,
+      false
+    );
+    parts.push({
+      geo: legUpper,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.095, 0.44, 0.0),
+      colorRgb: skinShade,
+    });
+    const shin = setVillagerPartUv(
+      new THREE.CylinderGeometry(0.048, 0.036, 0.34, 6),
+      limbId,
+      0.55,
+      0.96,
+      false
+    );
+    parts.push({
+      geo: shin,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.095, 0.19, 0.005),
+      colorRgb: skinCol,
+    });
+    const foot = setVillagerPartUv(
+      new THREE.SphereGeometry(0.046, 6, 4),
+      limbId,
+      0.96,
+      1.0,
+      false
+    );
+    foot.scale(0.82, 0.52, 1.75);
+    parts.push({
+      geo: foot,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.095, 0.024, -0.038),
+      colorRgb: skinShade,
+    });
+  }
+
+  const geo = mergeSimpleGeometries(parts);
+  for (const pt of parts) pt.geo.dispose();
+  return geo;
+}
+
+function buildSeatedVillagerGeometry() {
+  // Cross-legged seated Polynesian weaver / hearth-tender resting on y = 0 (sits on lauhala mats).
+  const parts = [];
+  const skinCol = 0xa96f48;
+  const skinShade = 0x97603c;
+  const hairCol = 0x1e1815;
+  const eyeCol = 0x141110;
+  const leiCol = 0xf2ead6;
+  const basketCol = 0xd8bf8a;
+  const basketDark = 0xb5955a;
+
+  // 1. Seated Draped Pareu Lap & Crossed Legs (cloth-tinted via instanceColor)
+  const seatedLap = setVillagerPartUv(
+    new THREE.SphereGeometry(0.24, 9, 6),
+    0.0,
+    0.0,
+    0.0,
+    true
+  );
+  seatedLap.scale(1.22, 0.56, 1.05);
+  parts.push({
+    geo: seatedLap,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.14, -0.02),
+    colorRgb: 0xffffff,
+  });
+
+  // Crossed thighs & tucked shins/feet
+  const thigh = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.068, 0.056, 0.34, 6),
+    0.0,
+    0.0,
+    0.0,
+    false
+  );
+  const shin = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.048, 0.036, 0.32, 6),
+    0.0,
+    0.0,
+    0.0,
+    false
+  );
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: thigh,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.18, 0.10, -0.14),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(1.48, side * -0.58, 0, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: skinShade,
+    });
+    parts.push({
+      geo: shin,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.12, 0.075, -0.27),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(1.52, side * 1.05, 0, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: skinCol,
+    });
+  }
+
+  // Woven pandanus basket / weaving project held in front of lap
+  const basket = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.115, 0.088, 0.11, 8),
+    0.0,
+    0.0,
+    0.0,
+    false
+  );
+  parts.push({
+    geo: basket,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.20, -0.28),
+    colorRgb: basketCol,
+  });
+  const basketRim = setVillagerPartUv(
+    new THREE.TorusGeometry(0.112, 0.015, 5, 10),
+    0.0,
+    0.0,
+    0.0,
+    false
+  );
+  basketRim.rotateX(Math.PI * 0.5);
+  parts.push({
+    geo: basketRim,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.255, -0.28),
+    colorRgb: basketDark,
+  });
+
+  // 2. Slightly forward-leaning torso, shoulders, lei, neck, head & hair bun (limbId = 5)
+  const torso = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.175, 0.155, 0.42, 9),
+    5.0,
+    0.55,
+    0.05,
+    false
+  );
+  torso.scale(1.06, 1.0, 0.74);
+  parts.push({
+    geo: torso,
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0.44, -0.02),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, 0, 0)),
+      new THREE.Vector3(1, 1, 1)
+    ),
+    colorRgb: skinCol,
+  });
+
+  const shoulders = setVillagerPartUv(
+    new THREE.SphereGeometry(0.148, 8, 6),
+    5.0,
+    0.55,
+    0.45,
+    false
+  );
+  shoulders.scale(1.48, 0.52, 0.82);
+  parts.push({
+    geo: shoulders,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.635, -0.055),
+    colorRgb: skinCol,
+  });
+
+  const lei = setVillagerPartUv(
+    new THREE.TorusGeometry(0.102, 0.017, 5, 12),
+    5.0,
+    0.6,
+    0.6,
+    false
+  );
+  lei.rotateX(Math.PI * 0.5 + 0.34);
+  parts.push({
+    geo: lei,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.66, -0.08),
+    colorRgb: leiCol,
+  });
+
+  const neck = setVillagerPartUv(
+    new THREE.CylinderGeometry(0.05, 0.062, 0.10, 7),
+    5.0,
+    0.75,
+    0.6,
+    false
+  );
+  parts.push({
+    geo: neck,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.71, -0.065),
+    colorRgb: skinShade,
+  });
+
+  const head = setVillagerPartUv(
+    new THREE.SphereGeometry(0.106, 9, 7),
+    5.0,
+    1.0,
+    0.85,
+    false
+  );
+  head.scale(0.92, 1.08, 1.02);
+  parts.push({
+    geo: head,
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0.825, -0.08),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.20, 0, 0)),
+      new THREE.Vector3(1, 1, 1)
+    ),
+    colorRgb: skinCol,
+  });
+
+  const eye = setVillagerPartUv(
+    new THREE.SphereGeometry(0.0125, 5, 4),
+    5.0,
+    0.96,
+    0.96,
+    false
+  );
+  for (const side of [-1, 1]) {
+    parts.push({
+      geo: eye,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.038, 0.825, -0.172),
+      colorRgb: eyeCol,
+    });
+  }
+
+  const hairCrown = setVillagerPartUv(
+    new THREE.SphereGeometry(0.115, 9, 6),
+    5.0,
+    1.0,
+    0.92,
+    false
+  );
+  hairCrown.scale(0.96, 0.96, 1.08);
+  parts.push({
+    geo: hairCrown,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.855, -0.05),
+    colorRgb: hairCol,
+  });
+
+  const lowBun = setVillagerPartUv(
+    new THREE.SphereGeometry(0.056, 7, 5),
+    5.0,
+    1.0,
+    1.0,
+    false
+  );
+  parts.push({
+    geo: lowBun,
+    matrix: new THREE.Matrix4().makeTranslation(0, 0.81, 0.052),
+    colorRgb: hairCol,
+  });
+
+  // Tinted hibiscus/tiare blossom tucked behind right ear
+  const blossom = setVillagerPartUv(
+    new THREE.SphereGeometry(0.032, 6, 5),
+    5.0,
+    0.98,
+    0.98,
+    true
+  );
+  parts.push({
+    geo: blossom,
+    matrix: new THREE.Matrix4().makeTranslation(0.098, 0.84, -0.055),
+    colorRgb: 0xffffff,
+  });
+
+  // 3. Forward-reaching weaving arms & hands over the pandanus basket (limbId = 3, 4)
+  for (const side of [-1, 1]) {
+    const limbId = side < 0 ? 3.0 : 4.0;
+    const upperArm = setVillagerPartUv(
+      new THREE.CylinderGeometry(0.042, 0.036, 0.27, 6),
+      limbId,
+      0.0,
+      0.52,
+      false
+    );
+    parts.push({
+      geo: upperArm,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.21, 0.50, -0.12),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.62, side * 0.12, side * 0.16, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: skinCol,
+    });
+    const foreArm = setVillagerPartUv(
+      new THREE.CylinderGeometry(0.034, 0.027, 0.24, 6),
+      limbId,
+      0.52,
+      0.95,
+      false
+    );
+    parts.push({
+      geo: foreArm,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(side * 0.145, 0.34, -0.24),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(1.18, side * 0.45, 0, 'YXZ')),
+        new THREE.Vector3(1, 1, 1)
+      ),
+      colorRgb: skinShade,
+    });
+    const hand = setVillagerPartUv(
+      new THREE.SphereGeometry(0.031, 5, 4),
+      limbId,
+      0.95,
+      1.0,
+      false
+    );
+    parts.push({
+      geo: hand,
+      matrix: new THREE.Matrix4().makeTranslation(side * 0.092, 0.285, -0.295),
+      colorRgb: skinCol,
+    });
+  }
+
+  const geo = mergeSimpleGeometries(parts);
+  for (const pt of parts) pt.geo.dispose();
+  return geo;
+}
+
 let sharedGeos = null;
 
 function createArchedBladeGeo(width, length, droop, segsY = 4) {
@@ -1714,6 +2297,10 @@ function getSharedLifeGeometries() {
   // 12. Polynesian Village Pig (Pua'a) Prototype (barrel torso, snout disc, ears, curly tail, hooves)
   const pigGeo = buildPigGeometry();
 
+  // 13. Phase 4 Ambient Polynesian Villager Prototypes (standing/walking & seated weaver)
+  const villagerStandGeo = buildStandingVillagerGeometry();
+  const villagerSeatGeo = buildSeatedVillagerGeometry();
+
   // Regional hut part prototypes (cached once!)
   const hutStyles = {};
   for (const style of ['society', 'atoll', 'marquesan', 'hawaiian']) {
@@ -1779,6 +2366,8 @@ function getSharedLifeGeometries() {
     bfGeo,
     chickenGeo,
     pigGeo,
+    villagerStandGeo,
+    villagerSeatGeo,
     hutStyles,
   };
   return sharedGeos;
@@ -1965,6 +2554,112 @@ function createGpuAnimatedWildlifeMaterial({
         }
         `
     );
+  };
+  return mat;
+}
+
+function createGpuAnimatedVillagerMaterial({ timeUniform }) {
+  // Single lightweight MeshLambertMaterial program shared by ALL standing, strolling,
+  // and seated Polynesian villagers! Tints ONLY pareu/malo/headband cloth via instanceColor
+  // while keeping sun-bronzed skin, jet-black hair, eyes, lei & baskets exact.
+  const mat = new THREE.MeshLambertMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: THREE.FrontSide,
+  });
+  mat.customProgramCacheKey = () => 'kavenga_villager_lambert_v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWildTime = timeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform float uWildTime;
+        attribute vec3 aAnim; // x = phase, y = walkAmp [0..1], z = mode (0=stand/walk, 1=seated)
+        `
+      )
+      .replace(
+        '#include <color_vertex>',
+        /* glsl */ `
+        #if defined( USE_COLOR_ALPHA )
+          vColor = vec4( 1.0 );
+        #elif defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
+          vColor = vec3( 1.0 );
+        #endif
+        #ifdef USE_COLOR
+          vColor *= color;
+        #endif
+        #ifdef USE_INSTANCING_COLOR
+          float kvCloth = step( 5.0, uv.y );
+          vColor.xyz *= mix( vec3( 1.0 ), instanceColor.xyz, kvCloth );
+        #endif
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        {
+          float phase = aAnim.x;
+          float walkAmp = aAnim.y;
+          float mode = aAnim.z;
+          float limbId = floor(uv.x + 0.5);
+          float clothMask = step(5.0, uv.y);
+          float flex = uv.y - clothMask * 10.0;
+
+          if (mode < 0.5) {
+            // Standing, conversing, or strolling villager
+            float stride = sin(uWildTime * 6.4 + phase);
+            float breath = sin(uWildTime * 1.9 + phase);
+            float chat = sin(uWildTime * 2.4 + phase * 1.7);
+            float idleWeight = 1.0 - walkAmp;
+
+            if (limbId > 0.5 && limbId < 2.5) {
+              // Legs (1 = left, 2 = right) pivot around hip y = 0.80 when walking
+              float legSign = limbId < 1.5 ? 1.0 : -1.0;
+              float ang = stride * legSign * 0.40 * walkAmp * flex;
+              float dy = transformed.y - 0.80;
+              float dz = transformed.z;
+              float cA = cos(ang);
+              float sA = sin(ang);
+              transformed.y = 0.80 + dy * cA - dz * sA + max(0.0, stride * legSign) * 0.045 * walkAmp * flex;
+              transformed.z = dy * sA + dz * cA;
+            } else if (limbId > 2.5 && limbId < 4.5) {
+              // Arms (3 = left, 4 = right): counter-swing while walking, warm gesture while conversing
+              float armSign = limbId < 3.5 ? -1.0 : 1.0;
+              float walkSwing = stride * armSign * 0.36 * walkAmp;
+              float gest = (sin(uWildTime * 2.2 + phase + (limbId - 3.0) * 1.8) * 0.14 + 0.10) * idleWeight;
+              float ang = (walkSwing + gest) * flex;
+              float dy = transformed.y - 1.36;
+              float dz = transformed.z;
+              float cA = cos(ang);
+              float sA = sin(ang);
+              transformed.y = 1.36 + dy * cA - dz * sA;
+              transformed.z = dy * sA + dz * cA;
+            } else if (limbId > 4.5) {
+              // Upper torso & head: gentle breathing, conversational head-turn/nod & subtle stride bounce
+              transformed.y += breath * 0.008 * flex + abs(stride) * 0.022 * walkAmp;
+              transformed.x += sin(uWildTime * 1.2 + phase) * 0.012 * idleWeight * flex;
+              transformed.z += chat * 0.010 * idleWeight * flex;
+            }
+          } else {
+            // Seated cross-legged weaver / hearth-tender
+            float weave = sin(uWildTime * 3.1 + phase);
+            float weave2 = cos(uWildTime * 3.1 + phase);
+            if (limbId > 2.5 && limbId < 4.5) {
+              float armSign = limbId < 3.5 ? -1.0 : 1.0;
+              transformed.x += armSign * weave * 0.028 * flex;
+              transformed.y += weave2 * 0.020 * flex;
+              transformed.z += weave * 0.022 * flex;
+            } else if (limbId > 4.5) {
+              transformed.z += sin(uWildTime * 1.4 + phase) * 0.016 * flex;
+              transformed.x += sin(uWildTime * 0.9 + phase * 1.3) * 0.012 * flex;
+            }
+          }
+        }
+        `
+      );
   };
   return mat;
 }
@@ -2179,6 +2874,8 @@ export function buildWalkableIslandLife({
   // =========================================================================
   const villageAnchors = [];
   const placedHutCenters = [];
+  const placedMats = [];
+  const placedUmus = [];
 
   if (biome.inhabited) {
     const hutPoi = spec?.pois?.find((p) => p.kind === 'hut');
@@ -2315,7 +3012,9 @@ export function buildWalkableIslandLife({
         const mz = h.z + Math.cos(h.yaw) * 3.1;
         const my = getGroundHeight(mx, mz);
         if (my > 0.5 && getSlope(mx, mz) < 0.24) {
-          matPlacements.push({ x: mx, y: my + 0.02, z: mz, yaw: h.yaw });
+          const mp = { x: mx, y: my + 0.02, z: mz, yaw: h.yaw };
+          matPlacements.push(mp);
+          placedMats.push(mp);
         }
       }
       if (matPlacements.length > 0) {
@@ -2380,7 +3079,9 @@ export function buildWalkableIslandLife({
         const uz = h.z - Math.sin(h.yaw) * 3.6;
         const uy = getGroundHeight(ux, uz);
         if (uy > 0.5 && getSlope(ux, uz) < 0.24 && isClear(ux, uz, 1.5, true)) {
-          umuPlacements.push({ x: ux, y: uy, z: uz });
+          const up = { x: ux, y: uy, z: uz };
+          umuPlacements.push(up);
+          placedUmus.push(up);
           addBlocked(ux, uz, 1.6);
           obstacles?.push({ x: ux, z: uz, r: 0.95 });
         }
@@ -2992,6 +3693,224 @@ export function buildWalkableIslandLife({
   }
 
   // =========================================================================
+  // PHASE 4: Two-Tier Ambient Polynesian Village Population (All 15 Inhabited Islands)
+  //   - 1 InstancedMesh for seated weavers / hearth-tenders on lauhala mats & umu rings
+  //   - 1 InstancedMesh for standing conversing pairs & calmly strolling villagers
+  //   - 1 shared lightweight Lambert shader (0 extra draw calls on Manuae / Rapa Nui)
+  // =========================================================================
+  const standVillagers = [];
+  const seatVillagers = [];
+  let standVilInst = null;
+  let standVilGeo = null;
+  let standVilAnimArr = null;
+  let standVilAnimAttr = null;
+  let seatVilInst = null;
+  let seatVilGeo = null;
+
+  if (biome.inhabited) {
+    // Rich Polynesian dyed tapa pareu/malo palette (applied ONLY to garment cloth via uv.y clothMask!)
+    const tapaPalette = [
+      0xb8382a, // crimson hibiscus ochre
+      0x2f5f7a, // deep ocean indigo
+      0xd49b34, // turmeric gold
+      0x9e4b28, // burnt terracotta
+      0x3f6e49, // mountain ti-leaf sage
+      0xdfd0b0, // natural ivory barkcloth
+      0x8a3048, // berry kura dye
+    ];
+    const vilAnchors =
+      placedHutCenters.length > 0 ? placedHutCenters : villageAnchors;
+
+    // 4a. Seated Weavers & Hearth-Tenders (placed directly on woven lauhala mats & beside umu rings)
+    const targetSeated = biome.isAtoll ? 2 : 3;
+    for (let i = 0; i < placedMats.length && seatVillagers.length < targetSeated; i += 1) {
+      const mp = placedMats[i];
+      if (!isClear(mp.x, mp.z, 0.55, false)) continue;
+      seatVillagers.push({
+        x: mp.x,
+        y: mp.y + 0.02,
+        z: mp.z,
+        yaw: mp.yaw + Math.PI * 0.5 * ((i % 2) === 0 ? 1 : -1) + (rng() - 0.5) * 0.35,
+        sc: 0.94 + rng() * 0.10,
+        phase: rng() * Math.PI * 2.0,
+        colorHex: tapaPalette[i % tapaPalette.length],
+      });
+      addBlocked(mp.x, mp.z, 1.1);
+      obstacles?.push({ x: mp.x, z: mp.z, r: 0.55 });
+    }
+    for (let i = 0; i < placedUmus.length && seatVillagers.length < targetSeated; i += 1) {
+      const up = placedUmus[i];
+      const ang = rng() * Math.PI * 2.0;
+      const sx = up.x + Math.cos(ang) * 1.45;
+      const sz = up.z + Math.sin(ang) * 1.45;
+      const sy = getGroundHeight(sx, sz);
+      if (sy < 0.45 || getSlope(sx, sz) > 0.28 || !isClear(sx, sz, 0.65, true)) continue;
+      const faceUmuYaw = Math.atan2(-(up.x - sx), -(up.z - sz));
+      seatVillagers.push({
+        x: sx,
+        y: sy,
+        z: sz,
+        yaw: faceUmuYaw,
+        sc: 0.94 + rng() * 0.10,
+        phase: rng() * Math.PI * 2.0,
+        colorHex: tapaPalette[(seatVillagers.length + 2) % tapaPalette.length],
+      });
+      addBlocked(sx, sz, 1.1);
+      obstacles?.push({ x: sx, z: sz, r: 0.55 });
+    }
+
+    // 4b. Standing Conversing Pairs near huts & village plazas
+    const targetPairs = biome.isAtoll ? 1 : 2;
+    let pairsPlaced = 0;
+    for (let attempt = 0; attempt < 160 && pairsPlaced < targetPairs && vilAnchors.length > 0; attempt += 1) {
+      const anc = vilAnchors[attempt % vilAnchors.length];
+      const ang = rng() * Math.PI * 2.0;
+      const dist = 4.2 + rng() * 8.0;
+      const ax = anc.x + Math.cos(ang) * dist;
+      const az = anc.z + Math.sin(ang) * dist;
+      const ay = getGroundHeight(ax, az);
+      if (ay < 0.45 || ay > 18.0 || getSlope(ax, az) > 0.28) continue;
+      if (!isClear(ax, az, 1.35, true)) continue;
+
+      const pairAng = rng() * Math.PI * 2.0;
+      const sep = 1.55 + rng() * 0.35;
+      const bx = ax + Math.cos(pairAng) * sep;
+      const bz = az + Math.sin(pairAng) * sep;
+      const by = getGroundHeight(bx, bz);
+      if (by < 0.45 || by > 18.0 || getSlope(bx, bz) > 0.28) continue;
+      if (!isClear(bx, bz, 0.95, true)) continue;
+
+      const yawA = Math.atan2(-(bx - ax), -(bz - az));
+      const yawB = Math.atan2(-(ax - bx), -(az - bz));
+      standVillagers.push({
+        role: 'converse',
+        homeX: ax,
+        homeZ: az,
+        x: ax,
+        y: ay,
+        z: az,
+        targetX: ax,
+        targetZ: az,
+        yaw: yawA,
+        sc: 0.94 + rng() * 0.12,
+        phase: rng() * Math.PI * 2.0,
+        walkAmp: 0.0,
+        pauseTimer: 999.0,
+        colorHex: tapaPalette[(standVillagers.length + 1) % tapaPalette.length],
+      });
+      standVillagers.push({
+        role: 'converse',
+        homeX: bx,
+        homeZ: bz,
+        x: bx,
+        y: by,
+        z: bz,
+        targetX: bx,
+        targetZ: bz,
+        yaw: yawB,
+        sc: 0.94 + rng() * 0.12,
+        phase: rng() * Math.PI * 2.0,
+        walkAmp: 0.0,
+        pauseTimer: 999.0,
+        colorHex: tapaPalette[(standVillagers.length + 3) % tapaPalette.length],
+      });
+      addBlocked(ax, az, 1.15);
+      addBlocked(bx, bz, 1.15);
+      obstacles?.push({ x: ax, z: az, r: 0.52 });
+      obstacles?.push({ x: bx, z: bz, r: 0.52 });
+      pairsPlaced += 1;
+    }
+
+    // 4c. Calmly Strolling Villagers walking gentle loops between village huts & landing cove
+    const targetStrollers = biome.isAtoll ? 2 : 3;
+    let strollersPlaced = 0;
+    for (let attempt = 0; attempt < 180 && strollersPlaced < targetStrollers && vilAnchors.length > 0; attempt += 1) {
+      const anc = vilAnchors[attempt % vilAnchors.length];
+      const ang = rng() * Math.PI * 2.0;
+      const dist = 4.5 + rng() * 11.0;
+      const vx = anc.x + Math.cos(ang) * dist;
+      const vz = anc.z + Math.sin(ang) * dist;
+      const vy = getGroundHeight(vx, vz);
+      if (vy < 0.45 || vy > 18.0 || getSlope(vx, vz) > 0.28) continue;
+      if (!isClear(vx, vz, 1.1, true)) continue;
+      standVillagers.push({
+        role: 'stroll',
+        homeX: vx,
+        homeZ: vz,
+        x: vx,
+        y: vy,
+        z: vz,
+        targetX: vx,
+        targetZ: vz,
+        yaw: rng() * Math.PI * 2.0,
+        sc: 0.94 + rng() * 0.12,
+        phase: rng() * Math.PI * 2.0,
+        walkAmp: 0.0,
+        pauseTimer: 0.8 + rng() * 2.5,
+        colorHex: tapaPalette[(standVillagers.length + 4) % tapaPalette.length],
+      });
+      strollersPlaced += 1;
+    }
+
+    if (seatVillagers.length > 0 || standVillagers.length > 0) {
+      const vilMat = trackOwnedMat(
+        createGpuAnimatedVillagerMaterial({ timeUniform: wildTimeUniform })
+      );
+
+      if (seatVillagers.length > 0) {
+        seatVilGeo = geos.villagerSeatGeo.clone();
+        const animArr = new Float32Array(seatVillagers.length * 3);
+        seatVilInst = new THREE.InstancedMesh(seatVilGeo, vilMat, seatVillagers.length);
+        seatVilInst.name = 'life_villagers_seated';
+        seatVilInst.frustumCulled = false;
+        for (let i = 0; i < seatVillagers.length; i += 1) {
+          const sv = seatVillagers[i];
+          animArr[i * 3] = sv.phase;
+          animArr[i * 3 + 1] = 0.0;
+          animArr[i * 3 + 2] = 1.0; // mode 1 = seated weaver
+          seatVilInst.setColorAt(i, tmpColor.setHex(sv.colorHex));
+          dummyMat.compose(
+            dummyPos.set(sv.x, sv.y, sv.z),
+            dummyQuat.setFromEuler(dummyEuler.set(0, sv.yaw, 0)),
+            dummyScale.setScalar(sv.sc)
+          );
+          seatVilInst.setMatrixAt(i, dummyMat);
+        }
+        seatVilGeo.setAttribute('aAnim', new THREE.InstancedBufferAttribute(animArr, 3));
+        seatVilInst.instanceMatrix.needsUpdate = true;
+        if (seatVilInst.instanceColor) seatVilInst.instanceColor.needsUpdate = true;
+        group.add(seatVilInst);
+      }
+
+      if (standVillagers.length > 0) {
+        standVilGeo = geos.villagerStandGeo.clone();
+        standVilAnimArr = new Float32Array(standVillagers.length * 3);
+        standVilInst = new THREE.InstancedMesh(standVilGeo, vilMat, standVillagers.length);
+        standVilInst.name = 'life_villagers_standing';
+        standVilInst.frustumCulled = false;
+        for (let i = 0; i < standVillagers.length; i += 1) {
+          const sv = standVillagers[i];
+          standVilAnimArr[i * 3] = sv.phase;
+          standVilAnimArr[i * 3 + 1] = 0.0;
+          standVilAnimArr[i * 3 + 2] = 0.0; // mode 0 = stand/walk
+          standVilInst.setColorAt(i, tmpColor.setHex(sv.colorHex));
+          dummyMat.compose(
+            dummyPos.set(sv.x, sv.y, sv.z),
+            dummyQuat.setFromEuler(dummyEuler.set(0, sv.yaw, 0)),
+            dummyScale.setScalar(sv.sc)
+          );
+          standVilInst.setMatrixAt(i, dummyMat);
+        }
+        standVilAnimAttr = new THREE.InstancedBufferAttribute(standVilAnimArr, 3);
+        standVilGeo.setAttribute('aAnim', standVilAnimAttr);
+        standVilInst.instanceMatrix.needsUpdate = true;
+        if (standVilInst.instanceColor) standVilInst.instanceColor.needsUpdate = true;
+        group.add(standVilInst);
+      }
+    }
+  }
+
+  // =========================================================================
   // Lightweight Per-Frame Update (GPU handles all flapping/swimming/swaying!)
   // =========================================================================
   let frameCounter = 0;
@@ -3265,6 +4184,84 @@ export function buildWalkableIslandLife({
       updateWanderers(chickenEntries, chickenInst, 0.72, 3.2);
       updateWanderers(pigEntries, pigInst, 0.55, 3.6);
     }
+
+    // 7. Phase 4 Strolling Villagers (calm village loops with smooth GPU stride start/stop)
+    if (standVilInst && standVillagers.length > 0) {
+      let vilMoved = false;
+      let vilAnimDirty = false;
+      const vilAnchors =
+        placedHutCenters.length > 0 ? placedHutCenters : villageAnchors;
+      for (let i = 0; i < standVillagers.length; i += 1) {
+        const v = standVillagers[i];
+        if (v.role !== 'stroll') continue;
+        const dPSq = (v.x - px) * (v.x - px) + (v.z - pz) * (v.z - pz);
+        if (dPSq > 3600.0) continue; // > 60m away
+
+        let desiredWalk = 0.0;
+        // Politely pause if player walks right up beside them
+        if (dPSq < 4.5) {
+          desiredWalk = 0.0;
+        } else {
+          const dx = v.targetX - v.x;
+          const dz = v.targetZ - v.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.35) {
+            v.pauseTimer -= dt;
+            if (v.pauseTimer <= 0 && vilAnchors.length > 0) {
+              const anc = vilAnchors[(i + Math.floor(elapsedSec * 0.35)) % vilAnchors.length];
+              const ang = (elapsedSec * 1.1 + v.phase * 2.3 + i * 1.7) % (Math.PI * 2.0);
+              const r = 4.2 + ((i * 29 + Math.floor(elapsedSec)) % 10) * 0.75;
+              const tx = anc.x + Math.cos(ang) * r;
+              const tz = anc.z + Math.sin(ang) * r;
+              const ty = getGroundHeight(tx, tz);
+              if (ty >= 0.45 && ty <= 18.0 && getSlope(tx, tz) < 0.30 && isClear(tx, tz, 0.9, true)) {
+                v.targetX = tx;
+                v.targetZ = tz;
+              } else {
+                v.targetX = v.homeX;
+                v.targetZ = v.homeZ;
+              }
+              v.pauseTimer = 2.8 + ((i * 19) % 8) * 0.45;
+            }
+          } else {
+            const step = Math.min(dist, 0.98 * dt);
+            const nx = v.x + (dx / dist) * step;
+            const nz = v.z + (dz / dist) * step;
+            const ny = getGroundHeight(nx, nz);
+            if (ny >= 0.42 && getSlope(nx, nz) < 0.36) {
+              v.x = nx;
+              v.z = nz;
+              v.y = ny;
+              const desiredYaw = Math.atan2(-dx, -dz);
+              let dYaw = desiredYaw - v.yaw;
+              while (dYaw > Math.PI) dYaw -= Math.PI * 2.0;
+              while (dYaw < -Math.PI) dYaw += Math.PI * 2.0;
+              v.yaw += dYaw * Math.min(1.0, dt * 7.5);
+              dummyMat.compose(
+                dummyPos.set(v.x, v.y, v.z),
+                dummyQuat.setFromEuler(dummyEuler.set(0, v.yaw, 0)),
+                dummyScale.setScalar(v.sc)
+              );
+              standVilInst.setMatrixAt(i, dummyMat);
+              vilMoved = true;
+              desiredWalk = 1.0;
+            } else {
+              v.targetX = v.homeX;
+              v.targetZ = v.homeZ;
+            }
+          }
+        }
+
+        const nextWalk = v.walkAmp + (desiredWalk - v.walkAmp) * Math.min(1.0, dt * 6.5);
+        if (Math.abs(nextWalk - v.walkAmp) > 0.006) {
+          v.walkAmp = nextWalk < 0.01 && desiredWalk === 0 ? 0.0 : nextWalk;
+          standVilAnimArr[i * 3 + 1] = v.walkAmp;
+          vilAnimDirty = true;
+        }
+      }
+      if (vilMoved) standVilInst.instanceMatrix.needsUpdate = true;
+      if (vilAnimDirty && standVilAnimAttr) standVilAnimAttr.needsUpdate = true;
+    }
   };
 
   // Run one initial tick so all instanced matrices are placed before first render
@@ -3277,6 +4274,8 @@ export function buildWalkableIslandLife({
     bfInstGeo?.dispose?.();
     chickenInstGeo?.dispose?.();
     pigInstGeo?.dispose?.();
+    standVilGeo?.dispose?.();
+    seatVilGeo?.dispose?.();
     for (const m of ownedMaterials) m.dispose?.();
   };
 
@@ -3292,6 +4291,7 @@ export function buildWalkableIslandLife({
       crabs: crabEntries.length,
       butterflies: bfEntries.length,
       villageAnimals: chickenEntries.length + pigEntries.length,
+      villagers: standVillagers.length + seatVillagers.length,
     },
   };
 }
@@ -3678,6 +4678,91 @@ export function createWalkableLifeShowcaseAsset(assetId) {
     pInst.computeBoundingBox?.();
     pInst.computeBoundingSphere?.();
     group.add(pInst);
+  } else if (assetId === 'life_village_villagers') {
+    // Courtyard lauhala mat under the 2 seated weavers
+    const matMesh = new THREE.Mesh(
+      geos.matGeo,
+      applyWovenPandanusMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xd8be88, roughness: 0.86 })
+      )
+    );
+    matMesh.position.set(-1.35, 0.02, 0.15);
+    group.add(matMesh);
+
+    const vilMat = createGpuAnimatedVillagerMaterial({ timeUniform });
+
+    // 2 seated weavers on the lauhala mat
+    const sg = geos.villagerSeatGeo.clone();
+    sg.setAttribute(
+      'aAnim',
+      new THREE.InstancedBufferAttribute(
+        new Float32Array([0.2, 0.0, 1.0, 2.6, 0.0, 1.0]),
+        3
+      )
+    );
+    const sInst = new THREE.InstancedMesh(sg, vilMat, 2);
+    [
+      [-1.75, 0.04, 0.15, -1.35, 0.98, 0xb8382a],
+      [-0.95, 0.04, 0.15, 1.45, 0.96, 0x2f5f7a],
+    ].forEach(([x, y, z, yaw, sc, hex], i) => {
+      sInst.setColorAt(i, tmpColor.setHex(hex));
+      dummyMat.compose(
+        dummyPos.set(x, y, z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
+        dummyScale.setScalar(sc)
+      );
+      sInst.setMatrixAt(i, dummyMat);
+    });
+    sInst.instanceMatrix.needsUpdate = true;
+    if (sInst.instanceColor) sInst.instanceColor.needsUpdate = true;
+    sInst.computeBoundingBox?.();
+    sInst.computeBoundingSphere?.();
+    group.add(sInst);
+
+    // 2 conversing villagers + 1 strolling villager walking a small loop
+    const stg = geos.villagerStandGeo.clone();
+    const stAnimArr = new Float32Array([
+      0.4, 0.0, 0.0, // conversing A
+      2.1, 0.0, 0.0, // conversing B
+      1.2, 1.0, 0.0, // strolling villager
+    ]);
+    stg.setAttribute('aAnim', new THREE.InstancedBufferAttribute(stAnimArr, 3));
+    const stInst = new THREE.InstancedMesh(stg, vilMat, 3);
+    const standSpecs = [
+      [0.45, 0.0, -0.35, -1.45, 1.02, 0xd49b34],
+      [1.75, 0.0, -0.25, 1.65, 0.98, 0x3f6e49],
+      [0.9, 0.0, 1.25, 0.0, 1.0, 0x8a3048],
+    ];
+    standSpecs.forEach(([x, y, z, yaw, sc, hex], i) => {
+      stInst.setColorAt(i, tmpColor.setHex(hex));
+      dummyMat.compose(
+        dummyPos.set(x, y, z),
+        dummyQuat.setFromEuler(dummyEuler.set(0, yaw, 0)),
+        dummyScale.setScalar(sc)
+      );
+      stInst.setMatrixAt(i, dummyMat);
+    });
+    stInst.instanceMatrix.needsUpdate = true;
+    if (stInst.instanceColor) stInst.instanceColor.needsUpdate = true;
+    stInst.computeBoundingBox?.();
+    stInst.computeBoundingSphere?.();
+    group.add(stInst);
+
+    updateFn = (_dt, elapsed) => {
+      timeUniform.value = elapsed;
+      const ang = elapsed * 0.72;
+      const rad = 0.85;
+      const sx = 0.85 + Math.cos(ang) * rad;
+      const sz = 1.15 + Math.sin(ang) * rad;
+      const syaw = Math.atan2(Math.sin(ang), -Math.cos(ang));
+      dummyMat.compose(
+        dummyPos.set(sx, 0.0, sz),
+        dummyQuat.setFromEuler(dummyEuler.set(0, syaw, 0)),
+        dummyScale.setScalar(1.0)
+      );
+      stInst.setMatrixAt(2, dummyMat);
+      stInst.instanceMatrix.needsUpdate = true;
+    };
   } else if (assetId === 'life_instanced_seabirds') {
     const birdMat = createGpuAnimatedWildlifeMaterial({
       mode: 'bird',

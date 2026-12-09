@@ -538,6 +538,15 @@ function buildAssetCatalog() {
       tag: 'Village',
       kind: 'walk_life',
     },
+    {
+      id: 'life_village_villagers',
+      category: 'Walkable Island Wildlife',
+      name: 'Ambient Polynesian Villagers (Seated Weavers, Conversing & Strolling)',
+      subtitle:
+        'Phase 4 instanced village population across all 15 inhabited islands — 2 draw calls total with selective tapa-cloth tinting & GPU weaving/walking animation',
+      tag: 'Villagers',
+      kind: 'walk_life',
+    },
   ];
 
   // 5. Secret Island — Rapa Nui (Wide Low-Shield Island + Close-Up Moai & Ahu Inspection)

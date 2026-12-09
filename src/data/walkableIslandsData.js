@@ -430,6 +430,8 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
       yawRad: 2.52,
     }),
     extraNpcs: Object.freeze([
+      // Tier-1 ceremonial elders (full articulated rigs); background village population
+      // is handled by Phase 4 lightweight instanced villagers (~40 fewer draw calls).
       Object.freeze({
         id: 'kupuna_koi_teacher',
         rigKind: 'elder_female',
@@ -451,34 +453,6 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
         difficulty: 'hard',
         x: -47.0,
         z: 34.5,
-      }),
-      Object.freeze({
-        id: 'canoe_carpenter',
-        rigKind: 'player',
-        difficulty: 'medium',
-        x: -36.5,
-        z: 45.0,
-      }),
-      Object.freeze({
-        id: 'taro_farmer',
-        rigKind: 'player',
-        difficulty: 'easy',
-        x: -14.5,
-        z: 33.5,
-      }),
-      Object.freeze({
-        id: 'imu_feast_tender',
-        rigKind: 'player',
-        difficulty: 'easy',
-        x: -8.0,
-        z: 45.5,
-      }),
-      Object.freeze({
-        id: 'shore_greeter',
-        rigKind: 'player',
-        difficulty: 'medium',
-        x: -19.5,
-        z: 58.0,
       }),
     ]),
     pois: Object.freeze([
