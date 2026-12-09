@@ -229,22 +229,22 @@ function buildKauaiAssembly() {
 
   // Twin Weeping Wai'ale'ale Highland Waterfalls hugging the sheer pleated cliff walls
   addWaterfallCascade(group, trackMat, {
-    x: -14.0,
-    y: 22.0,
-    z: 18.0,
-    width: 1.8,
-    height: 32.0,
-    rotY: 0.65,
-    tiltX: -0.38,
+    x: -8.7,
+    y: 40.2,
+    z: 17.9,
+    width: 2.0,
+    height: 38.0,
+    rotY: 1.898,
+    tiltX: -0.494,
   });
   addWaterfallCascade(group, trackMat, {
-    x: -12.0,
-    y: 19.0,
-    z: -12.0,
-    width: 1.7,
-    height: 28.0,
-    rotY: 2.35,
-    tiltX: -0.38,
+    x: -5.4,
+    y: 28.3,
+    z: -15.5,
+    width: 1.9,
+    height: 24.4,
+    rotY: 1.289,
+    tiltX: -0.83,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)
@@ -566,24 +566,24 @@ function buildOahuAssembly() {
   );
   addOrganicBarrierReefArc(group, reefMat, foamMat, oahuReefR, 0.14, Math.PI * 2.0 - 0.26, 84);
 
-  // Twin misty Ko'olau Pali windward waterfalls (hugging the Pali cliff at x ~ -26..-30)
+  // Twin misty Ko'olau Pali windward waterfalls (hugging the Pali cliff facing the bay)
   addWaterfallCascade(group, trackMat, {
-    x: -28.0,
-    y: 22.0,
-    z: 14.0,
-    width: 1.8,
-    height: 30.0,
-    rotY: 1.45,
-    tiltX: -0.38,
+    x: -20.9,
+    y: 32.6,
+    z: 21.6,
+    width: 2.0,
+    height: 37.2,
+    rotY: 2.081,
+    tiltX: -0.386,
   });
   addWaterfallCascade(group, trackMat, {
-    x: -26.0,
-    y: 20.0,
-    z: -20.0,
-    width: 1.7,
-    height: 28.0,
-    rotY: 1.72,
-    tiltX: -0.38,
+    x: -21.0,
+    y: 36.6,
+    z: -20.5,
+    width: 1.9,
+    height: 50.6,
+    rotY: 1.631,
+    tiltX: -0.364,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)

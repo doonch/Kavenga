@@ -274,15 +274,15 @@ function buildNukuHivaAssembly() {
     group.add(stack);
   }
 
-  // Towering 48m Hakaui Silver Waterfall plunging down the back caldera notch!
+  // Towering 50m Hakaui Silver Waterfall plunging down the caldera cliff facing the bay
   addWaterfallCascade(group, trackMat, {
-    x: -18.0,
-    y: 34.0,
-    z: 10.0,
+    x: 18.4,
+    y: 33.9,
+    z: -15.7,
     width: 3.0,
-    height: 48.0,
-    rotY: Math.PI * 0.58,
-    tiltX: -0.34,
+    height: 51.0,
+    rotY: 1.094,
+    tiltX: -0.197,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)
@@ -1536,22 +1536,22 @@ function buildFatuHivaAssembly() {
 
   // Twin Hanging Rainforest Waterfalls Cascading down the amphitheater cliffs into Waterfall Bay
   addWaterfallCascade(group, trackMat, {
-    x: -10.0,
-    y: 21.0,
-    z: -17.0,
-    width: 2.2,
-    height: 34.0,
-    rotY: 0.2,
-    tiltX: -0.42,
+    x: -2.4,
+    y: 33.9,
+    z: -15.9,
+    width: 2.3,
+    height: 34.1,
+    rotY: 0.67,
+    tiltX: -0.557,
   });
   addWaterfallCascade(group, trackMat, {
-    x: -28.0,
-    y: 18.0,
-    z: -8.0,
+    x: -31.2,
+    y: 36.8,
+    z: -7.2,
     width: 2.4,
-    height: 32.0,
-    rotY: Math.PI * 0.45,
-    tiltX: -0.45,
+    height: 29.5,
+    rotY: 1.485,
+    tiltX: -0.655,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)

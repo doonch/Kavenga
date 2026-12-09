@@ -1097,15 +1097,15 @@ function buildMaupitiAssembly() {
     group.add(stack);
   }
 
-  // Plunging Cascade Waterfall down Mount Teurafa'atiu Gorge toward Harbor Valley
+  // Plunging Cascade Waterfall hugging Mount Teurafa'atiu's sheer basalt cliff face into the gorge
   addWaterfallCascade(group, trackMat, {
-    x: -22.5,
-    y: 27.0,
-    z: 22.5,
-    width: 2.8,
-    height: 34.0,
-    rotY: Math.PI * 0.65,
-    tiltX: -0.35,
+    x: -20.8,
+    y: 17.1,
+    z: 46.5,
+    width: 2.6,
+    height: 31.3,
+    rotY: 0.92,
+    tiltX: -0.612,
   });
 
   // Canonical exclusion zones (rotY = -PI/2 => cx = wz, cz = -wx)

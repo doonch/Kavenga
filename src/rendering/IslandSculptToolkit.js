@@ -1760,28 +1760,93 @@ export function addStarStoneCircle(
 /**
  * Adds a cascading highland waterfall ribbon + misty plunge pool.
  */
+let cachedWaterfallTex = null;
+let cachedMistPoolTex = null;
+
+function getWaterfallTextures() {
+  if (cachedWaterfallTex && cachedMistPoolTex) {
+    return { ribbonTex: cachedWaterfallTex, poolTex: cachedMistPoolTex };
+  }
+  const size = 128;
+  const rData = new Uint8Array(size * size * 4);
+  const pData = new Uint8Array(size * size * 4);
+
+  for (let iy = 0; iy < size; iy += 1) {
+    const v = (iy + 0.5) / size; // 0 = bottom, 1 = top
+    const vFade = smoothstep(0.0, 0.14, v) * (1.0 - smoothstep(0.84, 1.0, v));
+    for (let ix = 0; ix < size; ix += 1) {
+      const u = (ix + 0.5) / size; // 0..1 across width
+      const edgeDist = Math.abs(u - 0.5) * 2.0; // 0 center .. 1 edge
+      const uFade = 1.0 - smoothstep(0.52, 1.0, edgeDist);
+
+      // Organic vertical foaming water curtains + mist spray
+      const streakA = 0.5 + 0.5 * Math.sin(u * Math.PI * 10.0 + Math.sin(v * 9.0) * 0.7);
+      const streakB = 0.5 + 0.5 * Math.sin(u * Math.PI * 18.0 - v * 14.0);
+      const foam = clamp01(0.45 + 0.35 * streakA + 0.25 * streakB + (1.0 - v) * 0.25);
+      const alpha = clamp01(uFade * vFade * (0.42 + 0.58 * foam));
+
+      const idx = (iy * size + ix) * 4;
+      rData[idx] = Math.round(lerp(182, 246, foam));
+      rData[idx + 1] = Math.round(lerp(228, 252, foam));
+      rData[idx + 2] = 255;
+      rData[idx + 3] = Math.round(alpha * 255);
+
+      // Soft radial mist pool texture
+      const pr = Math.hypot((u - 0.5) * 2.0, (v - 0.5) * 2.0);
+      const pAlpha = clamp01((1.0 - smoothstep(0.2, 1.0, pr)) * 0.78);
+      pData[idx] = 225;
+      pData[idx + 1] = 247;
+      pData[idx + 2] = 255;
+      pData[idx + 3] = Math.round(pAlpha * 255);
+    }
+  }
+
+  cachedWaterfallTex = new THREE.DataTexture(rData, size, size, THREE.RGBAFormat);
+  cachedWaterfallTex.colorSpace = THREE.SRGBColorSpace;
+  cachedWaterfallTex.needsUpdate = true;
+
+  cachedMistPoolTex = new THREE.DataTexture(pData, size, size, THREE.RGBAFormat);
+  cachedMistPoolTex.colorSpace = THREE.SRGBColorSpace;
+  cachedMistPoolTex.needsUpdate = true;
+
+  return { ribbonTex: cachedWaterfallTex, poolTex: cachedMistPoolTex };
+}
+
 export function addWaterfallCascade(
   group,
   trackMat,
   { x, y, z, width = 1.6, height = 22.0, rotY = 0.0, tiltX = -0.38 }
 ) {
+  const { ribbonTex, poolTex } = getWaterfallTextures();
   const fallMat = trackMat(
     new THREE.MeshBasicMaterial({
-      color: 0xdcf7ff,
+      color: 0xffffff,
+      map: ribbonTex,
+      transparent: true,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
-    0.84
+    0.88
   );
   const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(width, height), fallMat);
   ribbon.position.set(x, y, z);
+  ribbon.rotation.order = 'YXZ';
   ribbon.rotation.y = rotY;
   ribbon.rotation.x = tiltX;
   group.add(ribbon);
 
+  const poolMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      map: poolTex,
+      transparent: true,
+      depthWrite: false,
+    }),
+    0.82
+  );
   const mistPool = new THREE.Mesh(
-    new THREE.CircleGeometry(width * 1.65, 14),
-    fallMat
+    new THREE.CircleGeometry(width * 1.85, 16),
+    poolMat
   );
   mistPool.rotation.x = -Math.PI * 0.5;
   const bottomOffset = Math.sin(-tiltX) * (height * 0.5);
