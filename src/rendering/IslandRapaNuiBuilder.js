@@ -1033,11 +1033,14 @@ function addAhuWithMoaiRow(
     moai.position.set(lx, platformHeight + 0.14, 0.0);
     ahuGroup.add(moai);
 
+    const mH = spec.heightM ?? 5.6;
+    const mW = spec.widthScale ?? 1.0;
     ahuColliders.push({
-      shape: 'circle',
+      shape: 'box',
       x: lx,
       z: 0.0,
-      r: 0.72 * (spec.widthScale ?? 1.0),
+      hx: Math.max(0.85, 0.275 * mH * mW),
+      hz: Math.max(0.68, 0.205 * mH * mW),
     });
   }
   if (ahuColliders.length > 0) {
@@ -1435,12 +1438,12 @@ export function createRapaNuiIslandAssembly(islandId) {
     orongoShrine.position.set(tx, ty, tz);
     orongoShrine.rotation.y = -tmAng + Math.PI * 0.5;
 
-    // Monumental tapered cyclopean basalt cliff-bastion skirt anchoring the lookout solidly into Rano Kau's rim
+    // Stepped basalt cliff-retaining foundation anchoring the lookout rim into Rano Kau's upper cliff
     const cliffBastion = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.82, 7.8, 28.0, 24),
+      new THREE.CylinderGeometry(5.82, 4.6, 16.0, 24),
       mats.ahuBasaltMat
     );
-    cliffBastion.position.y = -14.18;
+    cliffBastion.position.y = -8.18;
     orongoShrine.add(cliffBastion);
 
     const rimApron = new THREE.Mesh(
@@ -1598,19 +1601,18 @@ export function createRapaNuiIslandAssembly(islandId) {
       detailMat: mats.tuffShadowMat,
       headOnly: buriedHeadOnly,
     });
-    // Rough-hewn tuff quarry burial mound/bedrock skirt anchoring steep-slope Moai seamlessly into Rano Raraku
-    const qBaseR = Math.max(1.5, hM * 0.25 * wSc);
+    // Unit-normalized tuff burial skirt inside qMoai (qMoai is already scaled by heightM!)
     const quarryBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(qBaseR * 0.95, qBaseR * 1.45, 9.5, 10),
+      new THREE.CylinderGeometry(0.27, 0.35, 0.46, 10),
       mats.tuffShadowMat
     );
-    quarryBase.position.y = buriedHeadOnly ? -4.25 : -4.4;
+    quarryBase.position.y = buriedHeadOnly ? -0.14 : -0.21;
     qMoai.add(quarryBase);
 
     qMoai.position.set(qx, qy - (buriedHeadOnly ? 0.45 : 1.15), qz);
     qMoai.rotation.set(0.0, rotY, 0.0); // Cleanly upright, facing the ocean!
     qMoai.userData.solidColliders = [
-      { shape: 'circle', x: 0.0, z: 0.0, r: Math.max(1.25, hM * 0.22 * wSc) },
+      { shape: 'box', x: 0.0, z: 0.0, hx: 0.285, hz: 0.22 },
     ];
     group.add(qMoai);
   }
@@ -1643,7 +1645,8 @@ export function createRapaNuiIslandAssembly(islandId) {
     teTokanga.position.set(0.0, 2.8, -9.8);
     giganteGroup.add(teTokanga);
     giganteGroup.userData.solidColliders = [
-      { shape: 'box', x: 0.0, z: 0.0, hx: 3.4, hz: 10.6 },
+      { shape: 'box', x: 0.0, z: -20.1, hx: 6.1, hz: 11.0 },
+      { shape: 'box', x: 0.0, z: 0.0, hx: 3.9, hz: 10.8 },
     ];
 
     group.add(giganteGroup);
