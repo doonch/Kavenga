@@ -1548,7 +1548,7 @@ function _buildDetailedIslandAssemblyCore(islandId) {
       ridgeW: 0.22,
       ridgeH: 0.2,
       ridgeOverhang: 0.22,
-      walkablePlinth: false,
+      walkablePlinth: true,
       plinthMat: coralStoneMat,
       timberMat: aitoTimberMat,
       thatchMat: thatchGoldMat,
@@ -1565,7 +1565,7 @@ function _buildDetailedIslandAssemblyCore(islandId) {
       [-1.53, 10.5, 0.92, -0.1, false],
       [-1.62, 8.2, 0.88, 0.12, true],
     ];
-    const farePlinthGeo = new THREE.BoxGeometry(2.9, 1.1, 3.7);
+    const farePlinthGeo = new THREE.BoxGeometry(2.9, 2.4, 3.7);
     const fareWallGeo = new THREE.BoxGeometry(2.45, 1.38, 3.25);
     const fareRoofGeo = new THREE.ConeGeometry(2.48, 1.78, 4);
 
@@ -1582,7 +1582,7 @@ function _buildDetailedIslandAssemblyCore(islandId) {
       fare.scale.setScalar(fscale);
 
       const plinth = new THREE.Mesh(farePlinthGeo, weatheredCoralMat);
-      plinth.position.y = -0.28;
+      plinth.position.y = -0.93;
       fare.add(plinth);
 
       const walls = new THREE.Mesh(fareWallGeo, wovenReedMat);
@@ -1597,6 +1597,10 @@ function _buildDetailedIslandAssemblyCore(islandId) {
       roof.rotation.y = Math.PI * 0.25;
       roof.scale.set(1.0, 1.0, 1.24);
       fare.add(roof);
+
+      fare.userData.solidColliders = [
+        { shape: 'box', x: 0.0, z: 0.0, hx: 1.48, hz: 1.88 },
+      ];
 
       group.add(fare);
     }

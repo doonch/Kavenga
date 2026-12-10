@@ -3667,6 +3667,16 @@ textarea,
   gap: 8px;
 }
 
+.settings-version-line {
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: rgba(232, 224, 206, 0.5);
+  text-align: right;
+  letter-spacing: 0.02em;
+  user-select: text;
+}
+
 .settings-credits-card {
   width: min(460px, 92vw);
 }

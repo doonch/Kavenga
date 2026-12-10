@@ -15,7 +15,7 @@
  *     `<audio>` elements play seamlessly from cache on iPadOS, iOS, and macOS.
  */
 
-const CORE_CACHE = 'kavenga-core-v47';
+const CORE_CACHE = 'kavenga-core-v48';
 const AUDIO_CACHE = 'kavenga-audio-v2';
 const VALID_CACHES = new Set([CORE_CACHE, AUDIO_CACHE]);
 
@@ -343,6 +343,14 @@ self.addEventListener('message', (event) => {
 
   if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+
+  if (data.type === 'GET_CACHE_VERSION') {
+    const port = event.ports?.[0];
+    if (port) {
+      port.postMessage({ coreCache: CORE_CACHE, audioCache: AUDIO_CACHE });
+    }
     return;
   }
 

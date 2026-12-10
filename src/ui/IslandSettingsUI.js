@@ -12,6 +12,7 @@
  */
 
 import { Difficulty } from '../core/gameConstants.js';
+import { APP_CACHE_VERSION, getActiveCacheVersion } from '../pwa.js';
 
 export function formatShortSettingsSummary(difficulty, isMuted) {
   const shortDiff = {
@@ -111,6 +112,8 @@ export class IslandSettingsUI {
               <button class="primary-btn" id="btnDoneIslandSettings" type="button">Done</button>
             </div>
           </div>
+
+          <div class="settings-version-line" id="settingsCacheVersion">Version: ${APP_CACHE_VERSION}</div>
         </div>
 
         <!-- Secondary Credits Modal -->
@@ -355,6 +358,13 @@ export class IslandSettingsUI {
     if (descEl) {
       descEl.textContent =
         DIFFICULTY_META[diff]?.summary || DIFFICULTY_META[Difficulty.EASY].summary;
+    }
+
+    const verEl = this.rootEl.querySelector('#settingsCacheVersion');
+    if (verEl) {
+      getActiveCacheVersion().then((ver) => {
+        if (ver) verEl.textContent = `Version: ${ver}`;
+      });
     }
   }
 }

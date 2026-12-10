@@ -6,6 +6,52 @@
  * - Manages Screen Wake Lock during active voyages, Sky Vigils, and the intro sequence
  */
 
+export const APP_CACHE_VERSION = 'kavenga-core-v48';
+
+/**
+ * Resolves the active Service Worker core cache version for diagnostics.
+ * Queries the active SW controller first, falls back to CacheStorage inspection,
+ * and finally to the bundled `APP_CACHE_VERSION` string.
+ */
+export async function getActiveCacheVersion() {
+  try {
+    const controller = navigator.serviceWorker?.controller;
+    if (controller && typeof MessageChannel !== 'undefined') {
+      const fromSw = await new Promise((resolve) => {
+        const channel = new MessageChannel();
+        const timer = window.setTimeout(() => resolve(null), 400);
+        channel.port1.onmessage = (ev) => {
+          window.clearTimeout(timer);
+          resolve(ev.data?.coreCache || null);
+        };
+        controller.postMessage({ type: 'GET_CACHE_VERSION' }, [channel.port2]);
+      });
+      if (fromSw) return fromSw;
+    }
+  } catch {
+    // Ignore SW messaging failures
+  }
+
+  try {
+    if (typeof caches !== 'undefined' && caches.keys) {
+      const keys = await caches.keys();
+      const coreKeys = keys.filter((k) => k.startsWith('kavenga-core-'));
+      if (coreKeys.length > 0) {
+        coreKeys.sort((a, b) => {
+          const na = parseInt(a.replace(/\D+/g, ''), 10) || 0;
+          const nb = parseInt(b.replace(/\D+/g, ''), 10) || 0;
+          return nb - na;
+        });
+        return coreKeys[0];
+      }
+    }
+  } catch {
+    // Ignore CacheStorage errors (e.g., private browsing / plain HTTP)
+  }
+
+  return APP_CACHE_VERSION;
+}
+
 let _wakeLockSentinel = null;
 let _wakeLockDesired = false;
 let _visibilityBound = false;
