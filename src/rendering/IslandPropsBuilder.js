@@ -15,6 +15,7 @@ import {
   applyCoralSandMaterialTextures,
   applyThatchMaterialTextures,
   applyTimberMaterialTextures,
+  applyWovenPandanusMaterialTextures,
 } from './ProceduralTextures.js';
 
 export function makeStoneRockGeometry(radius = 0.35, seed = 0) {
@@ -114,6 +115,7 @@ export function createSculptedTridacnaAltarGroup(trackMat) {
   });
   clam.group.position.y = 0.32;
   grp.add(clam.group);
+  grp.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 1.32 }];
 
   return { group: grp, clam };
 }
@@ -124,19 +126,29 @@ export function createSculptedTridacnaAltarGroup(trackMat) {
 export function createCarvedHullPairGroup(trackMat) {
   const grp = new THREE.Group();
   const hullMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x9b5a2e, roughness: 0.72 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x9b5a2e, roughness: 0.72 }),
+      { bumpScale: 0.22 }
+    )
   );
   const gunwaleMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c3418, roughness: 0.8 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x5c3418, roughness: 0.8 }),
+      { bumpScale: 0.24 }
+    )
   );
   const cradleMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 0.86 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 0.86 }),
+      { bumpScale: 0.26 }
+    )
   );
 
   // Build curved lofted dugout hull along Z (-3.4 to +3.4) with upturned manu finials
   const zSegs = 24;
   const rSegs = 12;
   const positions = [];
+  const uvs = [];
   const indices = [];
 
   for (let i = 0; i <= zSegs; i += 1) {
@@ -156,6 +168,8 @@ export function createCarvedHullPairGroup(trackMat) {
       // Flatten deck top slightly, deepen U-hull keel below
       const yLocal = cosA > 0.2 ? depth * 0.22 : cosA * depth;
       positions.push(x, yLocal + sheerLift, z);
+      const uvU = Math.abs(2.0 * (j / rSegs) - 1.0) * 1.5;
+      uvs.push(uvU, t * 4.0);
     }
   }
 
@@ -171,6 +185,7 @@ export function createCarvedHullPairGroup(trackMat) {
   }
   const hullGeo = new THREE.BufferGeometry();
   hullGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  hullGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   hullGeo.setIndex(indices);
   hullGeo.computeVertexNormals();
 
@@ -191,13 +206,13 @@ export function createCarvedHullPairGroup(trackMat) {
     }
   }
 
-  // Twin notched crossbeam cradles & kiato lashing beams
+  // Twin notched crossbeam cradles & kiato lashing beams (deep timber cribbing resists beach slope gaps)
   for (const cz of [-1.25, 1.85]) {
     const sleeper = new THREE.Mesh(
-      new THREE.BoxGeometry(2.35, 0.14, 0.2),
+      new THREE.BoxGeometry(2.35, 3.2, 0.24),
       cradleMat
     );
-    sleeper.position.set(0, 0.18, cz);
+    sleeper.position.set(0, -1.35, cz);
     grp.add(sleeper);
 
     const kiato = new THREE.Mesh(
@@ -208,6 +223,10 @@ export function createCarvedHullPairGroup(trackMat) {
     kiato.position.set(0, 0.72, cz);
     grp.add(kiato);
   }
+
+  grp.userData.solidColliders = [
+    { shape: 'box', x: 0.0, z: 0.5, hx: 1.18, hz: 3.32 },
+  ];
 
   return { group: grp };
 }
@@ -227,24 +246,31 @@ export function createPandanusSailFrameGroup(
     )
   );
   const lashingMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc29e68, roughness: 0.9 })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xc29e68, roughness: 0.9 }),
+      { bumpScale: 0.2 }
+    )
   );
   const sailMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: sailColorHex,
-      roughness: 0.78,
-      side: THREE.DoubleSide,
-    })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: sailColorHex,
+        roughness: 0.78,
+        side: THREE.DoubleSide,
+      }),
+      { bumpScale: 0.22 }
+    )
   );
 
-  // Twin carved upright Aito posts + horizontal hanging spar + lower tension pole
+  // Twin carved upright Aito posts + horizontal hanging spar + lower tension pole (planted deep into sloped banks)
   const postH = height + 0.88;
+  const postSkirt = 1.1;
   for (const px of [-width * 0.52, width * 0.52]) {
     const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058, 0.078, postH, 7),
+      new THREE.CylinderGeometry(0.058, 0.078, postH + postSkirt, 7),
       timberMat
     );
-    post.position.set(px, postH * 0.5, 0);
+    post.position.set(px, (postH - postSkirt) * 0.5, 0);
     post.castShadow = true;
     grp.add(post);
 
@@ -286,6 +312,9 @@ export function createPandanusSailFrameGroup(
   clothMesh.position.set(0, postH - 0.16 - height * 0.5, 0.03);
   clothMesh.castShadow = true;
   grp.add(clothMesh);
+  grp.userData.solidColliders = [
+    { shape: 'box', x: 0.0, z: 0.0, hx: width * 0.54, hz: 0.25 },
+  ];
 
   return { group: grp, sailMat, clothMesh };
 }
@@ -305,7 +334,10 @@ export function createSailDyeVatsCluster(
     )
   );
   const paddleMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x734a27, roughness: 0.82 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x734a27, roughness: 0.82 }),
+      { bumpScale: 0.22 }
+    )
   );
 
   // Carved thick-walled stone basin profile (outer rounded belly -> wide rim -> deep hollow interior)
@@ -449,6 +481,10 @@ export function createMarquesanTikiSculpture(redTuffMat, basaltMat, scale = 1.0)
     tiki.add(ear);
   }
 
+  tiki.userData.solidColliders = [
+    { shape: 'box', x: 0.0, z: 0.0, hx: 0.94, hz: 0.94 },
+  ];
+
   return tiki;
 }
 
@@ -460,9 +496,13 @@ export function createQuarriedTikiBlockGroup(redTuffMat, basaltMat) {
   grp.add(roughBed);
 
   const emerging = createMarquesanTikiSculpture(redTuffMat, basaltMat, 0.78);
+  delete emerging.userData.solidColliders;
   emerging.rotation.x = -Math.PI * 0.5;
   emerging.position.set(0, 0.64, -1.32);
   grp.add(emerging);
+  grp.userData.solidColliders = [
+    { shape: 'box', x: 0.0, z: 0.0, hx: 0.92, hz: 2.04 },
+  ];
   return { group: grp };
 }
 
@@ -472,13 +512,22 @@ export function createQuarriedTikiBlockGroup(redTuffMat, basaltMat) {
 export function createPearlLineClusterGroup(trackMat, rows = 3, cols = 6) {
   const grp = new THREE.Group();
   const ropeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb6925c, roughness: 0.9 })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xb6925c, roughness: 0.9 }),
+      { bumpScale: 0.2 }
+    )
   );
   const floatMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xe6eadb, roughness: 0.52 })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xe6eadb, roughness: 0.56 }),
+      { bumpScale: 0.14 }
+    )
   );
   const woodBandMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.85 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.85 }),
+      { bumpScale: 0.22 }
+    )
   );
   const valveGeo = createGiantPearlValveGeometry({ radius: 0.26, dishDepth: 0.06, thickness: 0.022 });
   const shellMat = trackMat(
@@ -545,6 +594,16 @@ export function createPearlLineClusterGroup(trackMat, rows = 3, cols = 6) {
       ropeMat
     );
     grp.add(lineMesh);
+
+    // Seabed mooring anchor lines at both ends of each floating longline
+    for (const endZ of [0.0, (cols - 1) * colSpacing]) {
+      const anchorLine = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.018, 2.8, 5),
+        ropeMat
+      );
+      anchorLine.position.set(rx, -1.2, endZ);
+      grp.add(anchorLine);
+    }
   }
 
   return { group: grp };
@@ -556,7 +615,10 @@ export function createPearlLineClusterGroup(trackMat, rows = 3, cols = 6) {
 export function createWhaleJawArchGroup(trackMat) {
   const grp = new THREE.Group();
   const boneMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf1ebd8, roughness: 0.62 })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xf1ebd8, roughness: 0.64 }),
+      { bumpScale: 0.16 }
+    )
   );
   const stoneMat = trackMat(
     applyBasaltMaterialTextures(
@@ -565,7 +627,10 @@ export function createWhaleJawArchGroup(trackMat) {
     )
   );
   const lashMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x9b7444, roughness: 0.88 })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x9b7444, roughness: 0.88 }),
+      { bumpScale: 0.22 }
+    )
   );
 
   for (const side of [-1, 1]) {
@@ -611,6 +676,10 @@ export function createWhaleJawArchGroup(trackMat) {
   apexLash.position.set(0, 2.55, 0);
   apexLash.rotation.y = Math.PI * 0.5;
   grp.add(apexLash);
+  grp.userData.solidColliders = [
+    { shape: 'circle', x: -1.85, z: 0.0, r: 0.5 },
+    { shape: 'circle', x: 1.85, z: 0.0, r: 0.5 },
+  ];
 
   return { group: grp };
 }
@@ -633,7 +702,10 @@ export function createBasaltFishWeirGroup(trackMat) {
     )
   );
   const stakeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.88 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.88 }),
+      { bumpScale: 0.22 }
+    )
   );
 
   const rockGeos = [
@@ -642,6 +714,7 @@ export function createBasaltFishWeirGroup(trackMat) {
     makeStoneRockGeometry(0.24, 7),
   ];
 
+  const weirColliders = [];
   // Two diverging stone funnel arms
   for (const armSign of [-1, 1]) {
     for (let s = 0; s < 14; s += 1) {
@@ -656,6 +729,7 @@ export function createBasaltFishWeirGroup(trackMat) {
       rock.scale.set(1.25, 0.78, 1.05);
       rock.rotation.y = s * 0.9;
       grp.add(rock);
+      if (s % 2 === 0) weirColliders.push({ shape: 'circle', x: rx, z: rz, r: 0.42 });
     }
   }
 
@@ -669,6 +743,7 @@ export function createBasaltFishWeirGroup(trackMat) {
     rock.scale.set(1.1, 0.85, 1.1);
     rock.rotation.y = p * 1.1;
     grp.add(rock);
+    if (p % 2 === 0) weirColliders.push({ shape: 'circle', x: px, z: pz, r: 0.4 });
 
     if (p % 3 === 0) {
       const stake = new THREE.Mesh(
@@ -679,6 +754,7 @@ export function createBasaltFishWeirGroup(trackMat) {
       grp.add(stake);
     }
   }
+  grp.userData.solidColliders = weirColliders;
 
   return { group: grp };
 }
@@ -689,18 +765,27 @@ export function createBasaltFishWeirGroup(trackMat) {
 export function createKukuiTorchGroup(trackMat, { height = 1.65 } = {}) {
   const grp = new THREE.Group();
   const poleMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.88 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x5c3a20, roughness: 0.88 }),
+      { bumpScale: 0.24 }
+    )
   );
   const cupMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x7d5834, roughness: 0.9 })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x7d5834, roughness: 0.9 }),
+      { bumpScale: 0.24 }
+    )
   );
   const emberMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x2a1812,
-      emissive: 0xff5a18,
-      emissiveIntensity: 0.65,
-      roughness: 0.9,
-    })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x2a1812,
+        emissive: 0xff5a18,
+        emissiveIntensity: 0.65,
+        roughness: 0.9,
+      }),
+      { bumpScale: 0.32 }
+    )
   );
 
   // Flared bamboo/aito post with lashed node rings
@@ -731,6 +816,7 @@ export function createKukuiTorchGroup(trackMat, { height = 1.65 } = {}) {
   const flame = createSculptedFlameGroup(trackMat, 0.72);
   flame.position.y = height + 0.14;
   grp.add(flame);
+  grp.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.3 }];
 
   return { group: grp, flame };
 }
@@ -742,23 +828,34 @@ export function createCarvedStandingStoneGroup(
   trackMat,
   { width = 0.44, height = 1.18, depth = 0.28, colorHex = 0x3b3a3c } = {}
 ) {
+  const sCol = new THREE.Color(colorHex);
+  const sHsl = {};
+  sCol.getHSL(sHsl);
   const mat = trackMat(
-    new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.9 })
+    (sHsl.l > 0.56 ? applyCoralSandMaterialTextures : applyBasaltMaterialTextures)(
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.9 }),
+      { bumpScale: sHsl.l > 0.56 ? 0.24 : 0.36 }
+    )
   );
-  // Tapered octagonal/chamfered monolithic stone slab (wider sturdy base -> beveled top)
-  const geo = new THREE.CylinderGeometry(0.42, 0.56, height, 6);
+  // Tapered octagonal/chamfered monolithic stone slab (wider sturdy base rooted -0.35m underground -> beveled top)
+  const skirt = 0.35;
+  const totalH = height + skirt;
+  const geo = new THREE.CylinderGeometry(0.42, 0.58, totalH, 6);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
-    const y = pos.getY(i);
+    const y = pos.getY(i) + (height - skirt) * 0.5;
     const z = pos.getZ(i);
-    const topPinch = y > height * 0.35 ? 0.84 : 1.0;
-    pos.setXYZ(i, x * width * topPinch, y + height * 0.5, z * depth);
+    const topPinch = y > height * 0.85 ? 0.84 : 1.0;
+    pos.setXYZ(i, x * width * topPinch, y, z * depth);
   }
   geo.computeVertexNormals();
   const stone = new THREE.Mesh(geo, mat);
   stone.castShadow = true;
   stone.receiveShadow = true;
+  stone.userData.solidColliders = [
+    { shape: 'circle', x: 0.0, z: 0.0, r: Math.max(width, depth) * 0.58 },
+  ];
   return { group: stone, mesh: stone };
 }
 
@@ -776,16 +873,29 @@ export function createVillageHearthGroup(trackMat, { scale = 1.0 } = {}) {
     )
   );
   const logMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3a2518, roughness: 0.92 })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x3a2518, roughness: 0.92 }),
+      { bumpScale: 0.26 }
+    )
   );
   const ashMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x2c1b15,
-      emissive: 0xff4e14,
-      emissiveIntensity: 0.55,
-      roughness: 0.95,
-    })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x2c1b15,
+        emissive: 0xff4e14,
+        emissiveIntensity: 0.55,
+        roughness: 0.95,
+      }),
+      { bumpScale: 0.34 }
+    )
   );
+
+  const hearthBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.84, 0.98, 1.15, 12),
+    stoneMat
+  );
+  hearthBase.position.y = -0.52;
+  grp.add(hearthBase);
 
   const rockGeos = [makeStoneRockGeometry(0.18, 2), makeStoneRockGeometry(0.2, 5)];
   for (let i = 0; i < 11; i += 1) {
@@ -815,6 +925,7 @@ export function createVillageHearthGroup(trackMat, { scale = 1.0 } = {}) {
   const flame = createSculptedFlameGroup(trackMat, 1.05);
   flame.position.y = 0.16;
   grp.add(flame);
+  grp.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.9 }];
 
   return { group: grp, flame };
 }
@@ -825,11 +936,24 @@ export function createVillageHearthGroup(trackMat, { scale = 1.0 } = {}) {
 export function createCoralCairnGroup(trackMat) {
   const grp = new THREE.Group();
   const baseMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xbdb49f, roughness: 0.92 })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xbdb49f, roughness: 0.92 }),
+      { bumpScale: 0.28 }
+    )
   );
   const topMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xe7dfd0, roughness: 0.86 })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xe7dfd0, roughness: 0.86 }),
+      { bumpScale: 0.24 }
+    )
   );
+
+  const cairnBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.06, 1.38, 1.05, 10),
+    baseMat
+  );
+  cairnBase.position.y = -0.46;
+  grp.add(cairnBase);
 
   const tiers = [
     { r: 1.05, y: 0.28, sx: 1.15, sy: 0.56, sz: 1.02, mat: baseMat, seed: 1 },
@@ -853,6 +977,7 @@ export function createCoralCairnGroup(trackMat) {
   capShell.group.position.set(0, 1.44, 0);
   capShell.group.rotation.set(0.32, 0.4, 0.0);
   grp.add(capShell.group);
+  grp.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 1.05 }];
 
   return { group: grp };
 }
@@ -879,14 +1004,32 @@ export function createSculptedShipwrightShedGroup(
   );
 
   const postH = 1.95;
-  const postGeo = new THREE.CylinderGeometry(0.11, 0.14, postH, 7);
+  const shedSkirt = 3.8;
+  const plinthMat = trackMat(
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x45413d, roughness: 0.93 }),
+      { bumpScale: 0.34 }
+    )
+  );
+  const shedFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.98, shedSkirt, depth * 0.98),
+    plinthMat
+  );
+  shedFloor.position.y = -shedSkirt * 0.5 + 0.04;
+  shedFloor.userData.walkableSurface = true;
+  grp.add(shedFloor);
+
+  const postGeo = new THREE.CylinderGeometry(0.11, 0.14, postH + shedSkirt, 7);
+  const shedColliders = [];
   for (const px of [-width * 0.46, width * 0.46]) {
     for (const pz of [-depth * 0.44, 0, depth * 0.44]) {
       const p = new THREE.Mesh(postGeo, timberMat);
-      p.position.set(px, postH * 0.5, pz);
+      p.position.set(px, (postH - shedSkirt) * 0.5, pz);
       grp.add(p);
+      shedColliders.push({ shape: 'circle', x: px, z: pz, r: 0.24 });
     }
   }
+  grp.userData.solidColliders = shedColliders;
 
   const roofH = 2.45;
   const roofBaseW = width * 1.04;
@@ -994,22 +1137,27 @@ export function createFarePoteeGroup(
         )
       );
 
+  const plinthSkirt = 2.0;
+  const totalPlinthH = plinthH + plinthSkirt;
   const plinth = new THREE.Mesh(
-    new THREE.BoxGeometry(plinthW, plinthH, plinthD),
+    new THREE.BoxGeometry(plinthW, totalPlinthH, plinthD),
     pMat
   );
-  plinth.position.y = plinthY;
+  plinth.position.y = plinthY - plinthSkirt * 0.5;
   if (walkablePlinth) plinth.userData.walkableSurface = true;
   grp.add(plinth);
 
   const postGeo = new THREE.CylinderGeometry(postRadiusTop, postRadiusBottom, postH, 6);
+  const poteeColliders = [];
   for (const pxOff of postXs) {
     for (const pzOff of postZs) {
       const post = new THREE.Mesh(postGeo, tMat);
       post.position.set(pxOff, postY, pzOff);
       grp.add(post);
+      poteeColliders.push({ shape: 'circle', x: pxOff, z: pzOff, r: 0.2 });
     }
   }
+  grp.userData.solidColliders = poteeColliders;
 
   const roof = new THREE.Mesh(
     createHippedRoofGeometry(roofBaseW, roofBaseD, roofH, ridgeLen),
@@ -1035,37 +1183,62 @@ export function createFarePoteeGroup(
 export function createHawaiianLoiKaloGroup(trackMat) {
   const group = new THREE.Group();
   const stoneMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b3a3e, roughness: 0.92, flatShading: true })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x3b3a3e, roughness: 0.92, flatShading: true }),
+      { bumpScale: 0.36 }
+    )
   );
   const waterMat = trackMat(
     new THREE.MeshBasicMaterial({ color: 0x2f9478, depthWrite: false }),
     0.72
   );
   const stemMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x4b7a2c, roughness: 0.78 })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x4b7a2c, roughness: 0.78 }),
+      { bumpScale: 0.14 }
+    )
   );
   const leafMatA = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x267522, roughness: 0.68, side: THREE.DoubleSide })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x267522, roughness: 0.68, side: THREE.DoubleSide }),
+      { bumpScale: 0.14 }
+    )
   );
   const leafMatB = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3c942c, roughness: 0.65, side: THREE.DoubleSide })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x3c942c, roughness: 0.65, side: THREE.DoubleSide }),
+      { bumpScale: 0.14 }
+    )
   );
   const leafGeo = new THREE.ConeGeometry(0.28, 0.56, 5);
   leafGeo.scale(1.0, 1.0, 0.22);
 
+  const loiColliders = [];
   for (let tier = 0; tier < 3; tier += 1) {
     const ty = tier * 0.55;
     const tz = -tier * 3.4;
     const w = 9.4 - tier * 1.1;
     const d = 3.2;
+    loiColliders.push({ shape: 'box', x: 0.0, z: tz, hx: w * 0.5, hz: d * 0.52 });
 
-    const dikeFront = new THREE.Mesh(new THREE.BoxGeometry(w, 0.72, 0.55), stoneMat);
-    dikeFront.position.set(0, ty + 0.22, tz + d * 0.5);
+    const dikeSkirt = 1.45;
+    const dikeH = 0.72 + dikeSkirt;
+    const dikeY = ty + 0.58 - dikeH * 0.5;
+
+    const bedRetainer = new THREE.Mesh(
+      new THREE.BoxGeometry(w - 0.1, dikeSkirt + 0.48, d),
+      stoneMat
+    );
+    bedRetainer.position.set(0, ty + 0.3 - (dikeSkirt + 0.48) * 0.5, tz);
+    group.add(bedRetainer);
+
+    const dikeFront = new THREE.Mesh(new THREE.BoxGeometry(w, dikeH, 0.55), stoneMat);
+    dikeFront.position.set(0, dikeY, tz + d * 0.5);
     group.add(dikeFront);
 
     for (const side of [-1, 1]) {
-      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, d), stoneMat);
-      sideWall.position.set(side * (w * 0.5 - 0.25), ty + 0.22, tz);
+      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, dikeH, d), stoneMat);
+      sideWall.position.set(side * (w * 0.5 - 0.25), dikeY, tz);
       group.add(sideWall);
     }
 
@@ -1097,6 +1270,7 @@ export function createHawaiianLoiKaloGroup(trackMat) {
       group.add(plant);
     }
   }
+  group.userData.solidColliders = loiColliders;
 
   return { group };
 }
@@ -1108,20 +1282,32 @@ export function createHawaiianLoiKaloGroup(trackMat) {
 export function createHawaiianKahiliAndKiiGroup(trackMat, { scale = 1.0 } = {}) {
   const group = new THREE.Group();
   const woodMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b2214, roughness: 0.84, flatShading: true })
+    applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x3b2214, roughness: 0.84, flatShading: true }),
+      { bumpScale: 0.28 }
+    )
   );
   const kapaMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.86 })
+    applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.86 }),
+      { bumpScale: 0.18 }
+    )
   );
   const crimsonFeatherMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc2271e, roughness: 0.68 })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xc2271e, roughness: 0.68 }),
+      { bumpScale: 0.22 }
+    )
   );
   const goldFeatherMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xe6a828, roughness: 0.64 })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0xe6a828, roughness: 0.64 }),
+      { bumpScale: 0.22 }
+    )
   );
 
-  const kiiBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.9), woodMat);
-  kiiBase.position.y = 0.16;
+  const kiiBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.25, 0.9), woodMat);
+  kiiBase.position.y = -0.29;
   group.add(kiiBase);
 
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.55, 8), woodMat);
@@ -1137,8 +1323,8 @@ export function createHawaiianKahiliAndKiiGroup(trackMat, { scale = 1.0 } = {}) 
   crest.position.y = 2.48;
   group.add(crest);
 
-  const kahiliPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 3.1, 7), woodMat);
-  kahiliPole.position.set(-1.35, 1.55, 0.15);
+  const kahiliPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 3.95, 7), woodMat);
+  kahiliPole.position.set(-1.35, 1.125, 0.15);
   group.add(kahiliPole);
 
   const featherCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.85, 10), crimsonFeatherMat);
@@ -1149,13 +1335,19 @@ export function createHawaiianKahiliAndKiiGroup(trackMat, { scale = 1.0 } = {}) 
   featherTip.position.set(-1.35, 3.18, 0.15);
   group.add(featherTip);
 
-  const kapuPole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 2.7, 7), woodMat);
-  kapuPole.position.set(1.35, 1.35, 0.15);
+  const kapuPole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 3.55, 7), woodMat);
+  kapuPole.position.set(1.35, 0.925, 0.15);
   group.add(kapuPole);
 
   const kapuOrb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), kapaMat);
   kapuOrb.position.set(1.35, 2.72, 0.15);
   group.add(kapuOrb);
+
+  group.userData.solidColliders = [
+    { shape: 'box', x: 0.0, z: 0.0, hx: 0.48, hz: 0.48 },
+    { shape: 'circle', x: -1.35, z: 0.15, r: 0.22 },
+    { shape: 'circle', x: 1.35, z: 0.15, r: 0.22 },
+  ];
 
   group.scale.setScalar(scale);
   return { group };
@@ -1168,14 +1360,20 @@ export function createHawaiianKahiliAndKiiGroup(trackMat, { scale = 1.0 } = {}) 
 export function createHawaiianImuPitGroup(trackMat, { scale = 1.0 } = {}) {
   const group = new THREE.Group();
   const rockMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2f2d30, roughness: 0.92, flatShading: true })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x2f2d30, roughness: 0.92, flatShading: true }),
+      { bumpScale: 0.36 }
+    )
   );
   const emberMat = trackMat(
     new THREE.MeshBasicMaterial({ color: 0xff6218, depthWrite: false }),
     0.85
   );
   const leafMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x356928, roughness: 0.8 })
+    applyThatchMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x356928, roughness: 0.8 }),
+      { bumpScale: 0.16 }
+    )
   );
 
   for (let i = 0; i < 12; i += 1) {
@@ -1196,6 +1394,7 @@ export function createHawaiianImuPitGroup(trackMat, { scale = 1.0 } = {}) {
     tiPatch.rotation.z = Math.cos(a) * 0.15;
     group.add(tiPatch);
   }
+  group.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 1.22 }];
 
   group.scale.setScalar(scale);
   return { group };
@@ -1208,7 +1407,10 @@ export function createHawaiianImuPitGroup(trackMat, { scale = 1.0 } = {}) {
 export function createHawaiianLokoIaFishpondGroup(trackMat, { radius = 8.4 } = {}) {
   const group = new THREE.Group();
   const wallMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2c2b2f, roughness: 0.92, flatShading: true })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x2c2b2f, roughness: 0.92, flatShading: true }),
+      { bumpScale: 0.38 }
+    )
   );
   const timberMat = trackMat(
     applyTimberMaterialTextures(
@@ -1230,22 +1432,25 @@ export function createHawaiianLokoIaFishpondGroup(trackMat, { radius = 8.4 } = {
   pool.position.y = 0.18;
   group.add(pool);
 
+  const wallColliders = [];
   for (let i = 0; i < 16; i += 1) {
     const a = -1.25 + (i / 15) * 2.5;
     const wx = Math.cos(a) * radius;
     const wz = Math.sin(a) * radius;
+    wallColliders.push({ shape: 'circle', x: wx, z: wz, r: 0.92 });
     if (i === 7 || i === 8) {
-      const sluice = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 1.7), timberMat);
-      sluice.position.set(wx, 0.4, wz);
+      const sluice = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.8, 1.7), timberMat);
+      sluice.position.set(wx, -1.95, wz);
       sluice.rotation.y = -a;
       group.add(sluice);
       continue;
     }
-    const block = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 1.9), wallMat);
-    block.position.set(wx, 0.36, wz);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(1.5, 5.8, 1.9), wallMat);
+    block.position.set(wx, -1.965, wz);
     block.rotation.y = -a;
     group.add(block);
   }
+  group.userData.solidColliders = wallColliders;
 
   for (let f = 0; f < 6; f += 1) {
     const fa = (f / 6) * Math.PI * 2.0;

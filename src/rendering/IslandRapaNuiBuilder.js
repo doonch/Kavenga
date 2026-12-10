@@ -26,6 +26,7 @@
 import * as THREE from 'three';
 import {
   applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
   applyThatchMaterialTextures,
 } from './ProceduralTextures.js';
 import {
@@ -570,14 +571,19 @@ function buildRapaNuiTerrainGeometry({ maxRadius = 165.0, gridRes = 216 }) {
  */
 function buildLoftedSculptGeometry(stations, nSegs = 20) {
   const positions = [];
+  const uvs = [];
   const indices = [];
   const rings = [];
+  const minY = stations[0]?.y ?? 0.0;
+  const maxY = stations[stations.length - 1]?.y ?? 1.0;
+  const spanY = Math.max(0.05, maxY - minY);
 
   for (let i = 0; i < stations.length; i += 1) {
     const st = stations[i];
     const sq = st.sq ?? 0.35;
     const zOff = st.zOff ?? 0.0;
     const row = [];
+    const uvV = ((st.y - minY) / spanY) * 2.2;
 
     for (let j = 0; j < nSegs; j += 1) {
       const theta = (j / nSegs) * Math.PI * 2.0;
@@ -595,6 +601,8 @@ function buildLoftedSculptGeometry(stations, nSegs = 20) {
 
       row.push(positions.length / 3);
       positions.push(x, st.y, z);
+      const uvU = Math.abs(2.0 * (j / nSegs) - 1.0) * 1.6;
+      uvs.push(uvU, uvV);
     }
     rings.push(row);
   }
@@ -613,6 +621,7 @@ function buildLoftedSculptGeometry(stations, nSegs = 20) {
   const botSt = stations[0];
   const botCenter = positions.length / 3;
   positions.push(0.0, botSt.y, botSt.zOff ?? 0.0);
+  uvs.push(0.5, 0.0);
   for (let j = 0; j < nSegs; j += 1) {
     const jNext = (j + 1) % nSegs;
     indices.push(botCenter, rings[0][jNext], rings[0][j]);
@@ -622,6 +631,7 @@ function buildLoftedSculptGeometry(stations, nSegs = 20) {
   const topSt = stations[topIdx];
   const topCenter = positions.length / 3;
   positions.push(0.0, topSt.y, topSt.zOff ?? 0.0);
+  uvs.push(0.5, 2.2);
   for (let j = 0; j < nSegs; j += 1) {
     const jNext = (j + 1) % nSegs;
     indices.push(topCenter, rings[topIdx][j], rings[topIdx][jNext]);
@@ -629,6 +639,7 @@ function buildLoftedSculptGeometry(stations, nSegs = 20) {
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -951,7 +962,7 @@ function addAhuWithMoaiRow(
   ahuGroup.rotation.y = rotY;
 
   // Deep-skirted cyclopean basalt pedestal so coastal slopes never expose an underside gap
-  const skirtDepth = 1.4;
+  const skirtDepth = 7.2;
   const totalBoxH = platformHeight + skirtDepth;
   const centralPedestal = new THREE.Mesh(
     new THREE.BoxGeometry(platformWidth, totalBoxH, platformDepth),
@@ -985,13 +996,14 @@ function addAhuWithMoaiRow(
     ahuGroup.add(wingMesh);
   }
 
-  // Stepped cobble-paved ceremonial forecourt (+Z seaward front apron)
+  // Stepped cobble-paved ceremonial forecourt (+Z seaward front apron) with deep coastal skirt
   if (hasPlaza) {
+    const apronH = 7.2;
     const apron = new THREE.Mesh(
-      new THREE.BoxGeometry(platformWidth + wingWidth * 1.2, 0.85, platformDepth * 1.55),
+      new THREE.BoxGeometry(platformWidth + wingWidth * 1.2, apronH, platformDepth * 1.55),
       mats.poroCobbleMat
     );
-    apron.position.set(0.0, -0.18, platformDepth * 0.98);
+    apron.position.set(0.0, 0.245 - apronH * 0.5, platformDepth * 0.98);
     apron.receiveShadow = true;
     apron.userData.walkableSurface = true;
     ahuGroup.add(apron);
@@ -1000,6 +1012,7 @@ function addAhuWithMoaiRow(
   // Mount the upright row of Moai guardians atop the pedestal facing +Z (toward the ocean)!
   const count = moaiSpecs.length;
   const usableW = Math.max(1.0, platformWidth - 2.2);
+  const ahuColliders = [];
   for (let i = 0; i < count; i += 1) {
     const spec = moaiSpecs[i];
     const lx =
@@ -1019,6 +1032,16 @@ function addAhuWithMoaiRow(
     const moai = buildMoaiInstance(kit, mats, spec);
     moai.position.set(lx, platformHeight + 0.14, 0.0);
     ahuGroup.add(moai);
+
+    ahuColliders.push({
+      shape: 'circle',
+      x: lx,
+      z: 0.0,
+      r: 0.72 * (spec.widthScale ?? 1.0),
+    });
+  }
+  if (ahuColliders.length > 0) {
+    ahuGroup.userData.solidColliders = ahuColliders;
   }
 
   group.add(ahuGroup);
@@ -1029,7 +1052,7 @@ function addAhuWithMoaiRow(
  * Adds traditional Rapa Nui boat-shaped dwellings (Hare Paenga) and stone-walled Manavai gardens.
  */
 function addHarePaengaAndManavai(group, mats, hareList, manavaiList) {
-  const curbGeo = new THREE.CylinderGeometry(1.2, 1.35, 0.42, 12);
+  const curbGeo = new THREE.CylinderGeometry(1.2, 1.54, 5.2, 12);
   curbGeo.scale(0.65, 1.0, 2.55);
   const hullRoofGeo = new THREE.SphereGeometry(1.12, 12, 8, 0, Math.PI * 2.0, 0, Math.PI * 0.52);
   hullRoofGeo.scale(0.62, 1.18, 2.45);
@@ -1042,7 +1065,7 @@ function addHarePaengaAndManavai(group, mats, hareList, manavaiList) {
     hare.scale.setScalar(sc);
 
     const curb = new THREE.Mesh(curbGeo, mats.ahuBasaltMat);
-    curb.position.y = 0.08;
+    curb.position.y = -2.31;
     hare.add(curb);
 
     const roof = new THREE.Mesh(
@@ -1051,13 +1074,17 @@ function addHarePaengaAndManavai(group, mats, hareList, manavaiList) {
     );
     roof.position.y = 0.22;
     hare.add(roof);
+    hare.userData.solidColliders = [
+      { shape: 'box', x: 0.0, z: 0.0, hx: 0.92, hz: 3.05 },
+    ];
 
     group.add(hare);
   }
 
   const wallGeo = new THREE.TorusGeometry(1.95, 0.36, 6, 14);
   wallGeo.rotateX(Math.PI * 0.5);
-  const cropGeo = new THREE.CylinderGeometry(1.65, 1.65, 0.55, 12);
+  const wallSkirtGeo = new THREE.CylinderGeometry(2.22, 2.48, 3.4, 14);
+  const cropGeo = new THREE.CylinderGeometry(1.65, 1.85, 2.8, 12);
 
   for (let i = 0; i < manavaiList.length; i += 1) {
     const [mx, my, mz, sc = 1.0] = manavaiList[i];
@@ -1065,14 +1092,19 @@ function addHarePaengaAndManavai(group, mats, hareList, manavaiList) {
     mv.position.set(mx, my, mz);
     mv.scale.setScalar(sc);
 
+    const wallSkirt = new THREE.Mesh(wallSkirtGeo, mats.ahuBasaltMat);
+    wallSkirt.position.y = -1.38;
+    mv.add(wallSkirt);
+
     const wall = new THREE.Mesh(wallGeo, mats.ahuBasaltMat);
     wall.scale.set(1.0, 1.45, 1.0);
     wall.position.y = 0.32;
     mv.add(wall);
 
     const crops = new THREE.Mesh(cropGeo, mats.manavaiGreenMat);
-    crops.position.y = 0.22;
+    crops.position.y = -0.91;
     mv.add(crops);
+    mv.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 2.15 }];
 
     group.add(mv);
   }
@@ -1217,22 +1249,40 @@ function addRapaNuiSurfFoam(group, foamMat) {
 function createRapaNuiMaterials(trackMat) {
   return {
     tuffGoldMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xbda16a, roughness: 0.84, metalness: 0.03 })
+      applyCoralSandMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xbda16a, roughness: 0.86, metalness: 0.03 }),
+        { bumpScale: 0.28 }
+      )
     ),
     tuffShadowMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x9b8254, roughness: 0.88, metalness: 0.03 })
+      applyCoralSandMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x9b8254, roughness: 0.89, metalness: 0.03 }),
+        { bumpScale: 0.32 }
+      )
     ),
     tuffWeatheredMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x928b7b, roughness: 0.9, metalness: 0.04 })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x928b7b, roughness: 0.9, metalness: 0.04 }),
+        { bumpScale: 0.32 }
+      )
     ),
     tuffLichenMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xa6997a, roughness: 0.87, metalness: 0.03 })
+      applyCoralSandMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0xa6997a, roughness: 0.88, metalness: 0.03 }),
+        { bumpScale: 0.3 }
+      )
     ),
     basaltMoaiMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x434146, roughness: 0.82, metalness: 0.06 })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x434146, roughness: 0.84, metalness: 0.05 }),
+        { bumpScale: 0.34 }
+      )
     ),
     pukaoScoriaMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x9e3424, roughness: 0.88, metalness: 0.02 })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x9e3424, roughness: 0.9, metalness: 0.02 }),
+        { bumpScale: 0.42 }
+      )
     ),
     coralEyeMat: trackMat(
       new THREE.MeshStandardMaterial({ color: 0xf6f1e3, roughness: 0.45, metalness: 0.02 })
@@ -1271,7 +1321,10 @@ function createRapaNuiMaterials(trackMat) {
       )
     ),
     manavaiGreenMat: trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x387028, roughness: 0.82 })
+      applyThatchMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x387028, roughness: 0.82 }),
+        { bumpScale: 0.24 }
+      )
     ),
   };
 }
@@ -1344,6 +1397,8 @@ export function createRapaNuiIslandAssembly(islandId) {
   const orongoSlabMat = mats.ahuDressedSlabMat;
   const orongoHouseGeo = new THREE.CylinderGeometry(1.25, 1.55, 0.88, 10);
   orongoHouseGeo.scale(0.75, 1.0, 1.75);
+  const orongoSkirtGeo = new THREE.CylinderGeometry(1.52, 2.15, 8.2, 10);
+  orongoSkirtGeo.scale(0.75, 1.0, 1.75);
   for (const [ang, rOff, sc] of [
     [2.02, -0.4, 1.1],
     [2.14, 0.25, 1.0],
@@ -1354,10 +1409,19 @@ export function createRapaNuiIslandAssembly(islandId) {
     const ox = RANO_KAU_CENTER[0] + Math.cos(ang) * (RANO_KAU_RADIUS + rOff);
     const oz = RANO_KAU_CENTER[1] + Math.sin(ang) * (RANO_KAU_RADIUS + rOff);
     const oy = evalRapaNuiPoint(ox, oz).h;
-    const stoneHut = new THREE.Mesh(orongoHouseGeo, orongoSlabMat);
-    stoneHut.position.set(ox, oy + 0.08, oz);
+    const stoneHut = new THREE.Group();
+    stoneHut.position.set(ox, oy, oz);
     stoneHut.rotation.y = -ang + Math.PI * 0.5;
     stoneHut.scale.setScalar(sc);
+
+    const hutRoof = new THREE.Mesh(orongoHouseGeo, orongoSlabMat);
+    hutRoof.position.y = 0.08;
+    stoneHut.add(hutRoof);
+
+    const hutFoundation = new THREE.Mesh(orongoSkirtGeo, mats.ahuBasaltMat);
+    hutFoundation.position.y = -4.02;
+    stoneHut.add(hutFoundation);
+
     group.add(stoneHut);
   }
 
@@ -1370,6 +1434,14 @@ export function createRapaNuiIslandAssembly(islandId) {
     const orongoShrine = new THREE.Group();
     orongoShrine.position.set(tx, ty, tz);
     orongoShrine.rotation.y = -tmAng + Math.PI * 0.5;
+
+    // Monumental tapered cyclopean basalt cliff-bastion skirt anchoring the lookout solidly into Rano Kau's rim
+    const cliffBastion = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.82, 7.8, 28.0, 24),
+      mats.ahuBasaltMat
+    );
+    cliffBastion.position.y = -14.18;
+    orongoShrine.add(cliffBastion);
 
     const rimApron = new THREE.Mesh(
       new THREE.CylinderGeometry(4.5, 5.9, 0.42, 24),
@@ -1427,11 +1499,14 @@ export function createRapaNuiIslandAssembly(islandId) {
     const centralOrb = new THREE.Mesh(
       new THREE.SphereGeometry(0.66, 20, 16),
       trackMat(
-        new THREE.MeshStandardMaterial({
-          color: 0x24262b,
-          roughness: 0.34,
-          metalness: 0.14,
-        })
+        applyBasaltMaterialTextures(
+          new THREE.MeshStandardMaterial({
+            color: 0x24262b,
+            roughness: 0.36,
+            metalness: 0.14,
+          }),
+          { bumpScale: 0.12 }
+        )
       )
     );
     centralOrb.scale.set(1.08, 0.86, 1.04);
@@ -1448,14 +1523,19 @@ export function createRapaNuiIslandAssembly(islandId) {
     navelGroup.add(cradleRing);
 
     const seatGeo = new THREE.SphereGeometry(0.34, 12, 10);
+    const navelColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.75 }];
     for (let k = 0; k < 4; k += 1) {
       const ang = (k / 4) * Math.PI * 2.0 + 0.35;
+      const sx = Math.cos(ang) * 1.48;
+      const sz = Math.sin(ang) * 1.48;
       const seat = new THREE.Mesh(seatGeo, mats.basaltMoaiMat);
       seat.scale.set(1.15, 0.72, 1.05);
-      seat.position.set(Math.cos(ang) * 1.48, 0.16, Math.sin(ang) * 1.48);
+      seat.position.set(sx, 0.16, sz);
       seat.castShadow = true;
       navelGroup.add(seat);
+      navelColliders.push({ shape: 'circle', x: sx, z: sz, r: 0.34 });
     }
+    navelGroup.userData.solidColliders = navelColliders;
     group.add(navelGroup);
   }
 
@@ -1510,15 +1590,28 @@ export function createRapaNuiIslandAssembly(islandId) {
     const qx = bqx * W_SCALE;
     const qz = bqz * W_SCALE;
     const qy = evalRapaNuiPoint(qx, qz).h;
+    const wSc = 0.98 + (i % 3) * 0.06;
     const qMoai = buildMoaiInstance(moaiKit, mats, {
       heightM: hM,
-      widthScale: 0.98 + (i % 3) * 0.06,
+      widthScale: wSc,
       stoneMat: i % 2 === 0 ? mats.tuffGoldMat : mats.tuffLichenMat,
       detailMat: mats.tuffShadowMat,
       headOnly: buriedHeadOnly,
     });
+    // Rough-hewn tuff quarry burial mound/bedrock skirt anchoring steep-slope Moai seamlessly into Rano Raraku
+    const qBaseR = Math.max(1.5, hM * 0.25 * wSc);
+    const quarryBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(qBaseR * 0.95, qBaseR * 1.45, 9.5, 10),
+      mats.tuffShadowMat
+    );
+    quarryBase.position.y = buriedHeadOnly ? -4.25 : -4.4;
+    qMoai.add(quarryBase);
+
     qMoai.position.set(qx, qy - (buriedHeadOnly ? 0.45 : 1.15), qz);
     qMoai.rotation.set(0.0, rotY, 0.0); // Cleanly upright, facing the ocean!
+    qMoai.userData.solidColliders = [
+      { shape: 'circle', x: 0.0, z: 0.0, r: Math.max(1.25, hM * 0.22 * wSc) },
+    ];
     group.add(qMoai);
   }
 
@@ -1549,6 +1642,9 @@ export function createRapaNuiIslandAssembly(islandId) {
     teTokanga.rotation.set(-1.34, 0.0, 0.0);
     teTokanga.position.set(0.0, 2.8, -9.8);
     giganteGroup.add(teTokanga);
+    giganteGroup.userData.solidColliders = [
+      { shape: 'box', x: 0.0, z: 0.0, hx: 3.4, hz: 10.6 },
+    ];
 
     group.add(giganteGroup);
   }

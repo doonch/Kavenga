@@ -1030,10 +1030,10 @@ function _buildDetailedIslandAssemblyCore(islandId) {
 
     // Grounded skirt + two-tier beveled stone courtyard terrace (paepae) with fitted curb blocks
     const footingSkirt = new THREE.Mesh(
-      createBeveledStoneSlabGeometry(8.7, 1.8, 11.4, 0.24),
+      createBeveledStoneSlabGeometry(8.7, 3.0, 11.4, 0.24),
       basaltStoneMat
     );
-    footingSkirt.position.y = -0.9;
+    footingSkirt.position.y = -1.5;
     footingSkirt.userData.walkableSurface = true;
     maraeGroup.add(footingSkirt);
 
@@ -1116,6 +1116,12 @@ function _buildDetailedIslandAssemblyCore(islandId) {
     );
     offeringSlab.position.set(0.32, 0.52, 0.0);
     maraeGroup.add(offeringSlab);
+
+    maraeGroup.userData.solidColliders = [
+      { shape: 'box', x: 0.32, z: 0.0, hx: 0.48, hz: 0.82 },
+      { shape: 'circle', x: 2.35, z: -3.35, r: 0.34 },
+      { shape: 'circle', x: 2.35, z: 3.35, r: 0.34 },
+    ];
 
     // Three shorter, broad, tapered basalt backrest slabs (ofai) with natural variation
     for (const [bz, bh, lean] of [

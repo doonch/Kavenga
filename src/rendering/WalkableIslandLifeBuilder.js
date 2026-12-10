@@ -2165,16 +2165,16 @@ function getSharedLifeGeometries() {
   blossomSingle.dispose();
 
   // 5. Walk-Only Village Expansion Shared Prop Geometries
-  const matGeo = new THREE.BoxGeometry(2.35, 0.035, 1.65);
-  matGeo.translate(0, 0.02, 0);
+  const matGeo = new THREE.BoxGeometry(2.35, 0.095, 1.65);
+  matGeo.translate(0, -0.015, 0);
 
-  // Fish-drying / net timber rack (2 A-frame end posts + crossbar + hanging fish/net strip)
-  const rackPost = new THREE.CylinderGeometry(0.055, 0.07, 1.78, 6);
+  // Fish-drying / net timber rack (2 A-frame end posts sunk -0.63m into slope + twin crossbars)
+  const rackPost = new THREE.CylinderGeometry(0.055, 0.075, 2.38, 6);
   const rackBar = new THREE.CylinderGeometry(0.045, 0.045, 2.45, 6);
   rackBar.rotateZ(Math.PI * 0.5);
   const rackParts = [
-    { geo: rackPost, matrix: new THREE.Matrix4().makeTranslation(-1.05, 0.86, 0) },
-    { geo: rackPost, matrix: new THREE.Matrix4().makeTranslation(1.05, 0.86, 0) },
+    { geo: rackPost, matrix: new THREE.Matrix4().makeTranslation(-1.05, 0.56, 0) },
+    { geo: rackPost, matrix: new THREE.Matrix4().makeTranslation(1.05, 0.56, 0) },
     { geo: rackBar, matrix: new THREE.Matrix4().makeTranslation(0, 1.56, 0) },
     { geo: rackBar, matrix: new THREE.Matrix4().makeTranslation(0, 0.96, 0) },
   ];
@@ -3019,7 +3019,12 @@ export function buildWalkableIslandLife({
         const mx = h.x + Math.sin(h.yaw) * 3.1;
         const mz = h.z + Math.cos(h.yaw) * 3.1;
         const my = getGroundHeight(mx, mz);
-        if (my > 0.5 && getSlope(mx, mz) < 0.24) {
+        const c0 = getGroundHeight(mx - 1.1, mz - 0.8);
+        const c1 = getGroundHeight(mx + 1.1, mz - 0.8);
+        const c2 = getGroundHeight(mx - 1.1, mz + 0.8);
+        const c3 = getGroundHeight(mx + 1.1, mz + 0.8);
+        const curSpread = Math.max(my, c0, c1, c2, c3) - Math.min(my, c0, c1, c2, c3);
+        if (my > 0.5 && getSlope(mx, mz) < 0.22 && curSpread < 0.24) {
           const mp = { x: mx, y: my + 0.02, z: mz, yaw: h.yaw };
           matPlacements.push(mp);
           placedMats.push(mp);
@@ -3033,11 +3038,23 @@ export function buildWalkableIslandLife({
         );
         const matInst = new THREE.InstancedMesh(geos.matGeo, lauhalaMat, matPlacements.length);
         matInst.receiveShadow = true;
+        const matUp = new THREE.Vector3(0, 1, 0);
+        const matNormal = new THREE.Vector3();
+        const matTiltQ = new THREE.Quaternion();
+        const matYawQ = new THREE.Quaternion();
         for (let i = 0; i < matPlacements.length; i += 1) {
           const mp = matPlacements[i];
+          const hxP = getGroundHeight(mp.x + 0.9, mp.z);
+          const hxM = getGroundHeight(mp.x - 0.9, mp.z);
+          const hzP = getGroundHeight(mp.x, mp.z + 0.9);
+          const hzM = getGroundHeight(mp.x, mp.z - 0.9);
+          matNormal.set(-(hxP - hxM) / 1.8, 1.0, -(hzP - hzM) / 1.8).normalize();
+          matTiltQ.setFromUnitVectors(matUp, matNormal);
+          matYawQ.setFromEuler(dummyEuler.set(0, mp.yaw, 0));
+          dummyQuat.multiplyQuaternions(matTiltQ, matYawQ);
           dummyMat.compose(
-            dummyPos.set(mp.x, mp.y, mp.z),
-            dummyQuat.setFromEuler(dummyEuler.set(0, mp.yaw, 0)),
+            dummyPos.set(mp.x, mp.y - 0.015, mp.z),
+            dummyQuat,
             dummyScale.set(1, 1, 1)
           );
           matInst.setMatrixAt(i, dummyMat);
@@ -3059,7 +3076,13 @@ export function buildWalkableIslandLife({
         const ry = getGroundHeight(rx, rz);
         if (ry < 0.45 || ry > 4.5 || getSlope(rx, rz) > 0.22) continue;
         if (!isClear(rx, rz, 2.2, true)) continue;
-        rackPlacements.push({ x: rx, y: ry, z: rz, yaw: rng() * Math.PI });
+        const yaw = rng() * Math.PI;
+        const cY = Math.cos(yaw) * 1.05;
+        const sY = Math.sin(yaw) * 1.05;
+        const gL = getGroundHeight(rx - cY, rz + sY);
+        const gR = getGroundHeight(rx + cY, rz - sY);
+        const anchoredY = Math.min(ry, gL, gR) + 0.03;
+        rackPlacements.push({ x: rx, y: anchoredY, z: rz, yaw });
         addBlocked(rx, rz, 2.4);
         obstacles?.push({ x: rx, z: rz, r: 1.35 });
       }
