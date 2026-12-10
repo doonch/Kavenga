@@ -36,6 +36,8 @@ import { optimizeStaticAssemblyMeshes } from './IslandSculptToolkit.js';
 import {
   applyBasaltMaterialTextures,
   applyCoralSandMaterialTextures,
+  applyTimberMaterialTextures,
+  applyWovenPandanusMaterialTextures,
   updateSharedFoliageWindTime,
 } from './ProceduralTextures.js';
 import { buildWalkableIslandLife } from './WalkableIslandLifeBuilder.js';
@@ -380,6 +382,9 @@ export class WalkableIslandScene {
     // 4. Add subtle diegetic POI threshold rings, teaching sand circle, NPCs & lagoon terns
     this._buildPoiMarkersAndAshoreProps(resolvedId);
 
+    // 4a. Register solid world-space colliders for all canonical island structures (huts, Moai, sheds, etc.)
+    this._registerCanonicalStructureColliders(asm.group, asm.group.rotation.y, scale);
+
     // 4b. Mount Walk-Only Living Island Layer (Phases 1-3: instanced flora, village huts, GPU wildlife)
     const lifeSpec = this.resolvedMooredCanoe
       ? { ...this.spec, mooredCanoe: this.resolvedMooredCanoe }
@@ -721,14 +726,20 @@ export class WalkableIslandScene {
 
   _buildPoiMarkersAndAshoreProps(islandId) {
     const islDef = ISLANDS[islandId];
-    const aitoMat = new THREE.MeshStandardMaterial({
-      color: 0x623e24,
-      roughness: 0.86,
-    });
-    const sennitMat = new THREE.MeshStandardMaterial({
-      color: 0x5c381c,
-      roughness: 0.9,
-    });
+    const aitoMat = applyTimberMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x623e24,
+        roughness: 0.86,
+      }),
+      { bumpScale: 0.24 }
+    );
+    const sennitMat = applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x5c381c,
+        roughness: 0.9,
+      }),
+      { bumpScale: 0.2 }
+    );
     const basaltMat = applyBasaltMaterialTextures(
       new THREE.MeshStandardMaterial({
         color: 0x3c3936,
@@ -741,10 +752,13 @@ export class WalkableIslandScene {
         roughness: 0.84,
       })
     );
-    const reedMat = new THREE.MeshStandardMaterial({
-      color: 0xa6804e,
-      roughness: 0.85,
-    });
+    const reedMat = applyWovenPandanusMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0xa6804e,
+        roughness: 0.85,
+      }),
+      { bumpScale: 0.18 }
+    );
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xff9d3b });
 
     const mc = this.resolvedMooredCanoe || this.spec.mooredCanoe;
@@ -843,13 +857,13 @@ export class WalkableIslandScene {
         const sandBed = new THREE.Mesh(
           new THREE.CylinderGeometry(
             isRapaNavel ? 2.45 : 1.75,
-            isRapaNavel ? 2.55 : 1.85,
-            0.14,
+            isRapaNavel ? 2.68 : 1.98,
+            0.48,
             24
           ),
           coralStoneMat
         );
-        sandBed.position.y = 0.06;
+        sandBed.position.y = -0.11;
         sandBed.receiveShadow = true;
         ringGrp.add(sandBed);
 
@@ -875,20 +889,22 @@ export class WalkableIslandScene {
 
         for (let s = 0; s < 6; s += 1) {
           const sAng = (s / 6) * Math.PI * 2.0 + 0.52;
+          const sx = Math.cos(sAng) * (poi.markerRadiusM - 0.35);
+          const sz = Math.sin(sAng) * (poi.markerRadiusM - 0.35);
+          const wx = poi.x + sx;
+          const wz = poi.z + sz;
+          const stoneGroundY = this.getGroundHeight(wx, wz);
           const stone = createCarvedStandingStoneGroup(tMat, {
             width: 0.48,
             height: 1.15,
             depth: 0.28,
             colorHex: 0x3c3936,
           });
-          stone.group.position.set(
-            Math.cos(sAng) * (poi.markerRadiusM - 0.35),
-            0.0,
-            Math.sin(sAng) * (poi.markerRadiusM - 0.35)
-          );
+          stone.group.position.set(sx, stoneGroundY - py, sz);
           stone.group.rotation.y = -sAng + Math.PI * 0.5;
           stone.mesh.castShadow = true;
           ringGrp.add(stone.group);
+          this.obstacles.push({ x: wx, z: wz, r: 0.36 });
         }
         this.obstacles.push({ x: poi.x, z: poi.z, r: isRapaNavel ? 1.85 : 1.55 });
       }
@@ -2014,10 +2030,92 @@ export class WalkableIslandScene {
     }
   }
 
+  _registerCanonicalStructureColliders(asmGroup, islandYaw, scale) {
+    const rawCols = asmGroup?.userData?.structureColliders;
+    if (!Array.isArray(rawCols) || rawCols.length === 0) return;
+
+    const cY = Math.cos(islandYaw);
+    const sY = Math.sin(islandYaw);
+    const playerPad = 0.42;
+
+    // Protect initial spawn & non-circle POI interaction centers from accidental overlap
+    const protectedPts = [];
+    if (this.spec?.initialSpawn) {
+      protectedPts.push({ x: this.spec.initialSpawn.x, z: this.spec.initialSpawn.z, minClear: 1.0 });
+    }
+    for (const poi of this.spec?.pois || []) {
+      if (poi.kind === 'circle') continue;
+      protectedPts.push({ x: poi.x, z: poi.z, minClear: 0.9 });
+    }
+
+    const overlapsProtected = (ob) => {
+      for (let i = 0; i < protectedPts.length; i += 1) {
+        const pt = protectedPts[i];
+        const dx = pt.x - ob.x;
+        const dz = pt.z - ob.z;
+        if (ob.type === 'obb') {
+          const lx = dx * ob.ax + dz * ob.az;
+          const lz = -dx * ob.az + dz * ob.ax;
+          if (
+            Math.abs(lx) < ob.hx + pt.minClear &&
+            Math.abs(lz) < ob.hz + pt.minClear
+          ) {
+            return true;
+          }
+        } else if (Math.hypot(dx, dz) < ob.r + pt.minClear) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    for (let i = 0; i < rawCols.length; i += 1) {
+      const col = rawCols[i];
+      const wx = (col.x * cY + col.z * sY) * scale;
+      const wz = (-col.x * sY + col.z * cY) * scale;
+      let ob;
+      if (col.shape === 'box') {
+        const wax = col.ax * cY + col.az * sY;
+        const waz = -col.ax * sY + col.az * cY;
+        const whx = col.hx * scale;
+        const whz = col.hz * scale;
+        ob = {
+          type: 'obb',
+          x: wx,
+          z: wz,
+          hx: whx,
+          hz: whz,
+          ax: wax,
+          az: waz,
+          r: Math.hypot(whx, whz),
+          pad: playerPad,
+        };
+      } else {
+        ob = {
+          x: wx,
+          z: wz,
+          r: col.r * scale + playerPad * 0.5,
+        };
+      }
+      if (!overlapsProtected(ob)) {
+        this.obstacles.push(ob);
+      }
+    }
+  }
+
   _isInsideObstacle(x, z) {
     for (let i = 0; i < this.obstacles.length; i += 1) {
       const ob = this.obstacles[i];
-      if (Math.hypot(x - ob.x, z - ob.z) < ob.r) {
+      const dx = x - ob.x;
+      const dz = z - ob.z;
+      if (ob.type === 'obb') {
+        const pad = ob.pad ?? 0.42;
+        const lx = dx * ob.ax + dz * ob.az;
+        const lz = -dx * ob.az + dz * ob.ax;
+        if (Math.abs(lx) < ob.hx + pad && Math.abs(lz) < ob.hz + pad) {
+          return true;
+        }
+      } else if (Math.hypot(dx, dz) < ob.r) {
         return true;
       }
     }
@@ -2087,14 +2185,37 @@ export class WalkableIslandScene {
       }
     }
 
-    for (let i = 0; i < this.obstacles.length; i += 1) {
-      const ob = this.obstacles[i];
-      const ox = nextX - ob.x;
-      const oz = nextZ - ob.z;
-      const d = Math.hypot(ox, oz);
-      if (d < ob.r && d > 1e-4) {
-        nextX = ob.x + (ox / d) * ob.r;
-        nextZ = ob.z + (oz / d) * ob.r;
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let i = 0; i < this.obstacles.length; i += 1) {
+        const ob = this.obstacles[i];
+        const ox = nextX - ob.x;
+        const oz = nextZ - ob.z;
+        if (ob.type === 'obb') {
+          const pad = ob.pad ?? 0.42;
+          const limX = ob.hx + pad;
+          const limZ = ob.hz + pad;
+          const lx = ox * ob.ax + oz * ob.az;
+          const lz = -ox * ob.az + oz * ob.ax;
+          const penX = limX - Math.abs(lx);
+          const penZ = limZ - Math.abs(lz);
+          if (penX > 0 && penZ > 0) {
+            let nlx = lx;
+            let nlz = lz;
+            if (penX < penZ) {
+              nlx = lx >= 0 ? limX : -limX;
+            } else {
+              nlz = lz >= 0 ? limZ : -limZ;
+            }
+            nextX = ob.x + nlx * ob.ax - nlz * ob.az;
+            nextZ = ob.z + nlx * ob.az + nlz * ob.ax;
+          }
+        } else {
+          const d = Math.hypot(ox, oz);
+          if (d < ob.r && d > 1e-4) {
+            nextX = ob.x + (ox / d) * ob.r;
+            nextZ = ob.z + (oz / d) * ob.r;
+          }
+        }
       }
     }
 

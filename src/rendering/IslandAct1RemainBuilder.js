@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import {
+  applyBasaltMaterialTextures,
   applyThatchMaterialTextures,
   applyTimberMaterialTextures,
 } from './ProceduralTextures.js';
@@ -686,16 +687,33 @@ function buildMooreaAssembly() {
   shedRoof.position.y = 2.85;
   canoeYard.add(shedRoof);
 
+  // Grounded stone terrace plinth beneath Mo'orea's steep bay canoe yard
+  const yardPlinth = new THREE.Mesh(
+    new THREE.BoxGeometry(4.8, 5.2, 7.6),
+    trackMat(
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({ color: 0x45413d, roughness: 0.93 }),
+        { bumpScale: 0.34 }
+      )
+    )
+  );
+  yardPlinth.position.y = -2.56;
+  yardPlinth.userData.walkableSurface = true;
+  canoeYard.add(yardPlinth);
+
+  const yardColliders = [];
   for (const px of [-2.0, 2.0]) {
     for (const pz of [-3.2, 0.0, 3.2]) {
       const p = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.15, 1.8, 6),
+        new THREE.CylinderGeometry(0.12, 0.15, 6.2, 6),
         timberMat
       );
-      p.position.set(px, 0.9, pz);
+      p.position.set(px, -1.3, pz);
       canoeYard.add(p);
+      yardColliders.push({ shape: 'circle', x: px, z: pz, r: 0.24 });
     }
   }
+  canoeYard.userData.solidColliders = yardColliders;
   const carvedHulls = createCarvedHullPairGroup(trackMat);
   carvedHulls.group.position.set(0, 0, 0.8);
   canoeYard.add(carvedHulls.group);

@@ -1096,7 +1096,9 @@ export function addRegionalHuts(group, trackMat, huts, style = 'society') {
   );
 
   const plinthH = isMarquesan ? 0.95 : 0.32;
-  const plinthGeo = new THREE.BoxGeometry(3.15, plinthH, 4.05);
+  const plinthSkirt = 4.8;
+  const totalPlinthH = plinthH + plinthSkirt;
+  const plinthGeo = new THREE.BoxGeometry(3.15, totalPlinthH, 4.05);
   const wallH = isHawaiian ? 0.72 : 1.32;
   const wallGeo = new THREE.BoxGeometry(2.38, wallH, 3.15);
   const doorGeo = new THREE.BoxGeometry(0.16, wallH * 0.68, 0.84);
@@ -1125,7 +1127,7 @@ export function addRegionalHuts(group, trackMat, huts, style = 'society') {
     fare.scale.set(scale, scale, scale * (longHouse ? 1.65 : 1.0));
 
     const plinth = new THREE.Mesh(plinthGeo, plinthMat);
-    plinth.position.y = plinthH * 0.42;
+    plinth.position.y = plinthH * 0.84 - totalPlinthH * 0.5;
     fare.add(plinth);
 
     const wallBaseY = plinthH * 0.82;
@@ -1160,6 +1162,10 @@ export function addRegionalHuts(group, trackMat, huts, style = 'society') {
     ridge.position.y = wallBaseY + wallH + roofH - 0.02;
     fare.add(ridge);
 
+    fare.userData.solidColliders = [
+      { shape: 'box', x: 0.0, z: 0.0, hx: 1.56, hz: 2.02 },
+    ];
+
     group.add(fare);
   }
 }
@@ -1186,13 +1192,13 @@ export function addTimberPier(
   pierDeck.userData.walkableSurface = true;
   pier.add(pierDeck);
 
-  const pileGeo = new THREE.CylinderGeometry(0.1, 0.12, 1.15, 6);
+  const pileGeo = new THREE.CylinderGeometry(0.1, 0.12, 2.6, 6);
   const nPairs = Math.max(3, Math.round(length / 2.0));
   for (let i = 0; i < nPairs; i += 1) {
     const lx = -length * 0.44 + (i / (nPairs - 1)) * (length * 0.88);
     for (const lz of [-width * 0.38, width * 0.38]) {
       const p = new THREE.Mesh(pileGeo, mat);
-      p.position.set(lx, -0.46, lz);
+      p.position.set(lx, -1.18, lz);
       pier.add(p);
     }
   }
@@ -1437,10 +1443,10 @@ export function addMaraePlatform(
 
   // 1. Deep grounded foundation skirt + two-tier stepped stone Paepae footing + dressed paving bed
   const foundationSkirt = new THREE.Mesh(
-    createBeveledStoneSlabGeometry(7.7, 1.8, 10.2, 0.24),
+    createBeveledStoneSlabGeometry(7.7, 10.0, 10.2, 0.24),
     courtMat
   );
-  foundationSkirt.position.y = -0.82;
+  foundationSkirt.position.y = -4.92;
   foundationSkirt.userData.walkableSurface = true;
   marae.add(foundationSkirt);
 
@@ -1497,10 +1503,10 @@ export function addMaraePlatform(
   // Front ceremonial threshold stepping stones on the entrance side (-X)
   for (let st = 0; st < 2; st += 1) {
     const stepSlab = new THREE.Mesh(
-      createBeveledStoneSlabGeometry(1.3, 0.2, 2.35 - st * 0.25, 0.08),
+      createBeveledStoneSlabGeometry(1.3, 1.4, 2.35 - st * 0.25, 0.08),
       ahuMat
     );
-    stepSlab.position.set(-3.95 - st * 0.85, 0.34 - st * 0.16, 0.0);
+    stepSlab.position.set(-3.95 - st * 0.85, 0.34 - st * 0.16 - 0.6, 0.0);
     stepSlab.userData.walkableSurface = true;
     marae.add(stepSlab);
   }
@@ -1677,12 +1683,15 @@ export function addMaraePlatform(
       0.98
     );
     const emberMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xd94816,
-        emissive: 0xff5a12,
-        emissiveIntensity: 0.75,
-        roughness: 0.9,
-      })
+      applyBasaltMaterialTextures(
+        new THREE.MeshStandardMaterial({
+          color: 0xd94816,
+          emissive: 0xff5a12,
+          emissiveIntensity: 0.75,
+          roughness: 0.9,
+        }),
+        { bumpScale: 0.3 }
+      )
     );
     // Lathe carved stone fire-bowl profile
     const bowlPts = [
@@ -1734,6 +1743,24 @@ export function addMaraePlatform(
     }
   }
 
+  // Register solid vertical elements on the Marae (courtyard & stepped Ahu remain walkable)
+  const maraeColliders = [
+    { shape: 'box', x: 0.35, z: 0.0, hx: 0.48, hz: 0.78 }, // offering table
+    { shape: 'circle', x: 2.2, z: -3.3, r: 0.35 }, // unu standard
+    { shape: 'circle', x: 2.2, z: 3.3, r: 0.35 }, // unu standard
+  ];
+  for (let s = -2; s <= 2; s += 1) {
+    maraeColliders.push({ shape: 'circle', x: -1.68, z: s * 1.58, r: 0.34 });
+  }
+  if (withOracleTower) {
+    maraeColliders.push({ shape: 'box', x: 0.35, z: -2.55, hx: 1.05, hz: 1.05 });
+  }
+  if (withBraziers) {
+    maraeColliders.push({ shape: 'circle', x: -2.45, z: -3.35, r: 0.46 });
+    maraeColliders.push({ shape: 'circle', x: -2.45, z: 3.35, r: 0.46 });
+  }
+  marae.userData.solidColliders = maraeColliders;
+
   group.add(marae);
   return marae;
 }
@@ -1758,20 +1785,32 @@ export function addStarStoneCircle(
   const ring = new THREE.Group();
   ring.position.set(x, y, z);
 
+  const skirt = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius + 0.78, radius + 1.65, 7.8, 16),
+    stoneMat
+  );
+  skirt.position.y = -3.92;
+  ring.add(skirt);
+
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(radius + 0.55, radius + 0.8, 0.28, 16),
     stoneMat
   );
   floor.position.y = 0.08;
+  floor.userData.walkableSurface = true;
   ring.add(floor);
 
   const stoneGeo = new THREE.BoxGeometry(0.32, 1.15, 0.24);
+  const ringColliders = [];
   for (let i = 0; i < 12; i += 1) {
     const ang = (i / 12) * Math.PI * 2.0;
+    const sx = Math.cos(ang) * radius;
+    const sz = Math.sin(ang) * radius;
     const st = new THREE.Mesh(stoneGeo, stoneMat);
-    st.position.set(Math.cos(ang) * radius, 0.65, Math.sin(ang) * radius);
+    st.position.set(sx, 0.65, sz);
     st.rotation.y = -ang;
     ring.add(st);
+    ringColliders.push({ shape: 'circle', x: sx, z: sz, r: 0.28 });
   }
 
   if (withBraziers) {
@@ -1785,7 +1824,9 @@ export function addStarStoneCircle(
     );
     centerFlame.position.y = 0.52;
     ring.add(centerFlame);
+    ringColliders.push({ shape: 'circle', x: 0.0, z: 0.0, r: 0.42 });
   }
+  ring.userData.solidColliders = ringColliders;
 
   group.add(ring);
 }
@@ -2191,6 +2232,62 @@ export function optimizeStaticAssemblyMeshes(
 
   rootGroup.updateMatrixWorld(true);
   const invRoot = new THREE.Matrix4().copy(rootGroup.matrixWorld).invert();
+
+  // Harvest explicit `userData.solidColliders` from structure subtrees before merging/pruning
+  const structureColliders = Array.isArray(rootGroup.userData.structureColliders)
+    ? [...rootGroup.userData.structureColliders]
+    : [];
+  const colRelMat = new THREE.Matrix4();
+  const colCenter = new THREE.Vector3();
+  rootGroup.traverse((obj) => {
+    const cols = obj.userData?.solidColliders;
+    if (!Array.isArray(cols) || cols.length === 0) return;
+    colRelMat.multiplyMatrices(invRoot, obj.matrixWorld);
+    const e = colRelMat.elements;
+    for (let i = 0; i < cols.length; i += 1) {
+      const c = cols[i];
+      const lx = c.x || 0.0;
+      const lz = c.z || 0.0;
+      colCenter.set(lx, 0.0, lz).applyMatrix4(colRelMat);
+      if (c.shape === 'box') {
+        const rotY = c.rotY || 0.0;
+        const cR = Math.cos(rotY);
+        const sR = Math.sin(rotY);
+        // Local +X axis scaled by hx: (cR * hx, 0, -sR * hx)
+        const vxx = (e[0] * cR - e[8] * sR) * c.hx;
+        const vxz = (e[2] * cR - e[10] * sR) * c.hx;
+        // Local +Z axis scaled by hz: (sR * hz, 0, cR * hz)
+        const vzx = (e[0] * sR + e[8] * cR) * c.hz;
+        const vzz = (e[2] * sR + e[10] * cR) * c.hz;
+        const hx = Math.hypot(vxx, vxz);
+        const hz = Math.hypot(vzx, vzz);
+        if (hx > 1e-4 && hz > 1e-4) {
+          structureColliders.push({
+            shape: 'box',
+            x: colCenter.x,
+            z: colCenter.z,
+            hx,
+            hz,
+            ax: vxx / hx,
+            az: vxz / hx,
+          });
+        }
+      } else if (c.r > 0) {
+        const sx = Math.hypot(e[0], e[2]);
+        const sz = Math.hypot(e[8], e[10]);
+        structureColliders.push({
+          shape: 'circle',
+          x: colCenter.x,
+          z: colCenter.z,
+          r: c.r * Math.max(sx, sz),
+        });
+      }
+    }
+    delete obj.userData.solidColliders;
+  });
+  if (structureColliders.length > 0) {
+    rootGroup.userData.structureColliders = structureColliders;
+  }
 
   // Identify primary vertex-colored terrain mesh so heightmap/swash helpers stay 1:1
   let terrainMesh = null;
