@@ -76,8 +76,14 @@ Switch modes anytime from the ashore **⚙ Settings** modal (default starting mo
 ```text
 ├── GAME_DESIGN_DOCUMENT.md                  # Complete design specification & calibrated wayfinding blueprints
 ├── README.md                                # Quick-start guide, PWA details, controls & architecture overview
-├── intro.html                               # Real-time 3D cinematic introduction sequence & title screen
 ├── index.html                               # Zero-build main game entry point & Three.js importmap
+├── intro.html                               # Real-time 3D cinematic introduction sequence & title screen
+├── intro_long.html                          # Extended-cut 3D cinematic introduction (longer 4s camera cuts)
+├── sky_demo.html                            # 10-constellation nighttime crimson-sail star-path cinematic
+├── wayfinding_demo.html                     # Zero-compass navigation cues showcase cinematic (birds, clouds, fish, stars, wakes)
+├── islands_demo.html                        # Island-by-island helicopter flyover cinematic across Pacific islands
+├── asset-viewer.html                        # Standalone interactive 3D asset & island debug studio
+├── map.html                                 # Out-of-game developer ocean basin, route & trace chart
 ├── styles.css                               # Shore Diorama, Canoe Modal, Walkable Shore, Vigil & Sailing HUD CSS
 ├── manifest.webmanifest                     # Web App Manifest for standalone desktop & iPad/mobile installation
 ├── sw.js                                    # Two-tier offline Service Worker with HTTP 206 audio range slicing
@@ -86,12 +92,13 @@ Switch modes anytime from the ashore **⚙ Settings** modal (default starting mo
 │   ├── rules/
 │   │   └── kavenga-wayfinding.md            # Zero-Compass UX, zero-build & coordinate system rules
 │   └── skills/
-│       ├── island-redesign/                 # 2x canonical walkable island & coral-atoll redesign guidelines
-│       └── volcanic-island-redesign/        # Dramatic volcanic spire, crag & valley-trail redesign guidelines
+│       ├── island-redesign/                 # 2x canonical walkable island & coral-atoll redesign skill + audits
+│       └── volcanic-island-redesign/        # Dramatic volcanic spire, crag & valley-trail redesign skill + audits
 ├── assets/
 │   ├── banner.png                           # Carved wooden "Kavenga" title banner
 │   ├── vaka_moana.jpg                       # Painterly twin-sail Vaka Moana upgrade splash artwork
-│   ├── audio/                               # 9 soundtrack MP3s (6 base + island unlocks) & voices/ elder MP3s
+│   ├── audio/                               # 10 soundtrack MP3s & voices/ elder sanctuary/sand/vigil MP3s
+│   ├── cargo/                               # 10 illustrated quest-gift & trade-relic cargo artworks
 │   ├── icons/                               # Favicons, Apple touch, 192/512/maskable PWA icons & shore FAB art
 │   ├── mentors/                             # 15 full-body mentor, artisan & elder character portraits
 │   └── crew/                                # Recruitable crewmate, player persona & Credits portraits
@@ -99,8 +106,13 @@ Switch modes anytime from the ashore **⚙ Settings** modal (default starting mo
 │   └── three.module.min.js                  # Locally vendored Three.js r170 ES module
 ├── src/
 │   ├── main.js                              # Application loop, Shore Diorama <-> Walk <-> Vigil <-> Sea orchestrator
-│   ├── intro.js                             # Real-time 3D cinematic intro director for intro.html
-│   ├── pwa.js                               # Service Worker registration, storage persistence & Screen Wake Lock
+│   ├── intro.js                             # Real-time 3D cinematic intro director for intro.html & intro_long.html
+│   ├── sky_demo.js                          # 10-constellation crimson-sail night-sky director for sky_demo.html
+│   ├── wayfinding_demo.js                   # Open-ocean wayfinding signs director for wayfinding_demo.html
+│   ├── islands_demo.js                      # Island-by-island helicopter flyover director for islands_demo.html
+│   ├── assetViewer.js                       # Standalone 3D asset & island inspector controller for asset-viewer.html
+│   ├── oceanMap.js                          # Developer ocean basin & route map renderer for map.html
+│   ├── pwa.js                               # Service Worker registration, cache version query, persistence & Wake Lock
 │   ├── core/
 │   │   ├── gameConstants.js                 # Astronomical, ocean-ring, ration & difficulty constants
 │   │   ├── gameState.js                     # Progression, constellations, cargo, crew, sail dye & snapshots
@@ -129,23 +141,28 @@ Switch modes anytime from the ashore **⚙ Settings** modal (default starting mo
 │   │   ├── CameraController.js              # Trim-Lock steering, 3rd-person Canoe View & Vigil shore gaze
 │   │   ├── CloudSculptBuilder.js            # Procedural 3D cumulus, peak, steam & lapa cloud sculpts
 │   │   ├── CrewCharacterBuilder.js          # Articulated 3D seated crewmate rigs aboard the vaka
-│   │   ├── IslandSculptToolkit.js           # Shared volcanic, atoll, reef, lagoon & foliage geometry toolkit
-│   │   ├── IslandPropsBuilder.js            # Sculpted Polynesian fare huts, marae platforms, vats & shore props
-│   │   ├── IslandTerrainBuilder.js          # Unified 3D ocean, diorama & walkable island assembly dispatcher
 │   │   ├── IslandAct1RemainBuilder.js       # Bespoke 3D Society Islands terrain & lagoon assemblies
 │   │   ├── IslandAct2Builder.js             # Bespoke 3D Marquesas, Tuamotu & Mangareva island assemblies
 │   │   ├── IslandAct3Builder.js             # Bespoke 3D northern archipelago & atoll assemblies
+│   │   ├── IslandPropsBuilder.js            # Sculpted Polynesian landmarks, sheds, vats, arches & shore props
+│   │   ├── IslandRapaNuiBuilder.js          # Bespoke 3D Rapa Nui volcanic terrain, Ahu & Moai monuments assembly
+│   │   ├── IslandSculptToolkit.js           # Shared volcanic, atoll, huts, marae, reef, foliage & batching toolkit
+│   │   ├── IslandSurfBuilder.js             # Animated 3D breaking surf ribbons & shoreline beach swash shaders
+│   │   ├── IslandTerrainBuilder.js          # Unified 3D ocean, diorama & walkable island assembly dispatcher
+│   │   ├── IslandWaterFeaturesBuilder.js    # Terrain-conforming waterfalls, creeks & plunge pool builders
 │   │   ├── OceanRenderer.js                 # Swell/refraction/reflection water shader & wake renderer
 │   │   ├── PlayerCharacterBuilder.js        # Articulated 3D wayfinder & mentor rigs across personas
+│   │   ├── ProceduralTextures.js            # Zero-build seamless procedural PBR textures (sand, basalt, grass, thatch, timber)
 │   │   ├── ShoreDioramaRenderer.js          # Interactive 3D shore stage camera, moored vaka & hilltop stone ring
 │   │   ├── SkyDomeRenderer.js               # Twilight shader, Milky Way, stars, lines, silhouettes & weather
 │   │   ├── StarRingRenderer.js              # Grounded 3D Ahu Feti'a 12-stone coastal observatory & braziers
 │   │   ├── VakaCargoPropsBuilder.js         # Sculpted woven ration baskets, water gourds & deck trade bundles
 │   │   ├── VakaRenderer.js                  # Procedural double-hulled vaka, dyed sails, pou shadow & crew rigs
-│   │   ├── WalkableIslandScene.js           # 3rd-person 3D walkable shore camera, height-grid pathing & POIs
+│   │   ├── WalkableIslandLifeBuilder.js     # Walk-only living island flora, village expansion & GPU-animated wildlife
+│   │   ├── WalkableIslandScene.js           # 3rd-person 3D walkable shore camera, height-grid, OBB collisions & POIs
 │   │   └── WorldCuesRenderer.js             # Marching clouds, Lapa glow, terns, boobies, Ka'upu, bonito & islands
 │   ├── audio/
-│   │   ├── BackgroundMusicEngine.js         # 9-track soundtrack rotation, landfall unlocks & speech ducking
+│   │   ├── BackgroundMusicEngine.js         # 10-track soundtrack rotation, landfall unlocks & speech ducking
 │   │   ├── ChantAndDrumEngine.js            # Sample-accurate 4-beat pahu drum & celebratory marimba/vivo chimes
 │   │   ├── SpatialSeaAudio.js               # Stereo twin-hull slap cascade, spatial bird calls & surf ambiance
 │   │   └── VoiceOverEngine.js               # Pre-recorded elder sanctuary & Sky Vigil voice-over MP3 player
@@ -153,10 +170,11 @@ Switch modes anytime from the ashore **⚙ Settings** modal (default starting mo
 │       ├── AchievementsUI.js                # Top-left objective/achievement toasts & Achievements gallery modal
 │       ├── CanoeModalUI.js                  # Dedicated Vaka readiness, crew/cargo lightbox & destination modal
 │       ├── canoePanelWidgets.js             # Shared crew/cargo card strips, tooltips & voyage confirm dialog
+│       ├── CargoStowToastUI.js              # Animated quest-item toast that flashes and stows into the Vaka button
 │       ├── CrewSplashUI.js                  # Celebratory crew recruitment & Vaka Moana upgrade splash modals
 │       ├── ElderVigilPromptUI.js            # Pre-departure choice popup when an elder Sky Vigil is unlearned
 │       ├── IslandHubUI.js                   # 3-station Shore Diorama panel & pinned Critical-Path CTA
-│       ├── IslandSettingsUI.js              # Ashore Settings (audio toggles, difficulty cards, Credits & reset)
+│       ├── IslandSettingsUI.js              # Ashore Settings (audio toggles, difficulty, Credits, reset & cache version)
 │       ├── OnboardingTourUI.js              # Spotlight tours for first shore visit, maiden sail & peak cloud
 │       ├── SailingHUD.js                    # Strict Zero-Compass HUD, arrow trim, Landfall & Lost-at-Sea review
 │       ├── SandCanvas.js                    # Animated shore sand-drawing lessons & static Recall renderer
@@ -170,12 +188,20 @@ Switch modes anytime from the ashore **⚙ Settings** modal (default starting mo
 ---
 
 <details>
-<summary><strong>Spoilers</strong> (Developer Map, 3D Asset Viewer, Direct URLs &amp; Debug Cheats)</summary>
+<summary><strong>Spoilers</strong> (Cinematics, Developer Map, 3D Asset Viewer, Direct URLs &amp; Debug Cheats)</summary>
+
+### Cinematics (Live &amp; Local)
+| Cinematic | Live (GitHub Pages) | Local (`http://127.0.0.1:8123/...`) | Description |
+| :--- | :--- | :--- | :--- |
+| **Cinematic 3D Intro** | [intro.html](https://doonch.github.io/Kavenga/intro.html) | `intro.html` | Main real-time 3D title sequence: distant mid-ocean zoom-in, stern swoop, sculpted Huahine &amp; seabirds, bonito leaps, and sunset Start reveal |
+| **Extended-Cut 3D Intro** | [intro_long.html](https://doonch.github.io/Kavenga/intro_long.html) | `intro_long.html` | Longer-paced (`4s` cuts) extended edition of the main 3D title sequence |
+| **Star Path Sky Demo** | [sky_demo.html](https://doonch.github.io/Kavenga/sky_demo.html) | `sky_demo.html` | ~68s nighttime crimson-sail voyage sweeping across all 10 Polynesian animal constellations with staged chalk-line &amp; cutout reveals |
+| **The Art of Wayfinding** | [wayfinding_demo.html](https://doonch.github.io/Kavenga/wayfinding_demo.html) | `wayfinding_demo.html` | Open-ocean showcase of Kavenga's zero-map, zero-compass cues—birds, clouds, fish, stars, and ocean wakes—ending in a sunset banner reveal |
+| **Islands of the Star Path** | [islands_demo.html](https://doonch.github.io/Kavenga/islands_demo.html) | `islands_demo.html` | Island-by-island helicopter flyover crossing open sea between Tahaʻa, Manuae, Maupiti, Nuku Hiva, Kiritimati, and discovered late-game islands |
 
 ### Live Deployment Debug Links
 * **3D Asset Debug Viewer:** [https://doonch.github.io/Kavenga/asset-viewer.html](https://doonch.github.io/Kavenga/asset-viewer.html)
 * **Developer Ocean & Route Map:** [https://doonch.github.io/Kavenga/map.html](https://doonch.github.io/Kavenga/map.html)
-* **Extended-Cut 3D Intro (`4s` cuts):** [https://doonch.github.io/Kavenga/intro_long.html](https://doonch.github.io/Kavenga/intro_long.html)
 
 ### Local Debug Viewers
 - **3D Asset Debug Viewer (`http://127.0.0.1:8123/asset-viewer.html`):** Inspect all procedural 3D assets in an interactive orbit/zoom studio (Canoe Tiers 1–3 with deck cargo & seated crewmates, player/mentor characters, White Tern, Brown Booby, Manuae Red Kura & Black-footed Albatross *Kaʻupu* seabirds, Trade-Wind / Peak / *Lapa* / Steam clouds, leaping Bonito fish, **Island Landmarks & Props**, **Island Flora**, and all campaign islands in Ocean/Landfall and Walkable Shore views).
