@@ -808,6 +808,9 @@ function buildOahuAssembly() {
     mLog.position.set(0, ly, lzOff);
     logStack.add(mLog);
   }
+  logStack.userData.solidColliders = [
+    { shape: 'box', x: 0.0, z: 0.0, hx: 1.82, hz: 0.65 },
+  ];
   group.add(logStack);
 
   // Elder Manu's Glowing Beachside Fisher's Hearth (clear of elder arrival (18, 48) and ramp)
@@ -1982,11 +1985,12 @@ function buildHawaiiAssembly() {
 
   // 4. Lava-Point Peninsula Observation Circle (canon (62, -32) -> walkable (32, 62), h = 6.5m)
   const lavaCirclePlinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.8, 4.3, 0.24, 18),
+    new THREE.CylinderGeometry(3.8, 4.45, 1.1, 18),
     basaltMat
   );
-  lavaCirclePlinth.position.set(62.0, 6.42, -32.0);
+  lavaCirclePlinth.position.set(62.0, 6.0, -32.0);
   lavaCirclePlinth.receiveShadow = true;
+  lavaCirclePlinth.userData.walkableSurface = true;
   group.add(lavaCirclePlinth);
   for (let m = 0; m < 8; m += 1) {
     const ma = (m / 8) * Math.PI * 2.0;

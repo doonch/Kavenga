@@ -10,11 +10,6 @@
 
 import * as THREE from 'three';
 import {
-  applyBasaltMaterialTextures,
-  applyThatchMaterialTextures,
-  applyTimberMaterialTextures,
-} from './ProceduralTextures.js';
-import {
   addBarrierReefArc,
   addBroadleafTrees,
   addCoconutGroves,
@@ -41,6 +36,7 @@ import {
   createBasaltFishWeirGroup,
   createCarvedHullPairGroup,
   createPandanusSailFrameGroup,
+  createSculptedShipwrightShedGroup,
   makeStoneRockGeometry,
 } from './IslandPropsBuilder.js';
 import { addTerrainWaterfallAndCreek } from './IslandWaterFeaturesBuilder.js';
@@ -664,56 +660,15 @@ function buildMooreaAssembly() {
   canoeYard.position.set(sx, sy, sz);
   canoeYard.rotation.y = -shedTheta;
 
-  const timberMat = trackMat(
-    applyTimberMaterialTextures(
-      new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 0.85 }),
-      { bumpScale: 0.28 }
-    )
-  );
-  const thatchMat = trackMat(
-    applyThatchMaterialTextures(
-      new THREE.MeshStandardMaterial({ color: 0xc29556, roughness: 0.88 }),
-      { bumpScale: 0.36 }
-    )
-  );
+  // Open-ended hipped-roof Fare Va'a shipwright canoe shed + twin carved hulls
+  const shipwrightShed = createSculptedShipwrightShedGroup(trackMat, {
+    width: 4.4,
+    depth: 7.2,
+    timberHex: 0x6b4527,
+    thatchHex: 0xc29556,
+  });
+  canoeYard.add(shipwrightShed.group);
 
-  // Open-ended high-pitched Fare Va'a canoe house
-  const shedRoof = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.15, 3.1, 3.2, 4),
-    thatchMat
-  );
-  shedRoof.rotation.y = Math.PI * 0.25;
-  shedRoof.scale.set(1.0, 1.0, 2.25);
-  shedRoof.position.y = 2.85;
-  canoeYard.add(shedRoof);
-
-  // Grounded stone terrace plinth beneath Mo'orea's steep bay canoe yard
-  const yardPlinth = new THREE.Mesh(
-    new THREE.BoxGeometry(4.8, 5.2, 7.6),
-    trackMat(
-      applyBasaltMaterialTextures(
-        new THREE.MeshStandardMaterial({ color: 0x45413d, roughness: 0.93 }),
-        { bumpScale: 0.34 }
-      )
-    )
-  );
-  yardPlinth.position.y = -2.56;
-  yardPlinth.userData.walkableSurface = true;
-  canoeYard.add(yardPlinth);
-
-  const yardColliders = [];
-  for (const px of [-2.0, 2.0]) {
-    for (const pz of [-3.2, 0.0, 3.2]) {
-      const p = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.15, 6.2, 6),
-        timberMat
-      );
-      p.position.set(px, -1.3, pz);
-      canoeYard.add(p);
-      yardColliders.push({ shape: 'circle', x: px, z: pz, r: 0.24 });
-    }
-  }
-  canoeYard.userData.solidColliders = yardColliders;
   const carvedHulls = createCarvedHullPairGroup(trackMat);
   carvedHulls.group.position.set(0, 0, 0.8);
   canoeYard.add(carvedHulls.group);

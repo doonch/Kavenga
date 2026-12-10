@@ -1004,7 +1004,7 @@ export function createSculptedShipwrightShedGroup(
   );
 
   const postH = 1.95;
-  const shedSkirt = 3.8;
+  const shedSkirt = 5.2;
   const plinthMat = trackMat(
     applyBasaltMaterialTextures(
       new THREE.MeshStandardMaterial({ color: 0x45413d, roughness: 0.93 }),

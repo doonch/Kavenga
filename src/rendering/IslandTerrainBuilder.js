@@ -26,7 +26,6 @@ import {
   applyCoralSandMaterialTextures,
   applyThatchMaterialTextures,
   applyTimberMaterialTextures,
-  applyWovenPandanusMaterialTextures,
   enhanceTerrainMaterialWithSandAndBasalt,
 } from './ProceduralTextures.js';
 import {
@@ -764,49 +763,6 @@ function createSculptedAtollTerrainGeometry(
 }
 
 /**
- * Builds a traditional single-outrigger Polynesian lagoon canoe (va'a) at (x, y, z).
- */
-function addLagoonOutriggerCanoe(group, hullMat, trimMat, x, y, z, yawRad = 0.0, scale = 1.0) {
-  const vaa = new THREE.Group();
-  vaa.position.set(x, y, z);
-  vaa.rotation.y = yawRad;
-  vaa.scale.setScalar(scale);
-
-  const hullGeo = new THREE.CylinderGeometry(0.24, 0.24, 3.6, 8);
-  hullGeo.rotateX(Math.PI * 0.5);
-  const hull = new THREE.Mesh(hullGeo, hullMat);
-  hull.scale.set(1.0, 0.72, 1.0);
-  vaa.add(hull);
-
-  const prowGeo = new THREE.ConeGeometry(0.22, 0.75, 6);
-  const foreProw = new THREE.Mesh(prowGeo, hullMat);
-  foreProw.rotation.x = -Math.PI * 0.5;
-  foreProw.position.set(0, 0.05, -2.05);
-  vaa.add(foreProw);
-
-  const aftProw = new THREE.Mesh(prowGeo, hullMat);
-  aftProw.rotation.x = Math.PI * 0.5;
-  aftProw.position.set(0, 0.08, 2.05);
-  vaa.add(aftProw);
-
-  const amaGeo = new THREE.CylinderGeometry(0.11, 0.11, 2.7, 6);
-  amaGeo.rotateX(Math.PI * 0.5);
-  const ama = new THREE.Mesh(amaGeo, trimMat);
-  ama.position.set(-1.05, -0.02, 0.0);
-  vaa.add(ama);
-
-  const iakoGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.12, 5);
-  iakoGeo.rotateZ(Math.PI * 0.5);
-  for (const iz of [-0.75, 0.75]) {
-    const iako = new THREE.Mesh(iakoGeo, trimMat);
-    iako.position.set(-0.52, 0.14, iz);
-    vaa.add(iako);
-  }
-
-  group.add(vaa);
-}
-
-/**
  * Builds a complete sculpted 3D island assembly for all 17 islands across Acts I-III + Rapa Nui,
  * enhanced with animated 3D breaking surf ribbons, terrain-conforming shoreline beach swash,
  * and a unified `update(elapsedSec, opts)` hook.
@@ -1424,17 +1380,6 @@ function _buildDetailedIslandAssemblyCore(islandId) {
         { bumpScale: 0.34 }
       )
     );
-    const thatchWeatherMat = trackMat(
-      applyThatchMaterialTextures(
-        new THREE.MeshStandardMaterial({
-          color: 0xb08850,
-          roughness: 0.9,
-          transparent: true,
-          opacity: 1.0,
-        }),
-        { bumpScale: 0.34 }
-      )
-    );
     const aitoTimberMat = trackMat(
       applyTimberMaterialTextures(
         new THREE.MeshStandardMaterial({
@@ -1446,17 +1391,6 @@ function _buildDetailedIslandAssemblyCore(islandId) {
         { bumpScale: 0.26 }
       )
     );
-    const wovenReedMat = trackMat(
-      applyWovenPandanusMaterialTextures(
-        new THREE.MeshStandardMaterial({
-          color: 0x9c784c,
-          roughness: 0.86,
-          transparent: true,
-          opacity: 1.0,
-        }),
-        { bumpScale: 0.22 }
-      )
-    );
     const coralStoneMat = trackMat(
       applyCoralSandMaterialTextures(
         new THREE.MeshStandardMaterial({
@@ -1466,46 +1400,6 @@ function _buildDetailedIslandAssemblyCore(islandId) {
           opacity: 1.0,
         }),
         { bumpScale: 0.26 }
-      )
-    );
-    const weatheredCoralMat = trackMat(
-      applyCoralSandMaterialTextures(
-        new THREE.MeshStandardMaterial({
-          color: 0xbdb49f,
-          roughness: 0.92,
-          transparent: true,
-          opacity: 1.0,
-        }),
-        { bumpScale: 0.28 }
-      )
-    );
-    const pearlShellMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xf0f7fa,
-        roughness: 0.28,
-        metalness: 0.18,
-        transparent: true,
-        opacity: 1.0,
-      })
-    );
-    const hearthEmberMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xff7b2e,
-        transparent: true,
-        opacity: 0.92,
-      })
-    );
-    hearthEmberMat.userData.baseOpacity = 0.92;
-
-    const canoeHullMat = trackMat(
-      applyTimberMaterialTextures(
-        new THREE.MeshStandardMaterial({
-          color: 0x8b522c,
-          roughness: 0.78,
-          transparent: true,
-          opacity: 1.0,
-        }),
-        { bumpScale: 0.2 }
       )
     );
 
@@ -1557,107 +1451,64 @@ function _buildDetailedIslandAssemblyCore(islandId) {
     potee.group.rotation.y = -poteeTheta;
     group.add(potee.group);
 
-    // 6b. 5 Woven-Thatch Village Dwellings & Pearl-Diver Sheds along the Coral-Sand Clearing
+    // 6b. 5 Standard Atoll Village Dwellings along the Coral-Sand Clearing
     const fareDefs = [
-      [-1.16, 7.5, 0.96, 0.08, true],
-      [-1.24, 10.0, 1.04, -0.06, false],
-      [-1.44, 8.0, 1.0, 0.05, true],
-      [-1.53, 10.5, 0.92, -0.1, false],
-      [-1.62, 8.2, 0.88, 0.12, true],
+      [-1.16, 7.5, 0.96, 0.08],
+      [-1.24, 10.0, 1.04, -0.06],
+      [-1.44, 8.0, 1.0, 0.05],
+      [-1.53, 10.5, 0.92, -0.1],
+      [-1.62, 8.2, 0.88, 0.12],
     ];
-    const farePlinthGeo = new THREE.BoxGeometry(2.9, 2.4, 3.7);
-    const fareWallGeo = new THREE.BoxGeometry(2.45, 1.38, 3.25);
-    const fareRoofGeo = new THREE.ConeGeometry(2.48, 1.78, 4);
-
-    for (const [fang, innerOff, fscale, yawJitter, warmRoof] of fareDefs) {
+    const manuaeHuts = [];
+    for (const [fang, innerOff, fscale, yawJitter] of fareDefs) {
       const fr = evalManuaeGeometryProfile(fang).innerToeR + innerOff;
       const fx = fr * Math.cos(fang);
       const fz = fr * Math.sin(fang);
       if (!manuaeIsClear(fx, fz)) continue;
       const fy = evalManuaePoint(fx, fz).h;
-
-      const fare = new THREE.Group();
-      fare.position.set(fx, fy, fz);
-      fare.rotation.y = -fang + yawJitter;
-      fare.scale.setScalar(fscale);
-
-      const plinth = new THREE.Mesh(farePlinthGeo, weatheredCoralMat);
-      plinth.position.y = -0.93;
-      fare.add(plinth);
-
-      const walls = new THREE.Mesh(fareWallGeo, wovenReedMat);
-      walls.position.y = 0.92;
-      fare.add(walls);
-
-      const roof = new THREE.Mesh(
-        fareRoofGeo,
-        warmRoof ? thatchGoldMat : thatchWeatherMat
-      );
-      roof.position.y = 2.38;
-      roof.rotation.y = Math.PI * 0.25;
-      roof.scale.set(1.0, 1.0, 1.24);
-      fare.add(roof);
-
-      fare.userData.solidColliders = [
-        { shape: 'box', x: 0.0, z: 0.0, hx: 1.48, hz: 1.88 },
-      ];
-
-      group.add(fare);
+      manuaeHuts.push({
+        x: fx,
+        y: fy,
+        z: fz,
+        rotY: -fang + yawJitter,
+        scale: fscale,
+      });
     }
+    addRegionalHuts(group, trackMat, manuaeHuts, 'atoll');
 
     // 6c. Timber Lagoon Pier on Pilings Extending into the Turquoise Shallows
     const pierTheta = -1.28;
     const pierCenterR = evalManuaeGeometryProfile(pierTheta).innerToeR - 3.2;
-    const pier = new THREE.Group();
-    pier.position.set(
-      pierCenterR * Math.cos(pierTheta),
-      0.74,
-      pierCenterR * Math.sin(pierTheta)
-    );
-    pier.rotation.y = -pierTheta;
-
-    const pierDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(10.5, 0.22, 1.75),
-      aitoTimberMat
-    );
-    pier.add(pierDeck);
-
-    const pilingGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.15, 6);
-    for (const lx of [-4.4, -2.2, 0.0, 2.2, 4.4]) {
-      for (const lz of [-0.68, 0.68]) {
-        const pile = new THREE.Mesh(pilingGeo, aitoTimberMat);
-        pile.position.set(lx, -0.45, lz);
-        pier.add(pile);
-      }
-    }
-    group.add(pier);
+    addTimberPier(group, trackMat, {
+      x: pierCenterR * Math.cos(pierTheta),
+      y: 0.74,
+      z: pierCenterR * Math.sin(pierTheta),
+      rotY: -pierTheta,
+      length: 10.5,
+      width: 1.75,
+      timberHex: 0x684528,
+    });
 
     // 6d. Two Traditional Lagoon Outrigger Canoes (Va'a): One Moored at Pier, One Beached
     const moorR = evalManuaeGeometryProfile(pierTheta + 0.08).innerToeR - 7.5;
-    addLagoonOutriggerCanoe(
-      group,
-      canoeHullMat,
-      aitoTimberMat,
-      moorR * Math.cos(pierTheta + 0.08),
-      0.32,
-      moorR * Math.sin(pierTheta + 0.08),
-      -pierTheta + Math.PI * 0.5,
-      1.0
-    );
+    addOutriggerCanoe(group, trackMat, {
+      x: moorR * Math.cos(pierTheta + 0.08),
+      y: 0.32,
+      z: moorR * Math.sin(pierTheta + 0.08),
+      rotY: -pierTheta + Math.PI * 0.5,
+      scale: 1.0,
+    });
     const beachCanoeTheta = -1.42;
     const beachCanoeR = evalManuaeGeometryProfile(beachCanoeTheta).innerToeR + 2.8;
     const bcx = beachCanoeR * Math.cos(beachCanoeTheta);
     const bcz = beachCanoeR * Math.sin(beachCanoeTheta);
-    addLagoonOutriggerCanoe(
-      group,
-      canoeHullMat,
-      aitoTimberMat,
-      bcx,
-      evalManuaePoint(bcx, bcz).h + 0.16,
-      bcz,
-      -beachCanoeTheta + 0.18,
-      0.94
-    );
+    addOutriggerCanoe(group, trackMat, {
+      x: bcx,
+      y: evalManuaePoint(bcx, bcz).h + 0.16,
+      z: bcz,
+      rotY: -beachCanoeTheta + 0.18,
+      scale: 0.94,
+    });
 
     // 6e. Pass-Point Coral-Slab Marae (Sculpted Stepped White-Coral Ahu & Upright Orthostats)
     const my = evalManuaePoint(MANUAE_MARAE_X, MANUAE_MARAE_Z).h;
@@ -1703,10 +1554,10 @@ function _buildDetailedIslandAssemblyCore(islandId) {
 
       for (const zLeg of [-1.05, 1.05]) {
         const leg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.05, 0.06, 1.25, 5),
+          new THREE.CylinderGeometry(0.05, 0.065, 2.05, 5),
           aitoTimberMat
         );
-        leg.position.set(0, 0.58, zLeg);
+        leg.position.set(0, 0.18, zLeg);
         rack.add(leg);
       }
       for (const zShell of [-0.65, 0.0, 0.65]) {
@@ -1720,6 +1571,9 @@ function _buildDetailedIslandAssemblyCore(islandId) {
         hangingShell.group.position.set(0.02, 0.96, zShell);
         rack.add(hangingShell.group);
       }
+      rack.userData.solidColliders = [
+        { shape: 'box', x: 0.0, z: 0.0, hx: 0.25, hz: 1.15 },
+      ];
       group.add(rack);
     }
 
