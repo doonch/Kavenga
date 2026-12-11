@@ -6,7 +6,7 @@
  * - Manages Screen Wake Lock during active voyages, Sky Vigils, and the intro sequence
  */
 
-export const APP_CACHE_VERSION = 'kavenga-core-v53';
+export const APP_CACHE_VERSION = 'kavenga-core-v54';
 
 /**
  * Resolves the active Service Worker core cache version for diagnostics.

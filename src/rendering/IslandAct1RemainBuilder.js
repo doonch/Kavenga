@@ -1135,11 +1135,13 @@ function buildMaupitiAssembly() {
   const [ciCx, ciCz] = toCanon(38.0, 14.0);
   const [mid1Cx, mid1Cz] = toCanon(34.0, 38.0);
   const [mid2Cx, mid2Cz] = toCanon(47.0, 29.0);
+  const [marCx, marCz] = toCanon(12.5, 37.5);
   const maupitiClearZones = [
     { x: spCx, z: spCz, r: 10.5 },
     { x: laCx, z: laCz, r: 7.0 },
     { x: huCx, z: huCz, r: 7.0 },
     { x: elCx, z: elCz, r: 8.0 },
+    { x: marCx, z: marCz, r: 9.5 },
     { x: ciCx, z: ciCz, r: 12.5 },
     { x: mid1Cx, z: mid1Cz, r: 5.5 },
     { x: mid2Cx, z: mid2Cz, r: 5.5 },
@@ -1164,13 +1166,12 @@ function buildMaupitiAssembly() {
     withBraziers: false,
   });
 
-  // Sacred Stone Sanctuary Marae tucked beside Elder Tera'i's terrace (well clear of arrival spot)
-  const [marCx, marCz] = toCanon(27.5, 48.0);
+  // Sacred Stone Sanctuary Marae on dry terrace beside Elder Tera'i (entrance facing Elder Tera'i)
   addMaraePlatform(group, trackMat, {
     x: marCx,
-    y: evalMaupitiPoint(marCx, marCz).h,
+    y: Math.max(8.65, evalMaupitiPoint(marCx, marCz).h),
     z: marCz,
-    rotY: -0.45,
+    rotY: -2.18,
     scale: 1.0,
   });
 
