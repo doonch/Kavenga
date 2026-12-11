@@ -1973,10 +1973,12 @@ function buildHawaiiAssembly() {
   const archLeft = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 1), basaltMat);
   archLeft.scale.set(0.9, 1.75, 1.0);
   archLeft.position.set(72.0, 1.8, -46.0);
+  archLeft.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 2.6 }];
   group.add(archLeft);
   const archRight = new THREE.Mesh(new THREE.DodecahedronGeometry(2.9, 1), basaltMat);
   archRight.scale.set(0.9, 1.65, 1.0);
   archRight.position.set(76.0, 1.6, -52.0);
+  archRight.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 2.4 }];
   group.add(archRight);
   const archSpan = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.9, 3.2), basaltMat);
   archSpan.position.set(74.0, 5.4, -49.0);

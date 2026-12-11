@@ -1096,6 +1096,7 @@ function buildMaupitiAssembly() {
     stack.scale.set(rScale, hScale, rScale * 0.85);
     stack.position.set(sx, 0.0, sz);
     stack.rotation.y = rot;
+    stack.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.78 }];
     group.add(stack);
   }
 

@@ -1058,6 +1058,7 @@ export function addTerrainWaterfallAndCreek(
         rock.position.set(bx, gY - 0.18, bz);
         rock.scale.set(rad * 1.35, rad * 0.85, rad * 1.1);
         rock.rotation.y = rng() * Math.PI * 2;
+        rock.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.72 }];
         group.add(rock);
 
         addFernClump(
@@ -1121,6 +1122,7 @@ export function addTerrainWaterfallAndCreek(
       rock.position.set(bx, Math.max(gY, poolY - 0.25) + rad * 0.06, bz);
       rock.scale.set(rad * 1.3, rad * 0.76, rad * 1.05);
       rock.rotation.y = rng() * Math.PI * 2;
+      rock.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.72 }];
       group.add(rock);
 
       if (b % 3 === 0) {
@@ -1188,6 +1190,7 @@ export function addTerrainWaterfallAndCreek(
         rock.position.set(bx, Math.max(gY, sy - 0.18) + rad * (isBack ? 0.25 : 0.08), bz);
         rock.scale.set(rad * 1.25, rad * (isBack ? 1.15 : 0.68), rad);
         rock.rotation.y = rng() * Math.PI * 2;
+        rock.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.72 }];
         group.add(rock);
 
         if (b % 2 === 0) {
@@ -1294,6 +1297,9 @@ export function addTerrainWaterfallAndCreek(
         cobble.position.set(bx, Math.max(gY, creekH[i] - 0.18) + rad * 0.07, bz);
         cobble.scale.set(rad * 1.32, rad * 0.52, rad * 0.96);
         cobble.rotation.y = rng() * Math.PI * 2;
+        if (rad >= 0.3) {
+          cobble.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: 0.68 }];
+        }
         group.add(cobble);
       }
 
