@@ -21,6 +21,7 @@ import { createAct2IslandAssembly } from './IslandAct2Builder.js';
 import { createAct3IslandAssembly } from './IslandAct3Builder.js';
 import { createRapaNuiIslandAssembly } from './IslandRapaNuiBuilder.js';
 import { enhanceIslandAssemblyWithLivingSurf } from './IslandSurfBuilder.js';
+import { addTerrainWaterfallAndCreek } from './IslandWaterFeaturesBuilder.js';
 import {
   applyBasaltMaterialTextures,
   applyCoralSandMaterialTextures,
@@ -1123,91 +1124,38 @@ function _buildDetailedIslandAssemblyCore(islandId) {
 
     group.add(maraeGroup);
 
-    // 4. Sculpted Terrain-Hugging Highland Cascade Stream & Plunge Pool below Mount Temehani
-    const waterfallMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xc2f2ff,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    waterfallMat.userData.baseOpacity = 0.78;
-    const foamPoolMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xf0fcff,
-        transparent: true,
-        opacity: 0.86,
-        depthWrite: false,
-      })
-    );
-    foamPoolMat.userData.baseOpacity = 0.86;
-
+    // 4. Animated Highland Cascade Stream & Misty Plunge Pool below Mount Temehani
     const fallAz = Math.atan2(-22.5, -25.5);
     const dirX = Math.cos(fallAz);
     const dirZ = Math.sin(fallAz);
     const perpX = -dirZ;
     const perpZ = dirX;
-    const streamSegs = 20;
-    const streamPos = [];
-    const streamIdx = [];
-    for (let s = 0; s <= streamSegs; s += 1) {
-      const t = s / streamSegs;
-      const r = lerp(16.0, 48.0, t);
-      const meander = Math.sin(t * Math.PI * 2.4) * 1.4;
+    const fallWaypoints = [];
+    for (let s = 0; s <= 6; s += 1) {
+      const t = s / 6;
+      const r = lerp(16.5, 48.0, t);
+      const meander = Math.sin(t * Math.PI * 2.2) * 1.35;
       const cx = dirX * r + perpX * meander;
       const cz = dirZ * r + perpZ * meander;
-      const hw = lerp(0.55, 1.45, t) + Math.sin(t * Math.PI * 3.0) * 0.18;
-      const lx = cx - perpX * hw;
-      const lz = cz - perpZ * hw;
-      const rx = cx + perpX * hw;
-      const rz = cz + perpZ * hw;
-      const hc = evalRaiateaPoint(cx, cz).h;
-      const hl = evalRaiateaPoint(lx, lz).h;
-      const hr = evalRaiateaPoint(rx, rz).h;
-      streamPos.push(lx, hl + 0.16, lz);
-      streamPos.push(cx, hc + 0.22, cz);
-      streamPos.push(rx, hr + 0.16, rz);
-      if (s < streamSegs) {
-        const b0 = s * 3;
-        const b1 = (s + 1) * 3;
-        streamIdx.push(b0, b0 + 1, b1, b0 + 1, b1 + 1, b1);
-        streamIdx.push(b0 + 1, b0 + 2, b1 + 1, b0 + 2, b1 + 2, b1 + 1);
-      }
+      const w = lerp(1.25, 2.75, t);
+      fallWaypoints.push([cx, cz, w]);
     }
-    const streamGeo = new THREE.BufferGeometry();
-    streamGeo.setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute(streamPos, 3)
-    );
-    streamGeo.setIndex(streamIdx);
-    streamGeo.computeVertexNormals();
-    group.add(new THREE.Mesh(streamGeo, waterfallMat));
-
     const poolX = dirX * 48.5;
     const poolZ = dirZ * 48.5;
-    const poolY = evalRaiateaPoint(poolX, poolZ).h + 0.12;
-    const poolRing = new THREE.Mesh(
-      new THREE.CircleGeometry(2.6, 18),
-      foamPoolMat
-    );
-    poolRing.rotation.x = -Math.PI * 0.5;
-    poolRing.position.set(poolX, poolY, poolZ);
-    group.add(poolRing);
-
-    for (let rk = 0; rk < 7; rk += 1) {
-      const a = (rk / 7) * Math.PI * 2.0 + 0.3;
-      const bx = poolX + Math.cos(a) * (2.25 + (rk % 2) * 0.55);
-      const bz = poolZ + Math.sin(a) * (2.25 + (rk % 2) * 0.55);
-      const rock = new THREE.Mesh(
-        makeStoneRockGeometry(0.45 + (rk % 3) * 0.18, rk + 3),
-        basaltStoneMat
-      );
-      rock.position.set(bx, evalRaiateaPoint(bx, bz).h + 0.12, bz);
-      rock.rotation.y = a;
-      group.add(rock);
-    }
+    addTerrainWaterfallAndCreek(group, trackMat, {
+      evalGroundY: (gx, gz) => evalRaiateaPoint(gx, gz).h,
+      falls: [
+        {
+          waypoints: fallWaypoints,
+          poolCenter: [poolX, poolZ],
+          poolRadius: 3.1,
+          mistRadius: 2.6,
+        },
+      ],
+      calmness: 0.25,
+      boulderScale: 0.9,
+      seed: 109,
+    });
 
     // 5. Exclusion Zones around Walkable Spawn, Summit Observation Circle & Marae/Landing
     // Convert walkable coordinates to canonical (invert raiatea rotY = -0.44 - PI/2)
@@ -1849,8 +1797,8 @@ function _buildDetailedIslandAssemblyCore(islandId) {
   );
   group.add(hinaHearth.group);
 
-  // Sculpted Fisher's Timber Lagoon Pier & Moored Outrigger Va'a Canoe
-  const pierR = 54.5;
+  // Sculpted Fisher's Timber Lagoon Pier & Moored Outrigger Va'a Canoe (at actual bay waterline)
+  const pierR = 67.5;
   addTimberPier(group, trackMat, {
     x: pierR * Math.cos(bayTheta + 0.08),
     y: 0.68,

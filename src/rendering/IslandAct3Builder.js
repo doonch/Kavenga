@@ -2082,29 +2082,28 @@ function buildHawaiiAssembly() {
     scale: 1.12,
   });
 
-  // 10. Cascading Windward Valley Waterfall (Wailele) feeding Lo'i Kalo
-  const waterfallMat = trackMat(
-    new THREE.MeshBasicMaterial({ color: 0x9be7ff, depthWrite: false }),
-    0.78
-  );
-  for (let s = 0; s < 10; s += 1) {
-    const t0 = s / 10;
-    const t1 = (s + 1) / 10;
-    const x0 = lerp(-12.0, 22.0, t0);
-    const z0 = lerp(18.0, 12.0, t0);
-    const x1 = lerp(-12.0, 22.0, t1);
-    const z1 = lerp(18.0, 12.0, t1);
-    const y0 = evalHawaiiPoint(x0, z0).h + 0.24;
-    const y1 = evalHawaiiPoint(x1, z1).h + 0.24;
-    const segLen = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
-    const wfSeg = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6 + t0 * 1.1, 0.26, segLen + 0.35),
-      waterfallMat
-    );
-    wfSeg.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-    wfSeg.lookAt(x1, y1, z1);
-    group.add(wfSeg);
-  }
+  // 10. Animated Windward Valley Waterfall (Wailele) & Misty Plunge Pool feeding Lo'i Kalo
+  addTerrainWaterfallAndCreek(group, trackMat, {
+    evalGroundY: (gx, gz) => evalHawaiiPoint(gx, gz).h,
+    falls: [
+      {
+        waypoints: [
+          [-12.0, 18.0, 1.45],
+          [-4.0, 16.6, 1.8],
+          [4.0, 15.2, 2.15],
+          [12.0, 13.8, 2.55],
+          [17.8, 12.7, 2.85],
+          [21.4, 12.0, 3.15],
+        ],
+        poolCenter: [21.8, 12.0],
+        poolRadius: 3.1,
+        mistRadius: 2.7,
+      },
+    ],
+    calmness: 0.22,
+    boulderScale: 0.92,
+    seed: 809,
+  });
 
   // 11. Crimson 'Ohi'a Lehua Forest & Coastal Palms (kept strictly off Lava-Point & landing)
   const ohiaPts = [];

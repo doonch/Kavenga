@@ -1191,6 +1191,9 @@ export function addTimberPier(
   const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(length, 0.2, width), mat);
   pierDeck.userData.walkableSurface = true;
   pier.add(pierDeck);
+  pier.userData.walkableDecks = [
+    { x: 0.0, z: 0.0, hx: length * 0.5, hz: width * 0.5, topY: 0.1 },
+  ];
 
   const pileGeo = new THREE.CylinderGeometry(0.1, 0.12, 2.6, 6);
   const nPairs = Math.max(3, Math.round(length / 2.0));
@@ -2233,60 +2236,95 @@ export function optimizeStaticAssemblyMeshes(
   rootGroup.updateMatrixWorld(true);
   const invRoot = new THREE.Matrix4().copy(rootGroup.matrixWorld).invert();
 
-  // Harvest explicit `userData.solidColliders` from structure subtrees before merging/pruning
+  // Harvest explicit `userData.solidColliders` and `userData.walkableDecks` from structure subtrees before merging/pruning
   const structureColliders = Array.isArray(rootGroup.userData.structureColliders)
     ? [...rootGroup.userData.structureColliders]
+    : [];
+  const walkableDecks = Array.isArray(rootGroup.userData.walkableDecks)
+    ? [...rootGroup.userData.walkableDecks]
     : [];
   const colRelMat = new THREE.Matrix4();
   const colCenter = new THREE.Vector3();
   rootGroup.traverse((obj) => {
     const cols = obj.userData?.solidColliders;
-    if (!Array.isArray(cols) || cols.length === 0) return;
+    const decks = obj.userData?.walkableDecks;
+    const hasCols = Array.isArray(cols) && cols.length > 0;
+    const hasDecks = Array.isArray(decks) && decks.length > 0;
+    if (!hasCols && !hasDecks) return;
     colRelMat.multiplyMatrices(invRoot, obj.matrixWorld);
     const e = colRelMat.elements;
-    for (let i = 0; i < cols.length; i += 1) {
-      const c = cols[i];
-      const lx = c.x || 0.0;
-      const lz = c.z || 0.0;
-      colCenter.set(lx, 0.0, lz).applyMatrix4(colRelMat);
-      if (c.shape === 'box') {
-        const rotY = c.rotY || 0.0;
-        const cR = Math.cos(rotY);
-        const sR = Math.sin(rotY);
-        // Local +X axis scaled by hx: (cR * hx, 0, -sR * hx)
-        const vxx = (e[0] * cR - e[8] * sR) * c.hx;
-        const vxz = (e[2] * cR - e[10] * sR) * c.hx;
-        // Local +Z axis scaled by hz: (sR * hz, 0, cR * hz)
-        const vzx = (e[0] * sR + e[8] * cR) * c.hz;
-        const vzz = (e[2] * sR + e[10] * cR) * c.hz;
+    if (hasCols) {
+      for (let i = 0; i < cols.length; i += 1) {
+        const c = cols[i];
+        const lx = c.x || 0.0;
+        const lz = c.z || 0.0;
+        colCenter.set(lx, 0.0, lz).applyMatrix4(colRelMat);
+        if (c.shape === 'box') {
+          const rotY = c.rotY || 0.0;
+          const cR = Math.cos(rotY);
+          const sR = Math.sin(rotY);
+          // Local +X axis scaled by hx: (cR * hx, 0, -sR * hx)
+          const vxx = (e[0] * cR - e[8] * sR) * c.hx;
+          const vxz = (e[2] * cR - e[10] * sR) * c.hx;
+          // Local +Z axis scaled by hz: (sR * hz, 0, cR * hz)
+          const vzx = (e[0] * sR + e[8] * cR) * c.hz;
+          const vzz = (e[2] * sR + e[10] * cR) * c.hz;
+          const hx = Math.hypot(vxx, vxz);
+          const hz = Math.hypot(vzx, vzz);
+          if (hx > 1e-4 && hz > 1e-4) {
+            structureColliders.push({
+              shape: 'box',
+              x: colCenter.x,
+              z: colCenter.z,
+              hx,
+              hz,
+              ax: vxx / hx,
+              az: vxz / hx,
+            });
+          }
+        } else if (c.r > 0) {
+          const sx = Math.hypot(e[0], e[2]);
+          const sz = Math.hypot(e[8], e[10]);
+          structureColliders.push({
+            shape: 'circle',
+            x: colCenter.x,
+            z: colCenter.z,
+            r: c.r * Math.max(sx, sz),
+          });
+        }
+      }
+      delete obj.userData.solidColliders;
+    }
+    if (hasDecks) {
+      for (let i = 0; i < decks.length; i += 1) {
+        const d = decks[i];
+        colCenter.set(d.x || 0.0, d.topY || 0.0, d.z || 0.0).applyMatrix4(colRelMat);
+        const vxx = e[0] * d.hx;
+        const vxz = e[2] * d.hx;
+        const vzx = e[8] * d.hz;
+        const vzz = e[10] * d.hz;
         const hx = Math.hypot(vxx, vxz);
         const hz = Math.hypot(vzx, vzz);
         if (hx > 1e-4 && hz > 1e-4) {
-          structureColliders.push({
-            shape: 'box',
+          walkableDecks.push({
             x: colCenter.x,
             z: colCenter.z,
             hx,
             hz,
             ax: vxx / hx,
             az: vxz / hx,
+            topY: colCenter.y,
           });
         }
-      } else if (c.r > 0) {
-        const sx = Math.hypot(e[0], e[2]);
-        const sz = Math.hypot(e[8], e[10]);
-        structureColliders.push({
-          shape: 'circle',
-          x: colCenter.x,
-          z: colCenter.z,
-          r: c.r * Math.max(sx, sz),
-        });
       }
+      delete obj.userData.walkableDecks;
     }
-    delete obj.userData.solidColliders;
   });
   if (structureColliders.length > 0) {
     rootGroup.userData.structureColliders = structureColliders;
+  }
+  if (walkableDecks.length > 0) {
+    rootGroup.userData.walkableDecks = walkableDecks;
   }
 
   // Identify primary vertex-colored terrain mesh so heightmap/swash helpers stay 1:1

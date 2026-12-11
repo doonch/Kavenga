@@ -324,18 +324,18 @@ function buildHuahineAssembly() {
 
   // Village Timber Lagoon Pier & Moored Outrigger Canoe beside Maroe Bay Landing
   addTimberPier(group, trackMat, {
-    x: 59.0,
+    x: 70.5,
     y: 0.68,
-    z: 29.0,
-    rotY: -Math.atan2(29.0, 59.0),
+    z: 34.6,
+    rotY: -Math.atan2(34.6, 70.5),
     length: 8.5,
     width: 1.65,
   });
 
   addOutriggerCanoe(group, trackMat, {
-    x: 67.0,
+    x: 78.5,
     y: 0.32,
-    z: 26.5,
+    z: 33.5,
     rotY: -0.38 + Math.PI * 0.5,
   });
 
@@ -699,11 +699,11 @@ function buildMooreaAssembly() {
     scale: 1.0,
   });
 
-  // Village Timber Lagoon Pier at Vaihere's Canoe-Yard Beach
+  // Village Timber Lagoon Pier at Vaihere's Canoe-Yard Beach (extending from beach toe into bay)
   addTimberPier(group, trackMat, {
-    x: toCanonXZ(-13.5, 69.0)[0],
+    x: 81.1,
     y: 0.68,
-    z: toCanonXZ(-13.5, 69.0)[1],
+    z: -15.3,
     rotY: 0.35,
     length: 8.5,
     width: 1.65,

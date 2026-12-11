@@ -111,6 +111,7 @@ export class WalkableIslandScene {
     this._lastPtr = { x: 0, y: 0 };
 
     this.obstacles = [];
+    this.walkableDecks = [];
     this.poiVisuals = {};
     this.poiBadgeEls = {};
     this.activePoi = null;
@@ -163,6 +164,7 @@ export class WalkableIslandScene {
     this.birdPerchSpots = [];
     this.npcEntries = [];
     this.obstacles = [];
+    this.walkableDecks = [];
     this.peakCloudMat = null;
     this.marchingClouds = [];
     this.dyeBannerMat = null;
@@ -355,6 +357,7 @@ export class WalkableIslandScene {
 
     // 2. Bake walkable ground heightmap directly from canonical terrain triangles
     this._bakeHeightGridFromCanonicalAssembly(asm.group);
+    this._registerCanonicalWalkableDecks(asm.group, asm.group.rotation.y, scale);
 
     // 2b. Resolve a 100%-unobstructed open-water mooring for the full 16.4m x 6.0m Vaka
     //     so neither prow, stern, nor crossbeam ever clips into sand, cliffs, reefs, or piers
@@ -1626,10 +1629,42 @@ export class WalkableIslandScene {
     const h01 = this.heightGrid[(iz + 1) * stride + ix];
     const h11 = this.heightGrid[(iz + 1) * stride + (ix + 1)];
 
+    let h;
     if (fz >= fx) {
-      return h00 + fz * (h01 - h00) + fx * (h11 - h01);
+      h = h00 + fz * (h01 - h00) + fx * (h11 - h01);
+    } else {
+      h = h00 + fx * (h10 - h00) + fz * (h11 - h10);
     }
-    return h00 + fx * (h10 - h00) + fz * (h11 - h10);
+    for (let i = 0; i < this.walkableDecks.length; i += 1) {
+      const d = this.walkableDecks[i];
+      const dx = x - d.x;
+      const dz = z - d.z;
+      const lx = dx * d.ax + dz * d.az;
+      const lz = -dx * d.az + dz * d.ax;
+      if (Math.abs(lx) <= d.hx + 0.16 && Math.abs(lz) <= d.hz + 0.16) {
+        if (d.topY > h) h = d.topY;
+      }
+    }
+    return h;
+  }
+
+  _registerCanonicalWalkableDecks(asmGroup, islandYaw, scale) {
+    const rawDecks = asmGroup?.userData?.walkableDecks;
+    if (!Array.isArray(rawDecks) || rawDecks.length === 0) return;
+    const cY = Math.cos(islandYaw);
+    const sY = Math.sin(islandYaw);
+    for (let i = 0; i < rawDecks.length; i += 1) {
+      const d = rawDecks[i];
+      this.walkableDecks.push({
+        x: (d.x * cY + d.z * sY) * scale,
+        z: (-d.x * sY + d.z * cY) * scale,
+        hx: d.hx * scale,
+        hz: d.hz * scale,
+        ax: d.ax * cY + d.az * sY,
+        az: -d.ax * sY + d.az * cY,
+        topY: d.topY * scale,
+      });
+    }
   }
 
   _buildPlayerGroup() {

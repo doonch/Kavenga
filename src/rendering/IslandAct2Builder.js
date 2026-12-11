@@ -1062,8 +1062,8 @@ function buildRangiroaAssembly() {
 
   // Twin Pearl-Diving Lagoon Piers extending from the village & drying fare into the jade lagoon
   for (const [px, pz, rotY] of [
-    [49.0, 24.0, 0.35],
-    [49.5, -16.0, -0.28],
+    [42.0, 26.6, 0.35],
+    [41.3, -18.3, -0.28],
   ]) {
     addTimberPier(group, trackMat, {
       x: px,
@@ -1075,13 +1075,13 @@ function buildRangiroaAssembly() {
   }
 
   addOutriggerCanoe(group, trackMat, {
-    x: 42.5,
+    x: 35.0,
     y: 0.34,
-    z: 27.0,
+    z: 29.0,
     rotY: 0.35 + Math.PI * 0.5,
   });
   addOutriggerCanoe(group, trackMat, {
-    x: 42.0,
+    x: 35.0,
     y: 0.34,
     z: -19.5,
     rotY: -0.28 + Math.PI * 0.5,
