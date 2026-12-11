@@ -349,6 +349,12 @@ for (const [wid, wSpec] of Object.entries(WALKABLE_ISLAND_SPECS)) {
     auditText(poi.promptHint, `WalkablePOI ${wid}.${poi.id}.promptHint`);
     if (poi.craftsmanName) auditText(poi.craftsmanName, `WalkablePOI ${wid}.${poi.id}.craftsmanName`);
     if (poi.craftsmanQuote) auditText(poi.craftsmanQuote, `WalkablePOI ${wid}.${poi.id}.craftsmanQuote`);
+    if (poi.craftsmanRumor) {
+      auditText(poi.craftsmanRumor.title, `WalkablePOI ${wid}.${poi.id}.craftsmanRumor.title`);
+      auditText(poi.craftsmanRumor.eyebrow, `WalkablePOI ${wid}.${poi.id}.craftsmanRumor.eyebrow`);
+      auditText(poi.craftsmanRumor.role, `WalkablePOI ${wid}.${poi.id}.craftsmanRumor.role`);
+      auditText(poi.craftsmanRumor.text, `WalkablePOI ${wid}.${poi.id}.craftsmanRumor.text`);
+    }
     if (poi.circleDesc) auditText(poi.circleDesc, `WalkablePOI ${wid}.${poi.id}.circleDesc`);
     if (poi.introTitle) auditText(poi.introTitle, `WalkablePOI ${wid}.${poi.id}.introTitle`);
     if (poi.introSpeech) auditText(poi.introSpeech, `WalkablePOI ${wid}.${poi.id}.introSpeech`);

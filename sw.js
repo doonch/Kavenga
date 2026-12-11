@@ -15,7 +15,7 @@
  *     `<audio>` elements play seamlessly from cache on iPadOS, iOS, and macOS.
  */
 
-const CORE_CACHE = 'kavenga-core-v57';
+const CORE_CACHE = 'kavenga-core-v59';
 const AUDIO_CACHE = 'kavenga-audio-v2';
 const VALID_CACHES = new Set([CORE_CACHE, AUDIO_CACHE]);
 
@@ -132,6 +132,7 @@ const CORE_PRECACHE_URLS = [
   // Mentor portraits
   './assets/mentors/arii.webp',
   './assets/mentors/council_ancestral_wayfinders.webp',
+  './assets/mentors/crag_builder_kaleo.jpg',
   './assets/mentors/elder_manu.webp',
   './assets/mentors/elder_metua.webp',
   './assets/mentors/elder_rongo.webp',

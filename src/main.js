@@ -43,10 +43,7 @@ import {
   OBJECTIVES,
 } from './data/objectivesData.js';
 import { buildReturnSong, SONGS } from './data/songsData.js';
-import {
-  canWalkIsland,
-  isWalkableIsland,
-} from './data/walkableIslandsData.js';
+import { canWalkIsland } from './data/walkableIslandsData.js';
 import { CameraController } from './rendering/CameraController.js';
 import { getIslandShoreRadiusM } from './rendering/IslandTerrainBuilder.js';
 import { OceanRenderer } from './rendering/OceanRenderer.js';
@@ -276,8 +273,12 @@ class KavengaApp {
     });
 
     this.crewSplashUI = new CrewSplashUI(this.crewSplashRootEl, {
-      onShown: () => {
-        this.chantEngine.playCrewRecruitedChime();
+      onShown: (_id, kind) => {
+        if (kind === 'rumor') {
+          this.chantEngine.playStarSightedChime();
+        } else {
+          this.chantEngine.playCrewRecruitedChime();
+        }
       },
       onAllDismissed: () => {
         const pendingVoiceId = this._pendingPostCrewSplashVoiceId;
@@ -456,6 +457,7 @@ class KavengaApp {
       onLaunchVoyage: (song, depWindow) =>
         this.requestLaunchVoyage(song, depWindow),
       onOpenSkyVigil: (opts) => this.enterSkyVigil(opts),
+      onShowRumorSplash: (rumor) => this.crewSplashUI.enqueueRumor(rumor),
       onExitWalkMode: (activePoi) => this.exitWalkableShoreMode(activePoi),
     });
 
@@ -702,7 +704,7 @@ class KavengaApp {
 
     if (
       (urlMode === 'walk' || params.get('walk') === '1') &&
-      isWalkableIsland(this.gameState.currentIslandId)
+      canWalkIsland(this.gameState.currentIslandId)
     ) {
       this.enterWalkableShoreMode({ spawnMode: 'canoe' });
       return;

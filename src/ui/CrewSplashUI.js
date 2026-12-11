@@ -96,6 +96,20 @@ export class CrewSplashUI {
     }
   }
 
+  enqueueRumor(rumor) {
+    if (!rumor || !rumor.text) return;
+    const key = rumor.id || 'rumor_splash';
+    if (
+      !this._queue.some((item) => item.kind === 'rumor' && item.id === key) &&
+      this._activeCrewId !== key
+    ) {
+      this._queue.push({ kind: 'rumor', id: key, rumor });
+    }
+    if (!this.isOpen() && this._queue.length > 0) {
+      this._showNext();
+    }
+  }
+
   _showNext() {
     const nextItem = this._queue.shift();
     if (!nextItem) {
@@ -106,6 +120,26 @@ export class CrewSplashUI {
     const wrapEl = this.rootEl.querySelector('.crew-splash-portrait-wrap');
     const imgEl = this.rootEl.querySelector('#crewSplashPortrait');
     const btnEl = this.rootEl.querySelector('#btnDismissCrewSplash');
+
+    if (nextItem.kind === 'rumor') {
+      const r = nextItem.rumor;
+      this._activeCrewId = nextItem.id;
+      this.rootEl.querySelector('#crewSplashEyebrow').textContent =
+        r.eyebrow || 'Island Rumor';
+      this.rootEl.querySelector('#crewSplashTitle').textContent =
+        r.title || 'Rumor';
+      this.rootEl.querySelector('#crewSplashRole').textContent = r.role || '';
+      wrapEl?.classList.remove('wide');
+      imgEl.src = r.portrait || '';
+      imgEl.alt = r.role || r.title || 'Rumor';
+      this.rootEl.querySelector('#crewSplashTrait').textContent = r.text;
+      if (btnEl) btnEl.textContent = r.buttonLabel || 'Continue';
+
+      this.rootEl.classList.remove('hidden');
+      this.backdropEl.classList.remove('hidden');
+      this.callbacks.onShown?.(nextItem.id, 'rumor');
+      return;
+    }
 
     if (nextItem.kind === 'vaka') {
       this._activeCrewId = nextItem.id;

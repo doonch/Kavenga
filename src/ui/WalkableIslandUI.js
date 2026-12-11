@@ -718,6 +718,7 @@ export class WalkableIslandUI {
     const craftsmanQuote =
       poi?.craftsmanQuote ||
       'We keep fresh breadfruit paste, husked coconuts, and sweet water gourds ready beneath the thatch. Before a long crossing, let us tighten your crossbeam sennit and caulk both hulls.';
+    const craftsmanRumor = poi?.craftsmanRumor || null;
 
     const cargoHtml =
       gs.cargoItems.length === 0
@@ -763,6 +764,11 @@ export class WalkableIslandUI {
         <button class="primary-btn" id="btnWalkCareenRestock" type="button">
           ${restockLabel}
         </button>
+        ${
+          craftsmanRumor
+            ? `<button class="secondary-btn" id="btnWalkSpeakCraftsman" type="button">🗣️ Speak with ${craftsmanName}</button>`
+            : ''
+        }
         <button class="secondary-btn" id="btnWalkTalkCraftsmen" type="button">
           ${inspectLabel}
         </button>
@@ -825,6 +831,13 @@ export class WalkableIslandUI {
       this._renderObjectivesTracker();
       this._renderCurrentPoiPopup();
     });
+
+    const speakCraftsmanBtn = bodyEl.querySelector('#btnWalkSpeakCraftsman');
+    if (speakCraftsmanBtn && craftsmanRumor) {
+      speakCraftsmanBtn.addEventListener('click', () => {
+        this.callbacks.onShowRumorSplash?.(craftsmanRumor);
+      });
+    }
 
     bodyEl.querySelector('#btnWalkTalkCraftsmen').addEventListener('click', () => {
       this.craftsmanDrawerOpen = !this.craftsmanDrawerOpen;

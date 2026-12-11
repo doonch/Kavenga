@@ -41,6 +41,7 @@ function makeStandardWalkableSpec({
   hutTitle = "Provisioning & Canoe-Wrights' Hut",
   craftsmanName = 'Island Boatbuilder',
   craftsmanQuote = 'Fresh coconut fiber, sweet water gourds, and dried bonito are ready beneath the thatch whenever your hulls need careening.',
+  craftsmanRumor = null,
   isWildShelter = false,
   circleLabel = "Navigator's Sand Ring",
   circleTitle = "Navigator's Observation Ring & Teaching Sand",
@@ -114,10 +115,15 @@ function makeStandardWalkableSpec({
         subtitle: isWildShelter
           ? 'Gather fresh coconuts & clear lagoon water along the wild shore'
           : 'Refill woven ration baskets, careen hulls, and speak with local artisans',
-        promptHint: isWildShelter ? 'Forage Rations & Inspect Camp' : 'Refill Rations & Speak to Artisans',
+        promptHint: isWildShelter
+          ? 'Forage Rations & Inspect Camp'
+          : craftsmanRumor
+            ? `Refill Rations & Speak with ${craftsmanName}`
+            : 'Refill Rations & Speak to Artisans',
         isWildShelter,
         craftsmanName,
         craftsmanQuote,
+        craftsmanRumor,
         x: hut.x,
         z: hut.z,
         triggerRadiusM: 5.8,
@@ -963,6 +969,15 @@ export const WALKABLE_ISLAND_SPECS = Object.freeze({
     craftsmanName: 'Crag Builder Kaleo',
     craftsmanQuote:
       'Mist clings to our black sea cliffs, yet the deep ocean swell rings steady against the reef below.',
+    craftsmanRumor: Object.freeze({
+      id: 'rumor_kauai_rapa_nui',
+      title: 'Rumor',
+      eyebrow: "Kaua'i · Crag Builder Kaleo",
+      role: 'Crag Builder Kaleo · Mist-Sea Canoe Fare',
+      portrait: './assets/mentors/crag_builder_kaleo.jpg',
+      text: '"My grandfather told me of an ancient place far beyond the outer horizon—where giant stone watchers face the surf. He swore that if you set sail from Mangareva and follow the Rising Path of the Whale, the sea will carry you there."',
+      buttonLabel: 'Continue',
+    }),
     circleLabel: "Pohaku's Drum & Pebble Shore",
     circleTitle: "Swell Master Pohaku's Drum & Pebble Shore",
     elderLabel: "Pohaku's High Crag Pa",
