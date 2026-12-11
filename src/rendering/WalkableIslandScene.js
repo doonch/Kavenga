@@ -2073,13 +2073,13 @@ export class WalkableIslandScene {
     const sY = Math.sin(islandYaw);
     const playerPad = 0.42;
 
-    // Protect initial spawn & non-circle POI interaction centers from accidental overlap
+    // Protect initial spawn & canoe landing from accidental overlap (hut/elder/circle POIs interact from their surrounding ring)
     const protectedPts = [];
     if (this.spec?.initialSpawn) {
       protectedPts.push({ x: this.spec.initialSpawn.x, z: this.spec.initialSpawn.z, minClear: 1.0 });
     }
     for (const poi of this.spec?.pois || []) {
-      if (poi.kind === 'circle') continue;
+      if (poi.kind !== 'canoe') continue;
       protectedPts.push({ x: poi.x, z: poi.z, minClear: 0.9 });
     }
 

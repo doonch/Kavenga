@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import {
   applyBasaltMaterialTextures,
+  applyCoralSandMaterialTextures,
   applyTimberMaterialTextures,
 } from './ProceduralTextures.js';
 import {
@@ -632,11 +633,14 @@ function buildUaPouAssembly() {
 
   // Faceted Columnar-Basalt Needle Obelisk Crowns soaring above the terrain ridges!
   const spireRockMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x45434c,
-      roughness: 0.86,
-      flatShading: true,
-    })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x45434c,
+        roughness: 0.86,
+        flatShading: true,
+      }),
+      { bumpScale: 0.36 }
+    )
   );
   for (let i = 0; i < UA_POU_SPIRES.length; i += 1) {
     const [sx, sz, sr, sh] = UA_POU_SPIRES[i];
@@ -649,6 +653,7 @@ function buildUaPouAssembly() {
     obelisk.position.set(sx, baseH + obeliskH * 0.36, sz);
     obelisk.rotation.y = i * 0.7;
     obelisk.rotation.z = ((i % 3) - 1) * 0.04;
+    obelisk.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: sr * 0.48 }];
     group.add(obelisk);
   }
 
@@ -971,7 +976,10 @@ function buildRangiroaAssembly() {
 
   // Emergent Fe'o (fossilized coral-limestone pinnacles) & turquoise reef-head collars inside the lagoon!
   const feoMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8f8a82, roughness: 0.94, flatShading: true })
+    applyCoralSandMaterialTextures(
+      new THREE.MeshStandardMaterial({ color: 0x8f8a82, roughness: 0.94, flatShading: true }),
+      { bumpScale: 0.34 }
+    )
   );
   const shoalMat = trackMat(
     new THREE.MeshBasicMaterial({ color: 0x5ae6dc, depthWrite: false }),
@@ -995,6 +1003,7 @@ function buildRangiroaAssembly() {
     );
     spire.position.set(fx, fh * 0.42, fz);
     spire.rotation.y = seed;
+    spire.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: fr * 0.88 }];
     group.add(spire);
 
     const sideSpire = new THREE.Mesh(
@@ -1003,6 +1012,7 @@ function buildRangiroaAssembly() {
     );
     sideSpire.position.set(fx + fr * 0.6, fh * 0.28, fz - fr * 0.45);
     sideSpire.rotation.y = seed + 0.9;
+    sideSpire.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: fr * 0.52 }];
     group.add(sideSpire);
   }
 
@@ -1046,8 +1056,9 @@ function buildRangiroaAssembly() {
   });
 
   // Tane's Pearl-Divers' Village & Lagoon Divers' Drying Fare along the inner lagoon rim
+  const [dryHutCx, dryHutCz] = toCanon(20.5, 58.0);
   const huts = [
-    [huCx, huCz, -0.32, 1.0, true],
+    [dryHutCx, dryHutCz, -0.32, 1.0, true],
     [60.0, -25.0, -0.42, 0.92, false],
     [62.5, -14.0, -0.22, 0.9, false],
     [60.5, 16.0, 0.28, 0.96, false],
@@ -1596,11 +1607,14 @@ function buildFatuHivaAssembly() {
   // Iconic Hanavave ("Bay of Virgins") Towering Rectangular Basalt Sea-Pillar Monoliths (2x)!
   // Tapered, faceted Hanavave columnar basalt spires along the back amphitheater headwall
   const pillarMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x3b3835,
-      roughness: 0.92,
-      flatShading: true,
-    })
+    applyBasaltMaterialTextures(
+      new THREE.MeshStandardMaterial({
+        color: 0x3b3835,
+        roughness: 0.92,
+        flatShading: true,
+      }),
+      { bumpScale: 0.38 }
+    )
   );
   for (const [px, pz, pr, ph, rotY, tiltZ] of [
     [-48.0, 22.0, 4.4, 34.0, 0.2, 0.04],
@@ -1615,6 +1629,7 @@ function buildFatuHivaAssembly() {
     spire.position.set(px, baseH * 0.5 + ph * 0.34, pz);
     spire.rotation.y = rotY;
     spire.rotation.z = tiltZ;
+    spire.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: pr * 0.85 }];
     group.add(spire);
 
     const shoulder = new THREE.Mesh(
@@ -1624,6 +1639,7 @@ function buildFatuHivaAssembly() {
     shoulder.position.set(px + Math.cos(rotY) * pr * 0.55, baseH * 0.5 + ph * 0.2, pz + Math.sin(rotY) * pr * 0.55);
     shoulder.rotation.y = rotY + 0.8;
     shoulder.rotation.z = -tiltZ * 1.4;
+    shoulder.userData.solidColliders = [{ shape: 'circle', x: 0.0, z: 0.0, r: pr * 0.65 }];
     group.add(shoulder);
   }
 

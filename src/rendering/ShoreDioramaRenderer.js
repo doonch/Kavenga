@@ -109,6 +109,7 @@ export class ShoreDioramaRenderer {
     const peakSculpt = createSculptedCloudMesh('peak', { opacity: 0.96 });
     this.peakCloudGroup = new THREE.Group();
     this.peakCloudGroup.add(peakSculpt.mesh);
+    this.peakCloudGroup.visible = false;
     this.peakCloudMat = peakSculpt.material;
     this.root.add(this.peakCloudGroup);
 
@@ -118,6 +119,7 @@ export class ShoreDioramaRenderer {
     });
     this.lapaCloudGroup = new THREE.Group();
     this.lapaCloudGroup.add(lapaSculpt.mesh);
+    this.lapaCloudGroup.visible = false;
     this.lapaCloudMat = lapaSculpt.material;
     this.root.add(this.lapaCloudGroup);
 
@@ -478,14 +480,9 @@ export class ShoreDioramaRenderer {
 
     this.currentIslandId = resolvedId;
 
-    // Peak cloud is omitted in diorama view; preserve coral-atoll lapa cloud when applicable
+    // Peak and lapa clouds are omitted in diorama view
     this.peakCloudGroup.visible = false;
-
-    this.lapaCloudGroup.visible = Boolean(isl.hasLapaGlow);
-    if (this.lapaCloudGroup.visible) {
-      this.lapaCloudGroup.position.set(0.0, 0.0, 0.0);
-      this.lapaCloudGroup.scale.setScalar(1.0);
-    }
+    this.lapaCloudGroup.visible = false;
 
     // Moor the double-hulled Vaka in calm lagoon/cove shallows off the +Z landing shore
     const canoeOffsetSide = resolvedId === 'rapa_nui' ? -8.0 : -6.5;
