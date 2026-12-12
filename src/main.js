@@ -323,11 +323,30 @@ class KavengaApp {
       onSetMusicEnabled: (enabled) => this.setMusicEnabled(enabled),
       getIsVoiceEnabled: () => !this.chantEngine.muted && this.voiceEngine.enabled,
       onSetVoiceEnabled: (enabled) => this.setVoiceEnabled(enabled),
+      getNowPlaying: () =>
+        this.phase !== 'sailing' && !this.chantEngine.muted
+          ? this.musicEngine.getNowPlaying()
+          : null,
+      onPrevMusicTrack: () => {
+        if (this.phase !== 'sailing' && this.musicEngine.enabled && !this.chantEngine.muted) {
+          this.musicEngine.playPrev();
+        }
+      },
+      onNextMusicTrack: () => {
+        if (this.phase !== 'sailing' && this.musicEngine.enabled && !this.chantEngine.muted) {
+          this.musicEngine.playNext({ fadeMs: 280 });
+        }
+      },
       onChangeDifficulty: (mode) => this.setDifficulty(mode),
       onConfirmStartOver: (opts) => this.resetCampaignAndReload(opts),
       onClose: () => {
         this.cameraCtrl.keysDown.clear();
       },
+    });
+    this.musicEngine.onChange(() => {
+      if (this.islandSettingsUI.isOpen()) {
+        this.islandSettingsUI.refresh();
+      }
     });
 
     this.elderVigilPromptUI = new ElderVigilPromptUI(this.elderPromptRootEl, {

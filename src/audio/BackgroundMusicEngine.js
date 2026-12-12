@@ -30,6 +30,29 @@ export const ISLAND_MUSIC_TRACKS = Object.freeze({
   hawaii: 'hawaii',
 });
 
+export const MUSIC_TRACK_TITLES = Object.freeze({
+  dawn: 'Dawn',
+  thunder: 'Thunder',
+  lineage: 'Lineage',
+  tide: 'Tide',
+  lagoon: 'Lagoon',
+  ocean_path: 'Ocean Path',
+  kaukauwa_ni_koro: 'Kaukauwa ni Koro',
+  siva_maopoopo: 'Siva Maopoopo',
+  o_le_moana: 'O le Moana',
+  hawaii: "Hawai'i",
+});
+
+export function getMusicTrackTitle(trackId) {
+  if (!trackId) return '';
+  if (MUSIC_TRACK_TITLES[trackId]) return MUSIC_TRACK_TITLES[trackId];
+  return String(trackId)
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 export function buildMusicPlaylist(discoveredIslands = {}) {
   const tracks = [...BASE_MUSIC_TRACKS];
   for (const [islandId, trackId] of Object.entries(ISLAND_MUSIC_TRACKS)) {
@@ -50,6 +73,8 @@ export class BackgroundMusicEngine {
     this.muted = false;
     this.currentTrack = null;
     this._queue = [];
+    this._history = [];
+    this._listeners = new Set();
     this._audio = null;
     this._fadeTimer = null;
     this._unlockBound = false;
@@ -61,6 +86,8 @@ export class BackgroundMusicEngine {
       this._audio.preload = 'auto';
       this._audio.loop = false;
       this._audio.volume = this.targetVolume;
+      this._audio.addEventListener('play', () => this._notifyChange());
+      this._audio.addEventListener('pause', () => this._notifyChange());
       this._audio.addEventListener('ended', () => {
         if (this.enabled) {
           this.playNext();
@@ -173,8 +200,45 @@ export class BackgroundMusicEngine {
     return this.ducked ? this.duckedVolume : this.targetVolume;
   }
 
-  _playTrack(trackId, { fadeMs = 450 } = {}) {
+  onChange(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this._listeners.add(listener);
+    return () => this._listeners.delete(listener);
+  }
+
+  _notifyChange() {
+    for (const fn of this._listeners) {
+      try {
+        fn(this.getNowPlaying());
+      } catch {
+        // Ignore UI callback errors
+      }
+    }
+  }
+
+  isPlaying() {
+    if (!this.enabled || this.muted || !this.currentTrack) return false;
+    if (this._audio && this._audio.paused) return false;
+    return true;
+  }
+
+  getNowPlaying() {
+    if (!this.isPlaying()) return null;
+    return {
+      trackId: this.currentTrack,
+      title: getMusicTrackTitle(this.currentTrack),
+    };
+  }
+
+  _playTrack(trackId, { fadeMs = 450, recordHistory = true } = {}) {
+    if (recordHistory && this.currentTrack && this.currentTrack !== trackId) {
+      this._history.push(this.currentTrack);
+      if (this._history.length > 32) {
+        this._history.shift();
+      }
+    }
     this.currentTrack = trackId;
+    this._notifyChange();
     if (!this._audio) return;
 
     const startNew = () => {
@@ -205,13 +269,39 @@ export class BackgroundMusicEngine {
     }
   }
 
-  playNext() {
+  playNext({ fadeMs = 500 } = {}) {
     if (this._queue.length === 0) {
       this._refillQueue();
     }
-    const nextTrack = this._queue.shift();
+    let nextTrack = this._queue.shift();
+    if (nextTrack === this.currentTrack && this._queue.length > 0) {
+      nextTrack = this._queue.shift();
+    }
     if (nextTrack) {
-      this._playTrack(nextTrack, { fadeMs: 500 });
+      this._playTrack(nextTrack, { fadeMs, recordHistory: true });
+    }
+  }
+
+  playPrev({ fadeMs = 280 } = {}) {
+    let prevTrack = null;
+    while (this._history.length > 0 && !prevTrack) {
+      const candidate = this._history.pop();
+      if (candidate && candidate !== this.currentTrack) {
+        prevTrack = candidate;
+      }
+    }
+    if (!prevTrack) {
+      const pool = buildMusicPlaylist(this.discoveredIslands);
+      if (pool.length === 0) return;
+      const curIdx = pool.indexOf(this.currentTrack);
+      const prevIdx = curIdx >= 0 ? (curIdx - 1 + pool.length) % pool.length : pool.length - 1;
+      prevTrack = pool[prevIdx];
+    }
+    if (prevTrack && prevTrack !== this.currentTrack) {
+      if (this.currentTrack) {
+        this._queue.unshift(this.currentTrack);
+      }
+      this._playTrack(prevTrack, { fadeMs, recordHistory: false });
     }
   }
 
@@ -220,6 +310,7 @@ export class BackgroundMusicEngine {
     if (this.enabled === next) return;
     this.enabled = next;
     this._saveEnabledPref();
+    this._notifyChange();
 
     if (!this._audio) return;
     if (this.enabled) {
@@ -253,6 +344,7 @@ export class BackgroundMusicEngine {
     if (this._audio) {
       this._audio.muted = this.muted;
     }
+    this._notifyChange();
   }
 
   syncDiscoveredIslands(discoveredIslands = {}) {

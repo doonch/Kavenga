@@ -92,6 +92,38 @@ export class IslandSettingsUI {
               <button class="settings-sound-btn" id="btnSettingsMusicToggle" type="button"></button>
               <button class="settings-sound-btn" id="btnSettingsVoiceToggle" type="button"></button>
             </div>
+            <div class="settings-now-playing hidden" id="settingsNowPlayingRow">
+              <div class="settings-now-playing-text">
+                <span class="settings-now-playing-label">Now playing:</span>
+                <span class="settings-now-playing-title" id="settingsNowPlayingTitle"></span>
+              </div>
+              <div class="settings-deck-controls" role="group" aria-label="Background music controls">
+                <button
+                  class="settings-deck-btn"
+                  id="btnSettingsMusicPrev"
+                  type="button"
+                  title="Previous song"
+                  aria-label="Previous song"
+                >
+                  <svg class="settings-deck-icon" viewBox="0 0 20 14" width="16" height="11" aria-hidden="true">
+                    <polygon points="9,1 1,7 9,13" fill="currentColor" />
+                    <polygon points="19,1 11,7 19,13" fill="currentColor" />
+                  </svg>
+                </button>
+                <button
+                  class="settings-deck-btn"
+                  id="btnSettingsMusicNext"
+                  type="button"
+                  title="Next song"
+                  aria-label="Next song"
+                >
+                  <svg class="settings-deck-icon" viewBox="0 0 20 14" width="16" height="11" aria-hidden="true">
+                    <polygon points="1,1 9,7 1,13" fill="currentColor" />
+                    <polygon points="11,1 19,7 11,13" fill="currentColor" />
+                  </svg>
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- 2. Difficulty: Compact Portrait Cards + Active Summary -->
@@ -210,6 +242,22 @@ export class IslandSettingsUI {
         e.currentTarget.blur();
         const cur = this.callbacks.getIsVoiceEnabled?.() ?? true;
         this.callbacks.onSetVoiceEnabled?.(!cur);
+        this.refresh();
+      });
+
+    // Tape-deck music transport controls
+    this.rootEl
+      .querySelector('#btnSettingsMusicPrev')
+      ?.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this.callbacks.onPrevMusicTrack?.();
+        this.refresh();
+      });
+    this.rootEl
+      .querySelector('#btnSettingsMusicNext')
+      ?.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this.callbacks.onNextMusicTrack?.();
         this.refresh();
       });
 
@@ -358,6 +406,18 @@ export class IslandSettingsUI {
     if (descEl) {
       descEl.textContent =
         DIFFICULTY_META[diff]?.summary || DIFFICULTY_META[Difficulty.EASY].summary;
+    }
+
+    const nowPlayingRow = this.rootEl.querySelector('#settingsNowPlayingRow');
+    const nowPlayingTitle = this.rootEl.querySelector('#settingsNowPlayingTitle');
+    const nowPlaying = this.callbacks.getNowPlaying?.() || null;
+    if (nowPlayingRow && nowPlayingTitle) {
+      if (nowPlaying && nowPlaying.title) {
+        nowPlayingTitle.textContent = nowPlaying.title;
+        nowPlayingRow.classList.remove('hidden');
+      } else {
+        nowPlayingRow.classList.add('hidden');
+      }
     }
 
     const verEl = this.rootEl.querySelector('#settingsCacheVersion');
